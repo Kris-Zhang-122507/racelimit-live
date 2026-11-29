@@ -1,6 +1,25 @@
 {
  "sessions": [
   {
+   "key": 11424,
+   "year": 2026,
+   "meeting": "Qatar",
+   "location": "Lusail",
+   "circuit": "Lusail",
+   "name": "Qualifying",
+   "type": "Qualifying",
+   "startUtc": "2026-11-28T18:00:00+00:00",
+   "file": "11424.jsonl.gz",
+   "sizeKb": 35,
+   "score": 1,
+   "reasons": [],
+   "laps": null,
+   "v": 4,
+   "grid": false,
+   "telemetry": true,
+   "incidents": 0
+  },
+  {
    "key": 11420,
    "year": 2026,
    "meeting": "United States",
@@ -917,5 +936,5 @@
    "grid": true
   }
  ],
- "updated": "2026-11-22T11:16:24.435Z"
+ "updated": "2026-11-29T00:36:13.169Z"
 }
