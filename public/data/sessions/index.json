@@ -1,6 +1,31 @@
 {
  "sessions": [
   {
+   "key": 11428,
+   "year": 2026,
+   "meeting": "Qatar",
+   "location": "Lusail",
+   "circuit": "Lusail",
+   "name": "Race",
+   "type": "Race",
+   "startUtc": "2026-11-29T16:00:00+00:00",
+   "file": "11428.jsonl.gz",
+   "sizeKb": 446,
+   "score": 5,
+   "reasons": [
+    "lots of overtaking",
+    "a safety car",
+    "changes for the lead",
+    "several retirements"
+   ],
+   "laps": 58,
+   "v": 4,
+   "grid": true,
+   "telemetry": true,
+   "incidents": 2,
+   "gps": true
+  },
+  {
    "key": 11424,
    "year": 2026,
    "meeting": "Qatar",
@@ -936,5 +961,5 @@
    "grid": true
   }
  ],
- "updated": "2026-11-29T00:36:13.169Z"
+ "updated": "2026-11-30T00:06:39.806Z"
 }

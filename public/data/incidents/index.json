@@ -1,6 +1,40 @@
 {
  "sessions": [
   {
+   "key": 11428,
+   "meeting": "Qatar",
+   "name": "Race",
+   "startUtc": "2026-11-29T16:00:00+00:00",
+   "incidents": [
+    {
+     "ms": 1795968392000,
+     "n": "41",
+     "kind": "collision",
+     "points": 6,
+     "lap": 3,
+     "message": "TURN 2 INCIDENT INVOLVING CARS 41 (LIN) AND 30 (LAW) NOTED - CAUSING A COLLISION (19:03:53)",
+     "t": "2026-11-29T16:06:32.000Z",
+     "tla": "LIN",
+     "team": "Racing Bulls",
+     "colour": "#6C98FF",
+     "peakG": 1.2
+    },
+    {
+     "ms": 1795968392000,
+     "n": "30",
+     "kind": "collision",
+     "points": 6,
+     "lap": 3,
+     "message": "TURN 2 INCIDENT INVOLVING CARS 41 (LIN) AND 30 (LAW) NOTED - CAUSING A COLLISION (19:03:53)",
+     "t": "2026-11-29T16:06:32.000Z",
+     "tla": "LAW",
+     "team": "Racing Bulls",
+     "colour": "#6C98FF",
+     "peakG": 3
+    }
+   ]
+  },
+  {
    "key": 11424,
    "meeting": "Qatar",
    "name": "Qualifying",
@@ -1011,5 +1045,5 @@
    "incidents": []
   }
  ],
- "updated": "2026-11-29T00:36:13.168Z"
+ "updated": "2026-11-30T00:06:39.805Z"
 }
