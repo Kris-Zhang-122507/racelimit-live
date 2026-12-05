@@ -1,6 +1,28 @@
 {
  "sessions": [
   {
+   "key": 11432,
+   "year": 2026,
+   "meeting": "United Arab Emirates",
+   "location": "Yas Marina",
+   "circuit": "Yas Marina Circuit",
+   "name": "Qualifying",
+   "type": "Qualifying",
+   "startUtc": "2026-12-05T14:00:00+00:00",
+   "file": "11432.jsonl.gz",
+   "sizeKb": 39,
+   "score": 3,
+   "reasons": [
+    "close at the top",
+    "a red flag"
+   ],
+   "laps": null,
+   "v": 4,
+   "grid": false,
+   "telemetry": true,
+   "incidents": 0
+  },
+  {
    "key": 11428,
    "year": 2026,
    "meeting": "Qatar",
@@ -961,5 +983,5 @@
    "grid": true
   }
  ],
- "updated": "2026-11-30T00:06:39.806Z"
+ "updated": "2026-12-05T17:10:38.065Z"
 }

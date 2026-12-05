@@ -1,6 +1,13 @@
 {
  "sessions": [
   {
+   "key": 11432,
+   "meeting": "United Arab Emirates",
+   "name": "Qualifying",
+   "startUtc": "2026-12-05T14:00:00+00:00",
+   "incidents": []
+  },
+  {
    "key": 11428,
    "meeting": "Qatar",
    "name": "Race",
@@ -1045,5 +1052,5 @@
    "incidents": []
   }
  ],
- "updated": "2026-11-30T00:06:39.805Z"
+ "updated": "2026-12-05T17:10:38.064Z"
 }
