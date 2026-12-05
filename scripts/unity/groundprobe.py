@@ -47,7 +47,7 @@ def load(slug, safety=True):
     for node in sc.graph.nodes_geometry:
         T, gname = sc.graph.get(node); g = sc.geometry[gname]
         mn = getattr(getattr(g.visual, "material", None), "name", "") or ""
-        if not mn.startswith("rl_ground_"): continue
+        if not mn.startswith("rl_ground_") or mn.startswith("rl_ground_line"): continue   # (lines aren't solid in Unity: TrackInfo.cs)
         m = g.copy(); m.apply_transform(T)
         tris.append(m.vertices[m.faces]); kinds += [mn[10:]] * len(m.faces)
     if safety:

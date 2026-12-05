@@ -79,7 +79,7 @@ namespace RaceLimit
                 string mn = r.sharedMaterial != null ? r.sharedMaterial.name : "";
                 if (seen.Count < 40) seen.Add(mn);
                 bool wall = mn.Contains("rl_col_wall"); SurfaceKind kind;
-                bool isGround = !wall && RLSurface.TryParse(mn, out kind);
+                bool isGround = !wall && RLSurface.TryParse(mn, out kind) && !mn.StartsWith("rl_ground_line"); // (painted lines: drawn a couple of centimetres up so they don't flicker, so not solid — the tarmac under them is — or each line was a bump)
                 if (!wall && !isGround) continue;
                 if (mf.sharedMesh.name.StartsWith("Combined Mesh")) { Debug.LogWarning("RaceLimit: the circuit is static-batched, so its pieces can't be made solid (the safety ground still holds the car). Rebuild the scene with RaceLimit > Build Spa scene."); continue; }
                 if (!mf.sharedMesh.isReadable) Debug.LogWarning("RaceLimit: mesh " + mf.sharedMesh.name + " isn't readable, so it can't be made solid. Select the circuit's .glb and tick Read/Write in its import settings.");
