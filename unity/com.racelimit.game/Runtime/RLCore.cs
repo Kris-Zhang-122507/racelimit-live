@@ -121,12 +121,13 @@ namespace RaceLimit
             if (rp != null)
             {
                 // (the Universal Render Pipeline's own settings, set by name so this compiles without it)
-                SetProp(rp, "renderScale", g == 0 ? 0.7f : g == 1 ? 0.85f : 1f);
+                SetProp(rp, "renderScale", RaceSettings.RenderScaleFor(g));
                 SetProp(rp, "shadowDistance", shadows);
-                SetProp(rp, "msaaSampleCount", g == 2 ? 4 : g == 1 ? 2 : 1);
+                SetProp(rp, "msaaSampleCount", g == 0 ? 1 : 2);                 // (High adds SMAA on top: RLLook)
                 SetProp(rp, "shadowCascadeCount", g == 2 ? 4 : 2);
             }
-            foreach (var cam in Camera.allCameras) if (cam.CompareTag("MainCamera") && cam.farClipPlane > 500) cam.farClipPlane = g == 0 ? 2500f : 6000f;
+            QualitySettings.anisotropicFiltering = g == 0 ? AnisotropicFiltering.Enable : AnisotropicFiltering.ForceEnable;
+            foreach (var cam in Camera.allCameras) if (cam.CompareTag("MainCamera")) { if (cam.farClipPlane > 500) cam.farClipPlane = g == 0 ? 2500f : 6000f; RLLook.Picture(cam); }
         }
         static void SetProp(object o, string prop, object value)
         {

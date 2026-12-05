@@ -4,8 +4,8 @@
 // start gantry and brake boards. Everything is generated, nothing is downloaded.
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { addProps } from "./trackprops.js?v=mwjzsuit";
-import { prepareMap, settleWater, buildMap } from "./trackworld.js?v=mwjzsuit";
+import { addProps } from "./trackprops.js?v=mx9z2ft3";
+import { prepareMap, settleWater, buildMap } from "./trackworld.js?v=mx9z2ft3";
 
 const smoothstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -70,6 +70,43 @@ export function buildCircuit(tr, scene, { profile, team } = {}) {
   const at = tr.wrap, W = tr.wall, WT = tr.wallType, pit = tr.pit;
   const sideK = (s) => (s > 0 ? 0 : 1); // +1 = left → wall[0], −1 = right → wall[1]
   const hAt = (i, o) => Y[i] + (tr.bankH ? tr.bankH(i, o) : 0); // the ground's height at offset o (+ = left) beside sample i (banked corners tilt)
+  // How far each side's run-off reaches before it runs into another part of the track (the inside of a hairpin, two
+  // legs side by side): it stops at the halfway line, and its height eases to the halfway height of the two legs there,
+  // so two run-offs never lie over each other at different heights (in Unity the wheels ride the higher one: steps of up
+  // to 65 cm at La Source) and they meet without a step. (A leg more than 5 m above or below is another level — a
+  // bridge — and is left alone.)
+  const PR = tr.pitRoad, REACH = [new Float32Array(N), new Float32Array(N)], MEET = [new Float32Array(N).fill(NaN), new Float32Array(N).fill(NaN)];
+  for (const s of [1, -1]) {
+    const k = s > 0 ? 0 : 1;
+    for (let i = 0; i < N; i++) {
+      // (on the inside of a tight corner, no further than 85% of its radius: beyond that the rows of run-off cross over each other)
+      let kk = 0; for (let w = -6; w <= 6; w++) { const q = tr.K[at(i + w)]; if ((k === 1 && q > 0) || (k === 0 && q < 0)) kk = Math.max(kk, Math.abs(q)); }
+      const lim = Math.min(W[k][i] + 0.6, kk > 0 ? Math.max(half + 1, 0.85 / kk) : Infinity); REACH[k][i] = lim;
+      const pr = PR && PR.fromMain ? PR.fromMain[i] : -1;
+      for (let o = half + 1; o <= lim + 0.01; o += 0.5) {
+        const x = X[i] + LX[i] * s * o, z = Z[i] + LZ[i] * s * o;
+        // (the pit road: the run-off stops where it starts — under it, at the track's height, it stepped up and down by up to a metre)
+        if (pr >= 0) { const q = PR.nearestFrom(x, z, pr, 60), lat = (x - PR.X[q]) * PR.LX[q] + (z - PR.Z[q]) * PR.LZ[q], al = (x - PR.X[q]) * PR.TX[q] + (z - PR.Z[q]) * PR.TZ[q];
+          if (Math.abs(lat) < PR.hw[q] + 0.3 && Math.abs(al) < 1.5) { REACH[k][i] = Math.max(half + 1, o + 0.3); MEET[k][i] = PR.groundY ? PR.groundY(q, lat) : PR.Y[q]; break; } }
+        const n = tr.nearestGlobal(x, z, 2);
+        if (!(n.i >= 0) || n.d2 >= o * o - 0.25) continue;
+        let dj = Math.abs(n.i - i); dj = Math.min(dj, N - dj); if (dj <= 3) continue;
+        // (rows that cross each other, on the inside of a bend: stop before they do)
+        if (dj <= 30) { REACH[k][i] = Math.max(half + 1, o - 0.5); break; }
+        const j = n.i, oj = (x - X[j]) * LX[j] + (z - Z[j]) * LZ[j], yj = hAt(j, oj), yi = hAt(i, s * o);
+        if (Math.abs(yj - yi) > 5) continue;
+        REACH[k][i] = Math.max(half + 1, o - 0.25); MEET[k][i] = (yi + yj) / 2; break;
+      }
+    }
+  }
+  tr.reach = REACH;
+  // the run-off's height at offset o beside sample i: the track's ground, easing to the meeting height near another leg
+  const rAt = (i, o) => {
+    const k = o >= 0 ? 0 : 1, m = MEET[k][i], y = hAt(i, o); if (!(m === m)) return y;
+    const e0 = half + 0.6, r = REACH[k][i], f = Math.min(1, Math.max(0, (Math.abs(o) - e0) / Math.max(1, r - e0)));
+    return y + (m - hAt(i, Math.sign(o) * r)) * f * f * (3 - 2 * f);
+  };
+  tr.runoffY = rAt;
 
   // ---------- floodlights (night races, and Abu Dhabi at dusk): where the lamps are, and how brightly lit the
   // ground is anywhere — pools of light under the lamps, darker in between. The poles themselves are built
@@ -107,11 +144,11 @@ export function buildCircuit(tr, scene, { profile, team } = {}) {
 
   // a strip along the track with a cross-section [[offset, height], …] from index a to b;
   // `prof` can also be a function of the track index
-  function strip(a, b, prof, mat, { vScale = 10, uScale = 1 } = {}) {
+  function strip(a, b, prof, mat, { vScale = 10, uScale = 1, hf = hAt } = {}) {
     const P0 = typeof prof === "function" ? prof(at(a)) : prof, M = P0.length, pos = [], uv = [], idx = [], rows = [];
     for (let k = 0; k <= b - a; k++) {
       const i = at(a + k), d = dist[i] + (a + k >= N ? tr.len : 0) - (a + k < 0 ? tr.len : 0), pr = typeof prof === "function" ? prof(i) : prof;
-      for (let m = 0; m < M; m++) { const [o, h] = pr[m]; pos.push(X[i] + LX[i] * o, hAt(i, o) + h, Z[i] + LZ[i] * o); uv.push((m / (M - 1)) * uScale, d / vScale); rows.push(i); }
+      for (let m = 0; m < M; m++) { const [o, h] = pr[m]; pos.push(X[i] + LX[i] * o, hf(i, o) + h, Z[i] + LZ[i] * o); uv.push((m / (M - 1)) * uScale, d / vScale); rows.push(i); }
       if (k < b - a) for (let m = 0; m < M - 1; m++) { const o = k * M + m; idx.push(o, o + M, o + 1, o + 1, o + M, o + M + 1); }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
@@ -160,14 +197,16 @@ export function buildCircuit(tr, scene, { profile, team } = {}) {
   // (escape roads: the run-off's own surface up to where the road starts, then the road out to the barrier)
   const ESC = tr.esc, escMat = named("rl_ground_escape", new THREE.MeshStandardMaterial({ map: T.asphalt, normalMap: T.asphaltN, normalScale: new THREE.Vector2(0.4, 0.4), color: 0xB4B8BF, roughness: 0.93 }));
   for (const s of [1, -1]) {
-    const k = sideK(s), e0 = half + 0.6, ap = (i) => (AP ? AP[k][i] : 0), es = (i) => (ESC ? ESC[k][i] : 0);
-    for (const [a, b] of runs((i) => ap(i) > 0.05 && SF?.[k][i] !== 3, 2)) strip(a, b, (i) => sided(s, [[e0, -0.005], [e0 + ap(i), -0.008]]), apronMat, { vScale: 8 });
+    const k = sideK(s), e0 = half + 0.6, RC = REACH[k], ap = (i) => Math.min(AP ? AP[k][i] : 0, RC[i] - e0), es = (i) => (ESC ? ESC[k][i] : 0);
+    // (each run one row longer at both ends: where one surface hands over to the next, their edges taper across the
+    // last metre, which left holes a car dropped through — onto Unity's safety ground, 33 cm down)
+    for (const [a, b] of runs((i) => ap(i) > 0.05 && SF?.[k][i] !== 3, 2)) strip(a - 1, b + 1, (i) => sided(s, [[e0, -0.005], [e0 + Math.max(0.01, ap(i)), -0.008]]), apronMat, { vScale: 8, hf: rAt });
     for (let code = 0; code < 4; code++) {
-      const h = code === 2 ? -0.06 : -0.02, end = (i) => (es(i) > e0 + ap(i) + 0.5 ? es(i) : es(i) ? e0 + ap(i) + 0.5 : W[k][i] + 0.6);
+      const h = code === 2 ? -0.06 : -0.02, end = (i) => Math.max(e0 + ap(i) + 0.15, Math.min(RC[i], es(i) > e0 + ap(i) + 0.5 ? es(i) : es(i) ? e0 + ap(i) + 0.5 : W[k][i] + 0.6));
       const prof = (i) => sided(s, [[e0 + ap(i), code === 2 ? -0.01 : -0.008], [Math.min(end(i) - 0.05, e0 + ap(i) + (code === 2 ? 0.35 : 0.01)), h], [end(i), h - 0.01]]);
-      for (const [a, b] of runs((i) => (SF ? SF[k][i] : WT[k][i] === 3 ? 3 : WT[k][i] === 0 ? 0 : 1) === code, 2)) strip(a, b, prof, SURF_MAT[code], { vScale: code === 0 ? 8 : code === 2 ? 5 : 12, uScale: code === 0 ? 3 : code === 2 ? 2 : 1 });
+      for (const [a, b] of runs((i) => (SF ? SF[k][i] : WT[k][i] === 3 ? 3 : WT[k][i] === 0 ? 0 : 1) === code, 2)) strip(a - 1, b + 1, prof, SURF_MAT[code], { vScale: code === 0 ? 8 : code === 2 ? 5 : 12, uScale: code === 0 ? 3 : code === 2 ? 2 : 1, hf: rAt });
     }
-    if (ESC) for (const [a, b] of runs((i) => es(i) > 0, 4)) strip(a, b, (i) => { const e1 = Math.max(es(i), e0 + ap(i) + 0.5); return sided(s, [[e1, -0.012], [W[k][i] + 0.6, -0.022]]); }, escMat, { vScale: 10 });
+    if (ESC) for (const [a, b] of runs((i) => es(i) > 0, 4)) strip(a - 1, b + 1, (i) => { const e1 = Math.min(RC[i] - 0.2, Math.max(es(i), e0 + ap(i) + 0.5)); return sided(s, [[e1, -0.012], [Math.max(e1 + 0.1, Math.min(RC[i], W[k][i] + 0.6)), -0.022]]); }, escMat, { vScale: 10, hf: rAt });
   }
 
   // ---------- barriers ----------
@@ -337,8 +376,11 @@ export function buildCircuit(tr, scene, { profile, team } = {}) {
     const pstrip = (a, b, prof, mat, { vScale = 10, uScale = 1, lift = 0 } = {}) => {
       const pos = [], uv = [], idx = []; let M0 = 0;
       for (let n = a; n <= b; n++) {
-        const i = cl(n), pr = typeof prof === "function" ? prof(i) : prof; M0 = pr.length;
-        for (let m = 0; m < M0; m++) { const [o, h] = pr[m]; pos.push(R.X[i] + R.LX[i] * o, R.Y[i] + h + lift, R.Z[i] + R.LZ[i] * o); uv.push((m / (M0 - 1)) * uScale, R.dist[i] / vScale); }
+        const i = cl(n), pr0 = typeof prof === "function" ? prof(i) : prof;
+        // (each piece of the cross-section split in 6, so the surface can follow the track's ground where it lies over it: R.groundY)
+        const pr = []; for (let m = 0; m < pr0.length; m++) { if (m === 0) { pr.push(pr0[0]); continue; } const [o0, h0] = pr0[m - 1], [o1, h1] = pr0[m]; for (let q = 1; q <= 6; q++) pr.push([o0 + (o1 - o0) * q / 6, h0 + (h1 - h0) * q / 6]); }
+        M0 = pr.length;
+        for (let m = 0; m < M0; m++) { const [o, h] = pr[m]; pos.push(R.X[i] + R.LX[i] * o, (R.groundY ? R.groundY(i, o) : R.Y[i]) + h + lift, R.Z[i] + R.LZ[i] * o); uv.push((m / (M0 - 1)) * uScale, R.dist[i] / vScale); }
         if (n < b) for (let m = 0; m < M0 - 1; m++) { const o = (n - a) * M0 + m; idx.push(o, o + M0, o + 1, o + 1, o + M0, o + M0 + 1); }
       }
       const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
@@ -505,7 +547,7 @@ export function buildCircuit(tr, scene, { profile, team } = {}) {
     // the four corners of the terrain square it's in go below it, so the ground can never poke through
     const carve = (x, z, hs) => { const fx = (x - x0) / STEP, fz = (z - z0) / STEP, ix = Math.floor(fx), iz = Math.floor(fz); if (ix < 0 || iz < 0 || ix >= nx || iz >= nz) return; for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const k = (iz + b) * (nx + 1) + ix + a; if (H[k] > hs) H[k] = hs; } };
     for (let i = 0; i < N; i += 2) for (const s of [1, -1]) { const k = sideK(s), lim = W[k][i] + 6; for (let o = 0; o <= lim; o += 2.5) { const oo = s * Math.min(o, lim); carve(X[i] + LX[i] * oo, Z[i] + LZ[i] * oo, hAt(i, oo) - 0.4); } }
-    if (tr.pitRoad) { const R = tr.pitRoad; for (let i = 0; i < R.N; i += 2) { const out = Math.max(R.wall[0][i] === 40 ? R.hw[i] : R.wall[0][i], R.wall[1][i] === 40 ? R.hw[i] : R.wall[1][i]) + 4; for (let o = -out; o <= out; o += 2.5) carve(R.X[i] + R.LX[i] * o, R.Z[i] + R.LZ[i] * o, R.Y[i] - 0.4); } }
+    if (tr.pitRoad) { const R = tr.pitRoad; for (let i = 0; i < R.N; i += 2) { const out = Math.max(R.wall[0][i] === 40 ? R.hw[i] : R.wall[0][i], R.wall[1][i] === 40 ? R.hw[i] : R.wall[1][i]) + 4; for (let o = -out; o <= out; o += 2.5) carve(R.X[i] + R.LX[i] * o, R.Z[i] + R.LZ[i] * o, (R.groundY ? R.groundY(i, Math.max(-out + 4, Math.min(out - 4, o))) : R.Y[i]) - 0.4); } }
     settleWater(tr, (x, z) => groundRaw(x, z).h); // (ponds and lakes: their level, and the ground under them)
     for (const c of tr.carveExtra ?? []) carve(c[0], c[1], c[2]); // (water and the like, see trackprops)
     terrainH = (x, z) => { const fx = (x - x0) / STEP, fz = (z - z0) / STEP, ix = Math.floor(fx), iz = Math.floor(fz); if (ix < 0 || iz < 0 || ix >= nx || iz >= nz) return null; const tx = fx - ix, tz = fz - iz, a = H[iz * (nx + 1) + ix], b = H[iz * (nx + 1) + ix + 1], c = H[(iz + 1) * (nx + 1) + ix], d = H[(iz + 1) * (nx + 1) + ix + 1]; return Math.max(a, b, c, d) === Math.min(a, b, c, d) ? a : a + (b - a) * tx + (c - a) * tz + (a - b - c + d) * tx * tz; };

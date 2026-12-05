@@ -92,6 +92,28 @@ function smoothLoop(pts, r) {
   return out;
 }
 
+// No zigzags in the centre line. Snapping onto the map's road can leave a kink one way and straight back the other
+// (a metre long, up to 45°) where another road joins it, usually the pit exit: the track's cross-sections there
+// twisted into each other, a bump of up to a third of a metre. Such samples are pulled into line with their
+// neighbours; real corners (turning the same way sample after sample) are left alone.
+function dejag(X, Z, N) {
+  const turn = new Float32Array(N), w = (i) => wrap(i, N);
+  for (let pass = 0; pass < 40; pass++) {
+    for (let i = 0; i < N; i++) {
+      const a = w(i - 1), b = w(i + 1), h1 = Math.atan2(X[i] - X[a], Z[i] - Z[a]), h2 = Math.atan2(X[b] - X[i], Z[b] - Z[i]);
+      let t = h2 - h1; while (t > Math.PI) t -= 2 * Math.PI; while (t < -Math.PI) t += 2 * Math.PI; turn[i] = t;
+    }
+    const bad = new Uint8Array(N); let any = 0;
+    for (let i = 0; i < N; i++) {
+      const t = turn[i], tn = turn[w(i + 1)], tp = turn[w(i - 1)];
+      if (Math.abs(t) > 0.05 && ((Math.sign(tn) !== Math.sign(t) && Math.abs(tn) > 0.025) || (Math.sign(tp) !== Math.sign(t) && Math.abs(tp) > 0.025))) { any++; for (let d = -3; d <= 3; d++) bad[w(i + d)] = 1; }
+    }
+    if (!any) break;
+    const x0 = Float32Array.from(X), z0 = Float32Array.from(Z);
+    for (let i = 0; i < N; i++) if (bad[i]) { let sx = 0, sz = 0; for (let d = -2; d <= 2; d++) { sx += x0[w(i + d)]; sz += z0[w(i + d)]; } X[i] = sx / 5; Z[i] = sz / 5; }
+  }
+}
+
 // resample a closed polyline to `n` points evenly spaced by length
 function resample(pts, n) {
   const m = pts.length, cum = [0];
@@ -242,6 +264,7 @@ export function buildTrack(raw, cfg, real = null, map = null) {
   }
   const X = new Float32Array(N), Z = new Float32Array(N), Y = new Float32Array(N), tr0 = {};
   for (let i = 0; i < N; i++) { X[i] = pts[i][0]; Z[i] = pts[i][1]; }
+  dejag(X, Z, N);
   const world = useReal ? (x, y) => { const [a, b] = toPlane(x, y); return [(a - cx) * S, (b - cy) * S]; } : null;
 
   // spatial grid for fast "where am I" lookups (rebuilt by geometry() if the line moves)
@@ -816,6 +839,71 @@ function buildPitRoad(tr, P0) {
     half: 40, run: 0, HW, WALL, side: s, k, tk, gk, fromMain, frame, nearestFrom, wrap: cl,
     limitFrom, limitTo, garages: P.garages, garTrack, doorsT, box: P.box ?? null, fromData: !!P.path,
   };
+  // The pit road's surface height at offset o across it (its own left/right, + = left) beside sample i. Its own
+  // height, except where it lies over the track's own ground (the tarmac and run-off out to the barrier, at the
+  // entry and the exit), where it takes that ground's height exactly, easing back over 6 m beyond. One flat height
+  // across the whole width left steps of up to 60 cm where the pit road crossed the track's sloping run-off: in Unity,
+  // whose wheels ride whichever surface is higher, a bump going in and a kick coming out.
+  {
+    const own = Float32Array.from(PY), zone = half + 0.6, ease = 9;
+    // (the bits of track near the pit road, in lap order: the pit road may pass more than one part of the track —
+    // Spa's pit exit loops round the inside of La Source — and it blends between all of them, so it never jumps)
+    const near = []; for (let j = 0; j < N; j++) { for (let i = 0; i < M; i += 3) if ((X[j] - PX[i]) ** 2 + (Z[j] - PZ[i]) ** 2 < 45 * 45) { near.push(j); break; } }
+    let dbg = null;
+    const rawY = (i, o) => {
+      const x = PX[i] + PLX[i] * o, z = PZ[i] + PLZ[i] * o;
+      let sw = 0, sy = 0, keep = 1, top = 0;
+      const legDone = (b) => {
+        if (!b) return;
+        const j = b.j, ot = (x - X[j]) * LX[j] + (z - Z[j]) * LZ[j], al = (x - X[j]) * tr.TX[j] + (z - Z[j]) * tr.TZ[j];
+        const j2 = wrap(j + (al >= 0 ? 1 : -1), N), ds = Math.hypot(X[j2] - X[j], Z[j2] - Z[j]) || 1, f = Math.min(1, Math.abs(al) / ds);
+        const oc = Math.sign(ot) * Math.min(Math.abs(ot), zone), ty = tr.yAt(j, oc) * (1 - f) + tr.yAt(j2, oc) * f;
+        if (!Number.isFinite(ty) || Math.abs(ty - own[i]) > 3) return;                  // (another level of the track, e.g. over a bridge)
+        const a = Math.min(1, Math.max(0, (Math.abs(ot) - zone) / ease)), w = 1 - a * a * (3 - 2 * a);
+        const wt = w / (1.02 - w); sw += wt; sy += wt * ty; keep *= 1 - w; top = Math.max(top, w);
+        if (dbg) dbg.push({ j, ot, al, f, ty, w });           // (on a leg's tarmac (w = 1) that leg's height wins outright)
+      };
+      // each part of the track it passes: the nearest point of each stretch where the distance dips (both legs of a hairpin)
+      const lim = (zone + ease + 2) ** 2, cand = [];
+      for (let n = 0; n < near.length; n++) {
+        const j = near[n], d = (X[j] - x) ** 2 + (Z[j] - z) ** 2;
+        const dp = n > 0 && near[n - 1] === j - 1 ? (X[j - 1] - x) ** 2 + (Z[j - 1] - z) ** 2 : Infinity;
+        const dn = n + 1 < near.length && near[n + 1] === j + 1 ? (X[j + 1] - x) ** 2 + (Z[j + 1] - z) ** 2 : Infinity;
+        if (d < lim && d <= dp && d < dn) cand.push({ j, d });
+      }
+      // (two dips a few metres apart are the same bit of track — its line wobbles round the inside of a bend —
+      // and counting it twice made the height jump between them: only the nearer is kept)
+      for (const c of cand) if (!cand.some((e) => e !== c && Math.abs(e.j - c.j) < 25 && (e.d < c.d || (e.d === c.d && e.j < c.j)))) legDone(c);
+      cand.length = 0;
+      // (between the legs, the one it's on wins outright; between the track and its own height, an even blend: the
+      // own height counts for (1 - w) of each leg, so a ramp down to a lower track spreads over the whole 9 m)
+      if (sw <= 0) return [own[i], 0];
+      return [(sy / sw) * (1 - keep) + own[i] * keep, top];
+    };
+    // Then smoothed along the pit road (±8 samples), except on the track's own tarmac, where it must stay exactly the
+    // track's height: where the pit road comes down to (or up from) a track at another height, the blend above bent
+    // the surface sharply at either end of the ramp (Spa's exit: a 15% drop between two flat bits, a jolt at 80 km/h).
+    // Worked out on a grid across the road (every 0.5 m) the first time each sample is asked for.
+    const OS = 0.5, OMAX = 60, NO = Math.round((2 * OMAX) / OS) + 1, SM = 8, rows = new Array(M), cells = new Array(M);
+    const row = (i) => rows[i] ?? (rows[i] = (() => { const a = new Float32Array(NO * 2); for (let n = 0; n < NO; n++) { const [y, w] = rawY(i, -OMAX + n * OS); a[2 * n] = y; a[2 * n + 1] = w; } return a; })());
+    const cell = (i) => cells[i] ?? (cells[i] = (() => {
+      const out = new Float32Array(NO), r0 = row(i), nb = []; for (let d = -SM; d <= SM; d++) if (i + d >= 0 && i + d < M) nb.push([row(i + d), SM + 1 - Math.abs(d)]);
+      for (let n = 0; n < NO; n++) {
+        let sm = 0, sw = 0; for (const [r, wt] of nb) { sm += wt * r[2 * n]; sw += wt; } sm /= sw;
+        const q = Math.min(1, Math.max(0, (r0[2 * n + 1] - 0.97) / 0.03)), qq = q * q * (3 - 2 * q);
+        out[n] = sm + (r0[2 * n] - sm) * qq;
+      }
+      return out;
+    })());
+    const groundY = (i, o) => {
+      i = cl(Math.round(i)); const f = (Math.max(-OMAX, Math.min(OMAX, o)) + OMAX) / OS, n0 = Math.min(NO - 2, Math.floor(f)), t = f - n0, c = cell(i);
+      return c[n0] + (c[n0 + 1] - c[n0]) * t;
+    };
+    tr.pitRoad.groundY = groundY;
+    tr.pitRoad._raw = (i, o) => { dbg = []; const r = rawY(i, o); const d = dbg; dbg = null; return { r, legs: d }; }; // (for checking: scripts/race-dev)
+    for (let i = 0; i < M; i++) PY[i] = groundY(i, 0);
+    for (let i = 0; i < M; i++) { const a = cl(i - 1), b = cl(i + 1); slope[i] = (PY[b] - PY[a]) / Math.max(0.1, dist[b] - dist[a]); }
+  }
   // the simple description scenery placement uses (how far out from the track the pit buildings reach)
   let reach = 0; for (let i = 0; i < M; i++) if (inG(mj[i])) reach = Math.max(reach, PO[i] + wall[gk][i]);
   tr.pit = { side: s, k, from: Math.min(...mj), to: Math.max(...mj), garages: P.garages, wallOff: half + 3, laneIn: half + 3 + WALL, laneOut: laneOut ?? (reach || half + 17) };

@@ -137,7 +137,7 @@ namespace RaceLimit.EditorTools
         // one circuit's scene; false if its files couldn't be loaded
         static bool BuildScene(string slug, string sceneName, bool tell)
         {
-            string dir = PKG + "/Tracks/" + slug + "/", glbPath = dir + slug + ".glb";
+            string dir = PKG + "/Tracks/" + slug + "/", glbPath = TrackGlb(slug);
             var trackAsset = LoadModel(glbPath);
             var json = AssetDatabase.LoadAssetAtPath<TextAsset>(dir + slug + ".track.json");
             if (trackAsset == null || json == null || CarAsset() == null)
@@ -172,7 +172,32 @@ namespace RaceLimit.EditorTools
         // ---- the pieces every scene shares ----
 
         public static readonly int[] EraYears = { 1998, 2009, 2014, 2017, 2022, 2026 };
-        public static GameObject EraAsset(int year) { return LoadModel(PKG + "/Cars/car_" + year + ".glb"); }
+        public static GameObject EraAsset(int year) { string mine = MY_CARS + "car_" + year + ".glb"; return LoadModel(System.IO.File.Exists(mine) ? mine : PKG + "/Cars/car_" + year + ".glb"); }
+
+        // ---- your own versions of the models (edited in Blender): used instead of the package's when they're there,
+        // and never touched by an update of the package ----
+        public const string MY_TRACKS = OUT + "/MyTracks/", MY_CARS = OUT + "/MyCars/";
+        public static string TrackGlb(string slug) { string mine = MY_TRACKS + slug + ".glb"; return System.IO.File.Exists(mine) ? mine : PKG + "/Tracks/" + slug + "/" + slug + ".glb"; }
+
+        [MenuItem("RaceLimit/My models/Copy this scene's circuit to edit", false, 300)]
+        static void CopyCircuit()
+        {
+            var ti = UnityEngine.Object.FindAnyObjectByType<TrackInfo>();
+            string slug = ti != null && ti.trackJson != null ? JsonUtility.FromJson<TrackInfo.Data>(ti.trackJson.text).slug : null;
+            if (string.IsNullOrEmpty(slug)) { EditorUtility.DisplayDialog("RaceLimit", "Open a circuit's scene first (RaceLimit > Build one circuit).", "OK"); return; }
+            CopyForEditing(PKG + "/Tracks/" + slug + "/" + slug + ".glb", MY_TRACKS + slug + ".glb");
+        }
+        [MenuItem("RaceLimit/My models/Copy the cars to edit", false, 301)]
+        static void CopyCars() { foreach (int y in EraYears) CopyForEditing(PKG + "/Cars/car_" + y + ".glb", MY_CARS + "car_" + y + ".glb", false); EditorUtility.RevealInFinder(MY_CARS); }
+        [MenuItem("RaceLimit/My models/Show my models folder", false, 302)]
+        static void ShowMine() { System.IO.Directory.CreateDirectory(MY_TRACKS); System.IO.Directory.CreateDirectory(MY_CARS); AssetDatabase.Refresh(); EditorUtility.RevealInFinder(OUT + "/MyTracks"); }
+        static void CopyForEditing(string from, string to, bool reveal = true)
+        {
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(to));
+            if (System.IO.File.Exists(to) && !EditorUtility.DisplayDialog("RaceLimit", to + " is already there (your edited copy). Replace it with the original?", "Replace", "Keep mine")) return;
+            System.IO.File.Copy(System.IO.Path.GetFullPath(from), to, true); AssetDatabase.Refresh();
+            if (reveal) { EditorUtility.RevealInFinder(to); EditorUtility.DisplayDialog("RaceLimit", "Copied to " + to + ".\n\nOpen it in Blender (File > Import > glTF 2.0), change it, and export it back over the same file (File > Export > glTF 2.0, .glb). Then build the circuit again: your version is used from now on. Delete the file to go back to the original.\n\nThe full guide: the package's MODDING.md.", "OK"); }
+        }
         public static GameObject CarAsset() { return EraAsset(2026) ?? LoadModel(PKG + "/Cars/car.glb"); }
         // the chosen era's model and the team's colours go on at the start of a session (or in the menu)
         static CarGarage AddGarage(GameObject root, bool performance)

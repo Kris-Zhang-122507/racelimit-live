@@ -32,6 +32,13 @@ namespace RaceLimit
         public static int Graphics { get { return I("graphics", 1); } set { I_("graphics", value); } }   // 0 low, 1 medium, 2 high
         public static bool ShowFps { get { return I("fps", 0) == 1; } set { I_("fps", value ? 1 : 0); } }
         public static bool VSync { get { return I("vsync", 1) == 1; } set { I_("vsync", value ? 1 : 0); } }
+        // the resolution the 3D picture is drawn at, against the screen's (the menus and display stay sharp either way):
+        // Auto follows the quality (Low 70%, Medium 85%, High 100%); 125% draws more pixels than the screen has (crisper, slower)
+        public static readonly string[] RenderScaleNames = { "Auto", "70%", "85%", "100%", "125%" };
+        static readonly float[] RenderScales = { 0f, 0.7f, 0.85f, 1f, 1.25f };
+        public static int RenderScale { get { return Mathf.Clamp(I("renderScale", 0), 0, 4); } set { I_("renderScale", value); } }
+        public static float RenderScaleFor(int graphics) { int r = RenderScale; return r > 0 ? RenderScales[r] : graphics == 0 ? 0.7f : graphics == 1 ? 0.85f : 1f; }
+        public static bool MotionBlur { get { return I("motionBlur", 0) == 1; } set { I_("motionBlur", value ? 1 : 0); } } // (High only)
         public static int MusicVolume { get { return I("music", 7); } set { I_("music", Mathf.Clamp(value, 0, 10)); } } // 0–10
         public static int SoundVolume { get { return I("sound", 8); } set { I_("sound", Mathf.Clamp(value, 0, 10)); } } // 0–10
 

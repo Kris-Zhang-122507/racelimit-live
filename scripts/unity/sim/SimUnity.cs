@@ -109,8 +109,17 @@ namespace UnityEngine
         public static Func<float, float, float> ground = (x, z) => 0f; public static Collider groundCollider;
         public static bool Raycast(Vector3 o, Vector3 d, out RaycastHit h, float max, int mask, QueryTriggerInteraction q)
         {
-            h = new RaycastHit(); float gy = ground(o.x, o.z); if (d.y >= -1e-4f) return false; float t = (gy - o.y) / d.y; if (t < 0 || t > max) return false;
+            h = new RaycastHit(); float gy = ground(o.x, o.z); float ex0 = extra(o.x, o.z); if (!float.IsNaN(ex0) && ex0 > gy && ex0 < o.y && !noExtraInRaycast) gy = ex0; if (d.y >= -1e-4f) return false; float t = (gy - o.y) / d.y; if (t < 0 || t > max) return false;
             h.point = o + d * t; h.normal = Vector3.up; h.distance = t; h.collider = groundCollider; return true;
+        }
+        // (a second surface can be added for tests: `extra` returns its height there, or NaN. Raycast meets whichever is
+        //  higher first, like Unity; RaycastNonAlloc returns both.)
+        public static Func<float, float, float> extra = (x, z) => float.NaN; public static bool noExtraInRaycast;
+        public static int RaycastNonAlloc(Vector3 o, Vector3 d, RaycastHit[] r, float max, int mask, QueryTriggerInteraction q)
+        {
+            int n = 0; RaycastHit h; noExtraInRaycast = true; if (Raycast(o, d, out h, max, mask, q)) r[n++] = h; noExtraInRaycast = false;
+            float ey = extra(o.x, o.z); if (!float.IsNaN(ey) && d.y < -1e-4f) { float t = (ey - o.y) / d.y; if (t >= 0 && t <= max) r[n++] = new RaycastHit { point = o + d * t, normal = Vector3.up, distance = t, collider = groundCollider }; }
+            return n;
         }
     }
     public enum PhysicsMaterialCombine { Average, Minimum }

@@ -129,7 +129,9 @@ namespace RaceLimit
                 var sf = c.wheelSurface[k]; bool o = RLSurface.OffTrack(sf); if (o) off++;
                 st.tyres[k] = c.wheelsDown == 0 ? "–" : Abbrev(sf); st.tyreCls[k] = c.wheelsDown == 0 ? 0 : o ? 2 : 1;
             }
-            st.compLetter = "M"; st.compName = "Medium"; st.tyreSub = c.wheelsDown == 0 ? "In the air" : off == 0 ? "All on track" : off == 4 ? "All four off" : off + " off track";
+            string cn = RaceCar.CompoundNames[Mathf.Clamp(c.compound, 0, 2)];
+            st.compLetter = cn.Substring(0, 1); st.compName = cn + " · " + Mathf.RoundToInt(c.wear * 100) + "% worn";
+            st.tyreSub = c.wheelsDown == 0 ? "In the air" : off == 0 ? (c.wear > 0.75f ? "Worn: box soon" : "All on track") : off == 4 ? "All four off" : off + " off track";
             // gear, speed, revs, pedals
             st.rpm = c.rpm; st.throttle = c.throttle; st.brake = c.brake;
             st.gear = c.reverse ? "R" : c.kmh < 1.8f && c.throttle < 0.05f && !s.running ? "N" : c.gear.ToString();

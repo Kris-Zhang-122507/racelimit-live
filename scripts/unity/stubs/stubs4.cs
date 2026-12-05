@@ -8,5 +8,5 @@ namespace UnityEngine
 namespace UnityEngine
 {
     public static class GL { public static void PushMatrix() { } public static void PopMatrix() { } public static void LoadPixelMatrix(float l, float r, float b, float t) { } public static void Clear(bool d, bool c, Color col) { } }
-    public static class Random { public static int Range(int a, int b) { return a; } }
+    public static class Random { public static int Range(int a, int b) { return a; } public static float value; }
 }

@@ -161,6 +161,7 @@ const res = await p.evaluate(async () => {
   // ---- the track data ----
   // (flat arrays, so Unity's JsonUtility can read them)
   const A = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+  const reachOf = (k, i) => Math.min(tr.reach ? tr.reach[k][i] : Infinity, Math.max(tr.half + 1, tr.wall[k][i] + 2)), gy = (i, o) => (tr.runoffY ? tr.runoffY(i, o) : tr.yAt(i, o));
   const pk = P ? A(Math.ceil(P.N / 2), (k) => k * 2) : [];
   const data = {
     slug: tr.cfg.slug, name: tr.cfg.name, half: tr.half, len: r1(tr.len), street: !!tr.street, n: tr.N,
@@ -172,10 +173,14 @@ const res = await p.evaluate(async () => {
     pitWallL: pk.map((i) => r1(P.wall[0][i])), pitWallR: pk.map((i) => r1(P.wall[1][i])),
     tecL: A(tr.N, (i) => tecRows(0, i)), tecR: A(tr.N, (i) => tecRows(1, i)), wallYL: A(tr.N, (i) => r2(tr.yAt(i, tr.wall[0][i]))), wallYR: A(tr.N, (i) => r2(tr.yAt(i, -tr.wall[1][i]))),
     edgeL: A(tr.N, (i) => r2(tr.yAt(i, tr.half + 0.5))), edgeR: A(tr.N, (i) => r2(tr.yAt(i, -tr.half - 0.5))),
-    outL: A(tr.N, (i) => r2(tr.yAt(i, Math.max(tr.half + 1, tr.wall[0][i] + 2)))), outR: A(tr.N, (i) => r2(tr.yAt(i, -Math.max(tr.half + 1, tr.wall[1][i] + 2)))),
+    // (how far the run-off reaches each side before it would meet another part of the track, and its height there)
+    reachL: A(tr.N, (i) => r2(reachOf(0, i))), reachR: A(tr.N, (i) => r2(reachOf(1, i))),
+    outL: A(tr.N, (i) => r2(gy(i, reachOf(0, i)))), outR: A(tr.N, (i) => r2(gy(i, -reachOf(1, i)))),
     corners: tr.corners.map((c) => ({ n: c.n, name: c.name, i: c.i })),
     hasPit: !!P, pitLimitFrom: P ? r1(P.limitFrom) : 0, pitLimitTo: P ? r1(P.limitTo) : 0, pitX: pk.map((i) => r2(P.X[i])), pitY: pk.map((i) => r2(P.Y[i])), pitZ: pk.map((i) => r2(P.Z[i])), pitDist: pk.map((i) => r1(P.dist[i])),
     // the racing line (metres left of the centre line) and the speed a quick car carries along it (m/s): for the other cars in a race
+    // the pit boxes, one per team in garage order (the painted rectangles in front of the garages), on the pit road's surface
+    boxes: (window.__race.pitInfo?.boxes ?? []).map((b) => { const R = tr.pitRoad, i = b.pidx, lat = (b.x - R.X[i]) * R.LX[i] + (b.z - R.Z[i]) * R.LZ[i]; return { x: r2(b.x), y: r2(R.groundY ? R.groundY(i, lat) : R.Y[i]), z: r2(b.z), yaw: r2(b.yaw) }; }),
     line: A(tr.N, (i) => r2(window.__race.line.off[i])), vline: A(tr.N, (i) => r1(window.__race.vp[i])),
     carEyeZ: Math.round(ck * 1000) / 1000, wheelRadius: 0.352,
     note: "x,y,z in three.js metres: Unity maps them with the RL_O/X/Y/Z markers in the .glb. wallL/wallR: barrier distance from the centre line.",

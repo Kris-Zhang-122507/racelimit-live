@@ -383,12 +383,16 @@ namespace RaceLimit
                 MenuUi.Label(p, x, sy, 300, "Quality"); sy += 18;
                 c = MenuUi.Chips(p, x, sy, RaceSettings.GraphicsNames, RaceSettings.Graphics); if (c >= 0) { RaceSettings.Graphics = c; RLCore.Get().ApplyGraphics(); } sy += 38;
                 for (int i = 0; i < 3; i++) { p.Text(new Rect(x, sy, w, 20), RaceSettings.GraphicsAbout[i], HudFont.B500, 13, i == RaceSettings.Graphics ? HudLayout.Text : HudLayout.Muted, TextAnchor.MiddleLeft); sy += 22; }
-                sy += 20;
+                sy += 8;
+                MenuUi.Label(p, x, sy, 400, "Sharpness (resolution the game draws at)"); sy += 18;
+                c = MenuUi.Chips(p, x, sy, RaceSettings.RenderScaleNames, RaceSettings.RenderScale); if (c >= 0) { RaceSettings.RenderScale = c; RLCore.Get().ApplyGraphics(); } sy += 46;
                 MenuUi.Label(p, x, sy, 300, "Frame rate"); sy += 18;
                 c = MenuUi.Chips(p, x, sy, new[] { "Match the screen (smooth)", "As fast as it can" }, RaceSettings.VSync ? 0 : 1); if (c >= 0) { RaceSettings.VSync = c == 0; RLCore.Get().ApplyGraphics(); } sy += 50;
                 MenuUi.Label(p, x, sy, 300, "Frames-per-second counter"); sy += 18;
                 c = MenuUi.Chips(p, x, sy, new[] { "Off", "On" }, RaceSettings.ShowFps ? 1 : 0); if (c >= 0) RaceSettings.ShowFps = c == 1; sy += 38;
-                p.Text(new Rect(x, sy, w, 40), "The counter sits at the bottom of the screen: green at 55 or more, amber from 30, red below. If it's amber or red while driving, go down a quality step.", HudFont.B500, 13, HudLayout.Soft, TextAnchor.UpperLeft);
+                MenuUi.Label(p, x, sy, 300, "Motion blur (High only)"); sy += 18;
+                c = MenuUi.Chips(p, x, sy, new[] { "Off", "On" }, RaceSettings.MotionBlur ? 1 : 0); if (c >= 0) { RaceSettings.MotionBlur = c == 1; RLCore.Get().ApplyGraphics(); } sy += 38;
+                p.Text(new Rect(x, sy, w, 40), "Counter: green at 55 or more, amber from 30, red below. Amber or red while driving: lower the sharpness or the quality.", HudFont.B500, 13, HudLayout.Soft, TextAnchor.UpperLeft);
             }
             else if (tab == 2)
             {

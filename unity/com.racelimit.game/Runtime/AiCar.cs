@@ -21,7 +21,7 @@ namespace RaceLimit
         [System.NonSerialized] public Color colour = Color.white;
 
         Rigidbody rb; Transform[] spins; Transform[] steers; Quaternion[] steerRest; float spinAngle, wheelR = 0.352f;
-        Vector3 upSmooth = Vector3.up; float ySmooth; bool placed; float yawOff;
+        Vector3 upSmooth = Vector3.up; float ySmooth; bool placed; float yawOff; static readonly RaycastHit[] hits = new RaycastHit[12];
 
         public void Setup(GameObject[] eraModels, int[] eraYears, int era, TeamInfo t, string driver, int layer)
         {
@@ -52,7 +52,9 @@ namespace RaceLimit
             Vector3 c = Vector3.Lerp(track.centre[i0], track.centre[i1], f), fw = Vector3.Slerp(track.forward[i0], track.forward[i1], f), lf = Vector3.Slerp(track.left[i0], track.left[i1], f);
             Vector3 p = c + lf * lat, up = Vector3.up; float gy = p.y;
             RaycastHit hit;
-            if (Physics.Raycast(p + Vector3.up * 2.5f, Vector3.down, out hit, 7f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) && hit.rigidbody == null && Mathf.Abs(hit.point.y - p.y) < 2.5f) { gy = hit.point.y; up = hit.normal; }
+            // (the surface nearest the road's own height: not the first one met, which could be a piece of run-off lying higher)
+            int nh = Physics.RaycastNonAlloc(p + Vector3.up * 2.5f, Vector3.down, hits, 7f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore); float bd = 0.6f;
+            for (int h = 0; h < nh; h++) { hit = hits[h]; if (hit.rigidbody != null || hit.normal.y < 0.55f) continue; float dd = Mathf.Abs(hit.point.y - p.y); if (dd < bd) { bd = dd; gy = hit.point.y; up = hit.normal; } }
             if (!placed) { ySmooth = gy; upSmooth = up; placed = true; }
             float k = 1f - Mathf.Exp(-dt * 14f);
             ySmooth = Mathf.Lerp(ySmooth, gy, k); upSmooth = Vector3.Slerp(upSmooth, up, k).normalized;

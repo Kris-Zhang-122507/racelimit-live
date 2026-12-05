@@ -91,6 +91,7 @@ namespace RaceLimit
                     else if (m.name.StartsWith("rl_accent")) { foreach (var p in ColProps) if (m.HasProperty(p)) m.SetColor(p, t.accent); }
                 }
             }
+            RLLook.Gloss(model);
         }
 
         // ---- how each era's car drives, from the 2026 car's numbers ----

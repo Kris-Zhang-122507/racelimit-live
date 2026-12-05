@@ -38,7 +38,27 @@ with all four wheels gets three warnings, then 5 seconds each time. Ramming the 
 flag means a car a lap ahead is behind you. The order is down the left; the results table comes up at the end.
 
 The other cars follow the racing line that comes with each circuit, pass each other and you, and go round a stopped car.
-They are solid but don't run the full physics. Not here yet: formation lap, safety car, pit stops, rain.
+They are solid but don't run the full physics. Not here yet: formation lap, safety car, pit stops for the other cars, rain.
+
+## Pit stops and tyres
+Drive into the pit lane (the speed limiter comes on by itself at the line). Your team's box is the painted rectangle in front of
+your team's two garages; a message says which side it's on as you get near. Stop in it (below 6 km/h) and the crew take over:
+the stop lasts 2 to 3 seconds, and while they work **1 / 2 / 3** (or left / right, or the d-pad) picks **soft, medium or hard**.
+Then you're released.
+
+Softs have the most grip and wear fastest; hards the least grip and last longest. The display shows your tyres and how worn they
+are; worn tyres lose up to about a tenth of their grip, and it says "box soon" when it's time.
+
+## How it looks
+Settings → Graphics: **Low** keeps the web game's look (fastest). **Medium** and **High** add detailed ground (tarmac grain,
+gravel stones, grass, sand, with surface relief, at real size), a sky with haze and soft sun shadows, filmic colour, a little
+bloom, anti-aliasing, and glossy paint; High adds reflections in the paint and optional motion blur. At night the circuits keep
+the floodlit ground from the model. **Sharpness** sets the resolution the picture is drawn at (Auto follows the quality;
+125% is crisper than the screen, and slower). On a laptop's built-in graphics, Medium is the one to try first.
+
+## Your own versions of the circuits and cars
+**RaceLimit → My models** copies a circuit or the cars into your project for editing in Blender (free); the game then uses your
+copy. What to keep and how: **[MODDING.md](MODDING.md)**.
 
 `scripts/unity/racesim/racesim.py` runs the same driving rules outside Unity (lap times, passes, cars touching).
 
@@ -63,7 +83,7 @@ Retired). The three menu songs take turns; there is no music while driving. With
 
 ## Controls
 (All keys can be changed in Settings → Controls.) ↑/W throttle · ↓/S brake (hold when stopped to reverse) · ←→/A D steer · E/Q gears (when auto gears are off on the car) ·
-Space overtake · [ ] brake bias · C camera · B look back · R back on track · F aero mode · Tab more/less on screen · Esc pause.
+Space overtake · [ ] brake bias · 1/2/3 tyres in a pit stop · C camera · B look back · R back on track · F aero mode · Tab more/less on screen · Esc pause.
 A controller works too (triggers, left stick, bumpers for gears, A overtake, Y camera, d-pad brake bias).
 
 ## What's in here

@@ -77,5 +77,18 @@ public static class Program
             Step(2.5f, (t) => { var lv = car.transform.InverseTransformDirection(rb.linearVelocity); float b = (float)Math.Abs(Math.Atan2(lv.x, Math.Max(1, lv.z))); if (b > maxSlip) maxSlip = b; if (b > 0.5) spun2 = true; return false; });
             Console.WriteLine(string.Format("POWEROUT tc {0}: max body slide {1:0.0}°  {2}{3}", tc, maxSlip * 57.3, State(), spun2 ? "  SPUN" : ""));
         }
+
+        // 9. overlapping surfaces and holes at 200 km/h (Unity's circuits had both): a 60 cm-high strip of run-off lying over
+        //    the road for 3 m, then a 1 m hole down to a surface 35 cm lower. The car must stay on the road.
+        foreach (var kind in new[] { "LEDGE", "HOLE" })
+        {
+            Make(); rb.linearVelocity = new Vector3(0, 0, 200 / 3.6f); car.gear = 6; Step(0.5f);
+            float z0 = car.transform.position.z + 20f, maxY = -9, maxVy = -9;
+            if (kind == "LEDGE") Physics.extra = (x, z) => z > z0 && z < z0 + 3 ? 0.6f : float.NaN;
+            else { var g0 = Physics.ground; Physics.ground = (x, z) => z > z0 && z < z0 + 1 ? -0.35f : 0f; }
+            inp.throttle = 0.6f; Step(1.5f, (t) => { maxY = Math.Max(maxY, car.transform.position.y); maxVy = Math.Max(maxVy, rb.linearVelocity.y); return false; });
+            Physics.extra = (x, z) => float.NaN; Physics.ground = (x, z) => 0f;
+            Console.WriteLine(string.Format("{0,-8} highest the car went {1:0.000} m, fastest upward {2:0.00} m/s  {3}", kind, maxY, maxVy, State()));
+        }
     }
 }

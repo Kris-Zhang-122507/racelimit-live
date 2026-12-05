@@ -45,6 +45,10 @@ namespace RaceLimit
             bestLap = PlayerPrefs.GetFloat(BestKey, -1);
             var core = RLCore.Get(); core.ApplyGraphics();
             RLDayNight.Apply(track.data != null ? track.data.slug : "", RaceSettings.TimeOfDay);
+            // the look: high-detail ground, sky and haze, and the picture (Settings → Graphics)
+            { string slug = track.data != null ? track.data.slug : ""; bool night = RLDayNight.IsNight(slug, RaceSettings.TimeOfDay);
+              int up = RLLook.UpgradeGround(track.model, slug, night); RLLook.Atmosphere(night); RLLook.Picture(Camera.main); RLLook.Gloss(car.transform);
+              if (up > 0) Debug.Log("RaceLimit: " + up + " ground pieces in the high-detail look"); }
             if (RaceSettings.Session == 3 && RaceSettings.FromMenu)
             {
                 // a race: the director puts everyone on the grid and runs the lights
@@ -145,6 +149,48 @@ namespace RaceLimit
                 if (lim) Say(car.kmh > 82 ? "Pit limiter on — you came in at " + Mathf.RoundToInt(car.kmh) + " km/h!" : "Pit limiter on · 80 km/h", 2.2f);
                 else Say("Limiter off", 1.4f);
             }
+            PitStop(p);
+        }
+
+        // ---- the pit stop: stop in your team's box (the painted rectangle in front of your garage) and the crew fit a
+        // new set of tyres. While they work: 1 / 2 / 3 (or left / right) picks soft, medium or hard. ----
+        [System.NonSerialized] public bool inStop; [System.NonSerialized] public float stopTime;
+        float stopT, stopDur; int nextCompound; bool stopDone; bool boxHinted;
+        public Vector3 MyBox(out bool has)
+        {
+            has = track.boxes != null && track.boxes.Length > 0;
+            if (!has) return Vector3.zero;
+            int t = Mathf.Clamp(GameData.TeamIndex(RaceSettings.Team), 0, track.boxes.Length - 1);
+            return track.boxes[t];
+        }
+        void PitStop(Vector3 p)
+        {
+            bool has; Vector3 box = MyBox(out has); if (!has) return;
+            Vector3 d = p - box; d.y = 0; float dist = d.magnitude;
+            if ((onPit || dist < 25f) && !inStop && !stopDone && dist < 40f && !boxHinted) { boxHinted = true; Say("Your box: on the " + (Vector3.Dot(box - p, car.transform.right) > 0 ? "right" : "left") + ", in front of your garage", 2.5f); }
+            if (!inStop && !stopDone && dist < 3.4f && car.kmh < 6f && Mathf.Abs(p.y - box.y) < 2f) // (the box is in the working lane, beside the fast lane)
+            {
+                inStop = true; stopT = 0; stopDur = 2.1f + Random.value * 0.9f; nextCompound = car.compound;
+                car.body.linearVelocity = Vector3.zero; car.body.angularVelocity = Vector3.zero; car.body.isKinematic = true;
+                if (input != null) input.locked = true;
+            }
+            if (inStop)
+            {
+                stopT += Time.deltaTime;
+                int dx, dy; bool sub, back; RLKeys.Nav(out dx, out dy, out sub, out back);
+                if (RLKeys.KeyDown(KeyCode.Alpha1)) nextCompound = 0; else if (RLKeys.KeyDown(KeyCode.Alpha2)) nextCompound = 1; else if (RLKeys.KeyDown(KeyCode.Alpha3)) nextCompound = 2;
+                else if (dx != 0) nextCompound = Mathf.Clamp(nextCompound + dx, 0, 2);
+                Say("Pit stop · " + (stopDur - stopT).ToString("0.0") + " s · tyres: " + (nextCompound == 0 ? "[SOFT]" : "soft") + "  " + (nextCompound == 1 ? "[MEDIUM]" : "medium") + "  " + (nextCompound == 2 ? "[HARD]" : "hard") + "   (1 / 2 / 3)", 0.3f);
+                if (stopT >= stopDur)
+                {
+                    inStop = false; stopDone = true; stopTime = stopDur;
+                    car.FitTyres(nextCompound); car.body.isKinematic = false;
+                    if (input != null && (race == null || race.phase == RaceDirector.Phase.Racing)) input.locked = false;
+                    Say("Stop " + stopDur.ToString("0.0") + " s · new " + RaceCar.CompoundNames[nextCompound].ToLower() + "s · go, go, go!", 2.4f);
+                }
+            }
+            if (stopDone && dist > 12f) stopDone = false;
+            if (dist > 60f) boxHinted = false;
         }
 
         // beside the pit lane (within 14 m of its middle), anywhere along it

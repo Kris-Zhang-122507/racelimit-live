@@ -15,6 +15,9 @@ namespace RaceLimit
         public class WallRun { public string name; public float thick; public float[] x, y, z, ox, oz; } // a barrier's face, and which way is away from the road
 
         [Serializable]
+        public class Box { public float x, y, z, yaw; }      // a pit box (three.js metres, like everything here)
+
+        [Serializable]
         public class Data
         {
             public string slug, name;
@@ -32,7 +35,9 @@ namespace RaceLimit
             public float[] pitWallL, pitWallR;       // the pit lane's walls either side of its middle (40 = open)
             public WallRun[] walls;
             public float carEyeZ, wheelRadius;
-            public float[] line, vline;              // the racing line (metres left of the centre line) and the speed carried along it (m/s): for the other cars in a race
+            public float[] line, vline;
+            public float[] reachL, reachR;            // how far the run-off reaches each side (m from the centre line)
+            public Box[] boxes;                       // the pit boxes, one per team in garage order              // the racing line (metres left of the centre line) and the speed carried along it (m/s): for the other cars in a race
         }
 
         public TextAsset trackJson;
@@ -80,7 +85,7 @@ namespace RaceLimit
                 if (!mf.sharedMesh.isReadable) Debug.LogWarning("RaceLimit: mesh " + mf.sharedMesh.name + " isn't readable, so it can't be made solid. Select the circuit's .glb and tick Read/Write in its import settings.");
                 var mc = r.GetComponent<MeshCollider>(); if (mc == null) mc = r.gameObject.AddComponent<MeshCollider>();
                 mc.sharedMesh = mf.sharedMesh;
-                if (wall) { r.enabled = false; mc.sharedMaterial = RLWall.Material; walls++; if (data.walls != null && data.walls.Length > 0) mc.enabled = false; continue; }
+                if (wall) { r.enabled = false; mc.sharedMaterial = RLWall.Material; walls++; continue; } // (the exported circuits have none: their barriers come from the .track.json; these are ones you added)
                 var sf = r.GetComponent<RLSurface>(); if (sf == null) sf = r.gameObject.AddComponent<RLSurface>();
                 RLSurface.TryParse(mn, out sf.kind); ground++;
             }
@@ -129,8 +134,10 @@ namespace RaceLimit
             return count;
         }
 
-        // An invisible surface just under the road, from barrier to barrier all the way round (and along the pit lane),
-        // built from the centre line: whatever happens to the model, the car can't fall through the world.
+        // An invisible surface under the road, from barrier to barrier all the way round (and along the pit lane),
+        // built from the centre line: whatever happens to the model, the car can't fall through the world. It sits well
+        // below the real surfaces (25–35 cm), so the wheels never meet it while there's real ground: just under, it poked
+        // through wherever the ground curved away from its straight lines (the pit lane's flat strip did at the pit exit).
         public void BuildSafetyGround()
         {
             if (transform.Find("RL_SafetyGround") != null) return;
@@ -142,10 +149,10 @@ namespace RaceLimit
             Off cy = (i) => data.y[i];
             Off eL = hs ? (Off)((i) => data.edgeL[i]) : cy, eR = hs ? (Off)((i) => data.edgeR[i]) : cy, oL = hs ? (Off)((i) => data.outL[i]) : cy, oR = hs ? (Off)((i) => data.outR[i]) : cy;
             Off c0 = (i) => 0f, tL = (i) => data.half + 0.5f, tR = (i) => -data.half - 0.5f;
-            Band(root, "trackL", SurfaceKind.Track, n, c0, cy, tL, eL, 0.07f);
-            Band(root, "trackR", SurfaceKind.Track, n, tR, eR, c0, cy, 0.07f);
-            Band(root, "left", SurfaceKind.Runoff, n, tL, eL, (i) => Mathf.Max(data.half + 1f, data.wallL[i] + 2f), oL, 0.12f);
-            Band(root, "right", SurfaceKind.Runoff, n, (i) => -Mathf.Max(data.half + 1f, data.wallR[i] + 2f), oR, tR, eR, 0.12f);
+            Band(root, "trackL", SurfaceKind.Track, n, c0, cy, tL, eL, 0.25f);
+            Band(root, "trackR", SurfaceKind.Track, n, tR, eR, c0, cy, 0.25f);
+            Band(root, "left", SurfaceKind.Runoff, n, tL, eL, (i) => Reach(0, i), oL, 0.35f);
+            Band(root, "right", SurfaceKind.Runoff, n, (i) => -Reach(1, i), oR, tR, eR, 0.35f);
             if (pit != null && pit.Length > 2)
             {
                 var v = new System.Collections.Generic.List<Vector3>(); var t = new System.Collections.Generic.List<int>();
@@ -153,11 +160,19 @@ namespace RaceLimit
                 {
                     Vector3 f = pit[Mathf.Min(pit.Length - 1, i + 1)] - pit[Mathf.Max(0, i - 1)]; f.y = 0; f.Normalize();
                     Vector3 l = -Vector3.Cross(Vector3.up, f);
-                    v.Add(pit[i] + l * 7f - Vector3.up * 0.09f); v.Add(pit[i] - l * 7f - Vector3.up * 0.09f);
+                    v.Add(pit[i] + l * 4.5f - Vector3.up * 0.35f); v.Add(pit[i] - l * 4.5f - Vector3.up * 0.35f);
                     if (i > 0) { int b = 2 * i; t.Add(b - 2); t.Add(b); t.Add(b - 1); t.Add(b - 1); t.Add(b); t.Add(b + 1); }
                 }
                 Piece(root, "pit", SurfaceKind.Track, v, t);
             }
+        }
+
+        // how far the run-off reaches (to the barrier, or the halfway line to another part of the track: older exports don't say)
+        float Reach(int side, int i)
+        {
+            float w = Mathf.Max(data.half + 1f, (side == 0 ? data.wallL[i] : data.wallR[i]) + 2f);
+            var r = side == 0 ? data.reachL : data.reachR;
+            return r != null && r.Length == N ? Mathf.Min(w, Mathf.Max(data.half + 1f, r[i])) : w;
         }
 
         delegate float Off(int i);
@@ -233,10 +248,12 @@ namespace RaceLimit
             {
                 pit = new Vector3[data.pitX.Length];
                 for (int i = 0; i < pit.Length; i++) pit[i] = Map(data.pitX[i], data.pitY[i], data.pitZ[i]);
+                if (data.boxes != null) { boxes = new Vector3[data.boxes.Length]; for (int b = 0; b < boxes.Length; b++) boxes[b] = Map(data.boxes[b].x, data.boxes[b].y, data.boxes[b].z); }
             }
             ready = true;
         }
 
+        [System.NonSerialized] public Vector3[] boxes; // the pit boxes in the world, one per team in garage order (empty: an older export)
         public Vector3 Map(float x, float y, float z) { return o + ex * x + ey * y + ez * z; }
         // ...and back: a point in this scene in the export's (three.js) terms
         public Vector3 Unmap(Vector3 p) { Vector3 d = p - o; return new Vector3(Vector3.Dot(d, ex) / ex.sqrMagnitude, Vector3.Dot(d, ey) / ey.sqrMagnitude, Vector3.Dot(d, ez) / ez.sqrMagnitude); }

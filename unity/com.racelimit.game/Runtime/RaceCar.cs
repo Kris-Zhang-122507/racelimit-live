@@ -29,6 +29,14 @@ namespace RaceLimit
         // Set up like the web game's car: at the limit it runs wide (understeers) rather than spinning. The wide rear
         // tyres have a lot more sideways grip than the fronts and don't lose it past their limit (cRear 1), and
         // traction control and ABS always leave the tyres enough grip to keep turning.
+        // the compound (0 soft, 1 medium, 2 hard) and how worn the set is (0 new … 1 finished): softs grip more and wear
+        // quicker. Worn tyres lose up to 11 % of their grip. A pit stop fits a new set (RaceSession).
+        public int compound = 1;
+        [System.NonSerialized] public float wear;
+        public static readonly string[] CompoundNames = { "Soft", "Medium", "Hard" };
+        static readonly float[] CompGrip = { 1.035f, 1f, 0.97f }, CompWearPerKm = { 0.013f, 0.0085f, 0.006f };
+        public float TyreGrip { get { return CompGrip[Mathf.Clamp(compound, 0, 2)] * (1f - 0.11f * wear * wear); } }
+        public void FitTyres(int c) { compound = Mathf.Clamp(c, 0, 2); wear = 0; }
         public float muFront = 1.95f;                 // front tyres, any direction
         public float muRearSide = 2.75f;              // rear tyres, sideways
         public float muRearDrive = 1.95f;             // rear tyres, driving and braking (traction-limited off the line)
@@ -71,6 +79,8 @@ namespace RaceLimit
         Wheel[] wheels;
         float wheelbase = 3.4f, aDist = 1.87f, bDist = 1.53f;
         float shiftT, revT;
+        const float MAX_UP = 0.3f, MAX_TRAVEL = 0.16f;   // (how far above its resting point a wheel accepts ground, and the most the spring is counted as squashed)
+        readonly RaycastHit[] rayHits = new RaycastHit[12];
         const float G = 9.81f, RHO = 1.225f, RAY_UP = 1.2f; // (the wheels look for the ground from well above the axle, so a dip or a lump can't put the ray's start below the road)
 
         void Awake()
@@ -234,9 +244,17 @@ namespace RaceLimit
                 var w = wheels[k];
                 Vector3 mount = transform.TransformPoint(w.restLocal + Vector3.up * RAY_UP);
                 float maxLen = RAY_UP + wheelRadius + 0.09f;
-                w.grounded = Physics.Raycast(mount, -up, out w.hit, maxLen, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore); // (the car itself is on Ignore Raycast)
+                // The ground is the highest surface under the wheel that's within its reach: no more than MAX_UP above
+                // where the tyre rests. Anything higher (a piece of run-off from another part of the track, the edge of a
+                // building, a barrier's top) isn't ground: before, the first thing the ray met counted, so a surface up to
+                // a metre above the road squashed the spring through its stop in one step and fired the car into the air.
+                int nh = Physics.RaycastNonAlloc(mount, -up, rayHits, maxLen, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore); // (the car itself is on Ignore Raycast)
+                int best = -1; float bestD = float.MaxValue, minD = RAY_UP + wheelRadius - MAX_UP;
+                for (int h = 0; h < nh; h++) { float dd = rayHits[h].distance; if (dd >= minD && dd < bestD && rayHits[h].normal.y > 0.55f) { bestD = dd; best = h; } }
+                w.grounded = best >= 0;
                 if (!w.grounded) { w.compression = 0; w.lastCompression = 0; w.load = 0; w.grip = w.gripX = 0; w.fy = 0; continue; }
-                w.compression = RAY_UP + wheelRadius - w.hit.distance;
+                w.hit = rayHits[best];
+                w.compression = Mathf.Min(RAY_UP + wheelRadius - w.hit.distance, MAX_TRAVEL);
                 float cvel = (w.compression - w.lastCompression) / dt; w.lastCompression = w.compression;
                 float fz = Mathf.Max(0, springRate * w.compression + damping * cvel);
                 if (w.compression > bumpStop) fz += 400000f * (w.compression - bumpStop);
@@ -246,6 +264,7 @@ namespace RaceLimit
                 w.surface = surf ? surf.kind : SurfaceKind.Track; wheelSurface[k] = w.surface;
                 if (!RLSurface.OffTrack(w.surface)) offTrack = false;
                 float sens = Mathf.Clamp(1 - loadSensitivity * (fz / Mathf.Max(1, w.staticLoad) - 1), 0.8f, 1.05f), sg = sens * RLSurface.Grip(w.surface) * fz;
+                sg *= TyreGrip;
                 w.grip = (w.front ? muFront : muRearSide) * sg;   // the most sideways force this tyre can make
                 w.gripX = (w.front ? muFront : muRearDrive) * sg; // ...and along the car
                 if (w.front) dFront += w.gripX; else { dRear += w.gripX; rearLoad += fz; }
@@ -327,6 +346,8 @@ namespace RaceLimit
 
             Vector3 acc = (body.linearVelocity - lastVel) / dt; lastVel = body.linearVelocity;
             lateralG = Mathf.Lerp(lateralG, Vector3.Dot(acc, transform.right) / G, 0.1f);
+            // tyre wear: by distance, more when cornering hard and when the wheels spin or lock
+            if (wheelsDown > 0 && !offTrack) wear = Mathf.Min(1f, wear + kmh / 3.6f * dt / 1000f * CompWearPerKm[Mathf.Clamp(compound, 0, 2)] * (1f + 0.25f * Mathf.Abs(lateralG) + (wheelspin || lockFront || lockRear ? 1.5f : 0f)));
             longitudinalG = Mathf.Lerp(longitudinalG, Vector3.Dot(acc, fwd) / G, 0.1f);
         }
         Vector3 lastVel;
