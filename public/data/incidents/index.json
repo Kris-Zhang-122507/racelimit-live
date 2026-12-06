@@ -1,6 +1,40 @@
 {
  "sessions": [
   {
+   "key": 11436,
+   "meeting": "United Arab Emirates",
+   "name": "Race",
+   "startUtc": "2026-12-06T13:00:00+00:00",
+   "incidents": [
+    {
+     "ms": 1796562744000,
+     "n": "41",
+     "kind": "collision",
+     "points": 6,
+     "lap": 6,
+     "message": "FIA STEWARDS: TURN 6 INCIDENT INVOLVING CARS 41 (LIN) AND 10 (GAS) - CAUSING A COLLISION - UNDER INVESTIGATION (17:04:14)",
+     "t": "2026-12-06T13:12:24.000Z",
+     "tla": "LIN",
+     "team": "Racing Bulls",
+     "colour": "#6C98FF",
+     "peakG": 0
+    },
+    {
+     "ms": 1796562744000,
+     "n": "10",
+     "kind": "collision",
+     "points": 6,
+     "lap": 6,
+     "message": "FIA STEWARDS: TURN 6 INCIDENT INVOLVING CARS 41 (LIN) AND 10 (GAS) - CAUSING A COLLISION - UNDER INVESTIGATION (17:04:14)",
+     "t": "2026-12-06T13:12:24.000Z",
+     "tla": "GAS",
+     "team": "Alpine",
+     "colour": "#00A1E8",
+     "peakG": 3.2
+    }
+   ]
+  },
+  {
    "key": 11432,
    "meeting": "United Arab Emirates",
    "name": "Qualifying",
@@ -1052,5 +1086,5 @@
    "incidents": []
   }
  ],
- "updated": "2026-12-05T17:10:38.064Z"
+ "updated": "2026-12-06T17:06:54.371Z"
 }

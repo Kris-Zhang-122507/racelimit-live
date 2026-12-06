@@ -1,6 +1,32 @@
 {
  "sessions": [
   {
+   "key": 11436,
+   "year": 2026,
+   "meeting": "United Arab Emirates",
+   "location": "Yas Marina",
+   "circuit": "Yas Marina Circuit",
+   "name": "Race",
+   "type": "Race",
+   "startUtc": "2026-12-06T13:00:00+00:00",
+   "file": "11436.jsonl.gz",
+   "sizeKb": 437,
+   "score": 5,
+   "reasons": [
+    "lots of overtaking",
+    "safety cars",
+    "changes for the lead",
+    "a close finish",
+    "several retirements"
+   ],
+   "laps": 58,
+   "v": 4,
+   "grid": true,
+   "telemetry": true,
+   "incidents": 2,
+   "gps": true
+  },
+  {
    "key": 11432,
    "year": 2026,
    "meeting": "United Arab Emirates",
@@ -983,5 +1009,5 @@
    "grid": true
   }
  ],
- "updated": "2026-12-05T17:10:38.065Z"
+ "updated": "2026-12-06T17:06:54.372Z"
 }

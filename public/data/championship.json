@@ -1,8 +1,8 @@
 {
- "key": 11428,
- "meeting": "Qatar",
- "date": "2026-11-29T16:00:00+00:00",
- "winner": "ANT",
+ "key": 11436,
+ "meeting": "United Arab Emirates",
+ "date": "2026-12-06T13:00:00+00:00",
+ "winner": "VER",
  "drivers": [
   {
    "n": 12,
@@ -10,9 +10,9 @@
    "name": "Kimi ANTONELLI",
    "team": "Mercedes",
    "colour": "00D7B6",
-   "points": 427,
+   "points": 442,
    "pos": 1,
-   "pointsStart": 402,
+   "pointsStart": 427,
    "posStart": 1
   },
   {
@@ -21,9 +21,9 @@
    "name": "Max VERSTAPPEN",
    "team": "Red Bull Racing",
    "colour": "4781D7",
-   "points": 316,
+   "points": 341,
    "pos": 2,
-   "pointsStart": 304,
+   "pointsStart": 316,
    "posStart": 2
   },
   {
@@ -32,20 +32,9 @@
    "name": "George RUSSELL",
    "team": "Mercedes",
    "colour": "00D7B6",
-   "points": 282,
+   "points": 292,
    "pos": 3,
-   "pointsStart": 264,
-   "posStart": 4
-  },
-  {
-   "n": 44,
-   "code": "HAM",
-   "name": "Lewis HAMILTON",
-   "team": "Ferrari",
-   "colour": "ED1131",
-   "points": 275,
-   "pos": 4,
-   "pointsStart": 267,
+   "pointsStart": 282,
    "posStart": 3
   },
   {
@@ -54,10 +43,21 @@
    "name": "Lando NORRIS",
    "team": "McLaren",
    "colour": "F47600",
-   "points": 274,
-   "pos": 5,
-   "pointsStart": 264,
+   "points": 286,
+   "pos": 4,
+   "pointsStart": 274,
    "posStart": 5
+  },
+  {
+   "n": 44,
+   "code": "HAM",
+   "name": "Lewis HAMILTON",
+   "team": "Ferrari",
+   "colour": "ED1131",
+   "points": 283,
+   "pos": 5,
+   "pointsStart": 275,
+   "posStart": 4
   },
   {
    "n": 16,
@@ -65,9 +65,9 @@
    "name": "Charles LECLERC",
    "team": "Ferrari",
    "colour": "ED1131",
-   "points": 256,
+   "points": 262,
    "pos": 6,
-   "pointsStart": 250,
+   "pointsStart": 256,
    "posStart": 6
   },
   {
@@ -76,9 +76,9 @@
    "name": "Oscar PIASTRI",
    "team": "McLaren",
    "colour": "F47600",
-   "points": 182,
+   "points": 200,
    "pos": 7,
-   "pointsStart": 167,
+   "pointsStart": 182,
    "posStart": 7
   },
   {
@@ -87,9 +87,9 @@
    "name": "Isack HADJAR",
    "team": "Red Bull Racing",
    "colour": "4781D7",
-   "points": 126,
+   "points": 130,
    "pos": 8,
-   "pointsStart": 122,
+   "pointsStart": 126,
    "posStart": 8
   },
   {
@@ -100,7 +100,7 @@
    "colour": "6C98FF",
    "points": 91,
    "pos": 9,
-   "pointsStart": 89,
+   "pointsStart": 91,
    "posStart": 9
   },
   {
@@ -109,7 +109,7 @@
    "name": "Pierre GASLY",
    "team": "Alpine",
    "colour": "00A1E8",
-   "points": 52,
+   "points": 54,
    "pos": 10,
    "pointsStart": 52,
    "posStart": 10
@@ -142,7 +142,7 @@
    "name": "Oliver BEARMAN",
    "team": "Haas F1 Team",
    "colour": "9C9FA2",
-   "points": 23,
+   "points": 24,
    "pos": 13,
    "pointsStart": 23,
    "posStart": 13
@@ -155,7 +155,7 @@
    "colour": "F50537",
    "points": 15,
    "pos": 14,
-   "pointsStart": 14,
+   "pointsStart": 15,
    "posStart": 14
   },
   {
@@ -283,49 +283,49 @@
  "teams": [
   {
    "name": "Mercedes",
-   "points": 709,
+   "points": 734,
    "pos": 1,
-   "pointsStart": 666,
+   "pointsStart": 709,
    "posStart": 1
   },
   {
    "name": "Ferrari",
-   "points": 531,
+   "points": 545,
    "pos": 2,
-   "pointsStart": 517,
+   "pointsStart": 531,
    "posStart": 2
   },
   {
-   "name": "Red Bull Racing",
-   "points": 456,
+   "name": "McLaren",
+   "points": 486,
    "pos": 3,
-   "pointsStart": 440,
-   "posStart": 3
+   "pointsStart": 456,
+   "posStart": 4
   },
   {
-   "name": "McLaren",
-   "points": 456,
+   "name": "Red Bull Racing",
+   "points": 485,
    "pos": 4,
-   "pointsStart": 431,
-   "posStart": 4
+   "pointsStart": 456,
+   "posStart": 3
   },
   {
    "name": "Racing Bulls",
    "points": 116,
    "pos": 5,
-   "pointsStart": 114,
+   "pointsStart": 116,
    "posStart": 5
   },
   {
    "name": "Alpine",
-   "points": 87,
+   "points": 89,
    "pos": 6,
    "pointsStart": 87,
    "posStart": 6
   },
   {
    "name": "Haas F1 Team",
-   "points": 31,
+   "points": 32,
    "pos": 7,
    "pointsStart": 31,
    "posStart": 7
@@ -334,7 +334,7 @@
    "name": "Audi",
    "points": 29,
    "pos": 8,
-   "pointsStart": 28,
+   "pointsStart": 29,
    "posStart": 8
   },
   {
@@ -359,5 +359,5 @@
    "posStart": 11
   }
  ],
- "updated": "2026-11-30T00:06:39.803Z"
+ "updated": "2026-12-06T17:06:54.370Z"
 }
