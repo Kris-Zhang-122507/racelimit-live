@@ -4,8 +4,8 @@
 // start gantry and brake boards. Everything is generated, nothing is downloaded.
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { addProps } from "./trackprops.js?v=mx9z2ft3";
-import { prepareMap, settleWater, buildMap } from "./trackworld.js?v=mx9z2ft3";
+import { addProps } from "./trackprops.js?v=mxskzybe";
+import { prepareMap, settleWater, buildMap } from "./trackworld.js?v=mxskzybe";
 
 const smoothstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -572,7 +572,7 @@ export function buildCircuit(tr, scene, { profile, team } = {}) {
   function makeStand(len, rows) {
     const g = new THREE.Group(), rise = 0.45, run = 0.85, H = rows * rise, D = rows * run;
     const ct = T.crowd.clone(); ct.needsUpdate = true; ct.repeat.set(len / 40, rows);
-    const slopeLen = Math.hypot(H, D), face = new THREE.Mesh(new THREE.PlaneGeometry(len, slopeLen), new THREE.MeshStandardMaterial({ map: ct, roughness: 0.9 }));
+    const slopeLen = Math.hypot(H, D), face = new THREE.Mesh(new THREE.PlaneGeometry(len, slopeLen), new THREE.MeshStandardMaterial({ name: "rl_crowd", map: ct, roughness: 0.9 }));
     face.position.set(0, 1 + H / 2, D / 2); face.rotation.set(Math.atan2(D, H), Math.PI, 0); g.add(face); // slopes up and back, facing the track
     const shell = new THREE.MeshStandardMaterial({ color: 0x2A2E36, roughness: 0.8 });
     const front = new THREE.Mesh(new THREE.BoxGeometry(len, 1, 0.3), new THREE.MeshStandardMaterial({ map: T.concrete, roughness: 0.85 })); front.position.set(0, 0.5, 0); g.add(front);
@@ -644,7 +644,9 @@ export function buildCircuit(tr, scene, { profile, team } = {}) {
       return out;
     };
     const cellsOf = (list, size = 300) => { const cells = new Map(); for (const t of list) { const key = Math.floor(t.x / size) * 10007 + Math.floor(t.z / size); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(t); } return [...cells.values()]; };
-    const add = (m, pad = 8) => { if (m.instanceColor) m.instanceColor.needsUpdate = true; m.computeBoundingSphere(); m.boundingSphere.radius += pad; group.add(m); };
+    const add = (m, pad = 8) => { if (m.instanceColor) m.instanceColor.needsUpdate = true; m.computeBoundingSphere(); m.boundingSphere.radius += pad; m.userData.tree = true; group.add(m); };
+    // (every tree, for the Unity version, which grows its own: [kind 0 fir 1 leafy 2 bush 3 palm, x, ground y, z, height, crown radius, turn, tint 0..1])
+    const TREES = (group.userData.trees ??= []);
     const V = new THREE.Vector3(), Sv = new THREE.Vector3(), c = new THREE.Color();
     const trunkM = new THREE.MeshStandardMaterial({ color: 0x4A3826, roughness: 1 });
     // firs
@@ -653,7 +655,7 @@ export function buildCircuit(tr, scene, { profile, team } = {}) {
       const tierG = [0, 1, 2].map((t) => new THREE.ConeGeometry(3.4 - t * 0.9, 4.2, 7, 1, true)), trunkG = new THREE.CylinderGeometry(0.25, 0.4, 4, 5, 1, true);
       for (const list of cellsOf(place(MIX.fir, 9, 330, 7))) {
         const tiers = tierG.map((g) => new THREE.InstancedMesh(g, mat, list.length)), trunks = new THREE.InstancedMesh(trunkG, trunkM, list.length);
-        list.forEach((t, j) => { c.setHSL(0.28 + t.r * 0.06, 0.25 + t.r * 0.15, 0.36 + (1 - t.r) * 0.14); for (let k = 0; k < 3; k++) { q.setFromAxisAngle(up, t.yaw + k); m4.compose(V.set(t.x, t.h + (4 + k * 2.6) * t.sc, t.z), q, Sv.setScalar(t.sc)); tiers[k].setMatrixAt(j, m4); tiers[k].setColorAt(j, c); } m4.compose(V.set(t.x, t.h + 2 * t.sc, t.z), q, Sv.setScalar(t.sc)); trunks.setMatrixAt(j, m4); });
+        list.forEach((t, j) => { TREES.push([0, t.x, t.h, t.z, 11.3 * t.sc, 3.4 * t.sc, t.yaw, t.r]); c.setHSL(0.28 + t.r * 0.06, 0.25 + t.r * 0.15, 0.36 + (1 - t.r) * 0.14); for (let k = 0; k < 3; k++) { q.setFromAxisAngle(up, t.yaw + k); m4.compose(V.set(t.x, t.h + (4 + k * 2.6) * t.sc, t.z), q, Sv.setScalar(t.sc)); tiers[k].setMatrixAt(j, m4); tiers[k].setColorAt(j, c); } m4.compose(V.set(t.x, t.h + 2 * t.sc, t.z), q, Sv.setScalar(t.sc)); trunks.setMatrixAt(j, m4); });
         for (const m of [...tiers, trunks]) add(m);
       }
     }
@@ -667,6 +669,7 @@ export function buildCircuit(tr, scene, { profile, team } = {}) {
         const crowns = new THREE.InstancedMesh(crownG, leafM, list.length), trunks = bush ? null : new THREE.InstancedMesh(trunkG, trunkM, list.length);
         list.forEach((t, j) => {
           const r = bush ? 1.2 + t.r * 1.4 : 3 + t.r * 2.6, th = bush ? 0 : 2.5 + t.r * 2.5;
+          TREES.push([bush ? 2 : 1, t.x, t.h, t.z, bush ? r * 1.5 : th + r * 1.6, r, t.yaw, t.r]);
           c.setHSL(0.22 + t.r * 0.1, sandy ? 0.22 : 0.35, (sandy ? 0.32 : 0.3) + (1 - t.r) * 0.12);
           q.setFromAxisAngle(up, t.yaw); m4.compose(V.set(t.x, t.h + th + r * 0.75, t.z), q, Sv.set(r, r, r)); crowns.setMatrixAt(j, m4); crowns.setColorAt(j, c);
           if (trunks) { m4.compose(V.set(t.x, t.h + th / 2 + 0.3, t.z), q, Sv.set(1, th + 0.6, 1)); trunks.setMatrixAt(j, m4); }
@@ -680,7 +683,7 @@ export function buildCircuit(tr, scene, { profile, team } = {}) {
       const palmTrunk = new THREE.CylinderGeometry(0.16, 0.26, 1, 6, 1, true), frondM = new THREE.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.9, side: THREE.DoubleSide, flatShading: true }), barkM = new THREE.MeshStandardMaterial({ color: 0x8A7558, roughness: 1 });
       for (const list of cellsOf(place(MIX.palm, SC === "desert" ? 6 : 7, SC === "desert" ? 90 : 220, 6))) {
         const crowns = new THREE.InstancedMesh(frondG, frondM, list.length), trunks = new THREE.InstancedMesh(palmTrunk, barkM, list.length);
-        list.forEach((t, j) => { const ht = 7 + t.r * 7; c.setHSL(0.24 + t.r * 0.06, 0.45, 0.28 + t.r * 0.1); q.setFromAxisAngle(up, t.yaw); m4.compose(V.set(t.x, t.h + ht / 2, t.z), q, Sv.set(1, ht, 1)); trunks.setMatrixAt(j, m4); m4.compose(V.set(t.x, t.h + ht, t.z), q, Sv.setScalar(0.9 + t.r * 0.3)); crowns.setMatrixAt(j, m4); crowns.setColorAt(j, c); });
+        list.forEach((t, j) => { const ht = 7 + t.r * 7; TREES.push([3, t.x, t.h, t.z, ht + 1.5, 4 * (0.9 + t.r * 0.3), t.yaw, t.r]); c.setHSL(0.24 + t.r * 0.06, 0.45, 0.28 + t.r * 0.1); q.setFromAxisAngle(up, t.yaw); m4.compose(V.set(t.x, t.h + ht / 2, t.z), q, Sv.set(1, ht, 1)); trunks.setMatrixAt(j, m4); m4.compose(V.set(t.x, t.h + ht, t.z), q, Sv.setScalar(0.9 + t.r * 0.3)); crowns.setMatrixAt(j, m4); crowns.setColorAt(j, c); });
         add(crowns); add(trunks);
       }
     }

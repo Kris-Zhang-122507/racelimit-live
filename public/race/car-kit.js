@@ -26,8 +26,8 @@ const carbonC = canvas(CW, CW, (g) => {
   g.putImageData(img, 0, 0);
 });
 const carbonMap = tex(carbonC), carbonN = tex(normalFrom(cH, CW, CW, 0.8), { srgb: false });
-export const carbon = new THREE.MeshPhysicalMaterial({ map: carbonMap, normalMap: carbonN, normalScale: new THREE.Vector2(0.35, 0.35), roughness: 0.32, metalness: 0.1, clearcoat: 0.6, clearcoatRoughness: 0.15, side: THREE.DoubleSide });
-const carbonMatte = new THREE.MeshStandardMaterial({ map: carbonMap, normalMap: carbonN, normalScale: new THREE.Vector2(0.25, 0.25), roughness: 0.55, metalness: 0.05, side: THREE.DoubleSide });
+export const carbon = new THREE.MeshPhysicalMaterial({ name: "rl_carbon", map: carbonMap, normalMap: carbonN, normalScale: new THREE.Vector2(0.35, 0.35), roughness: 0.32, metalness: 0.1, clearcoat: 0.6, clearcoatRoughness: 0.15, side: THREE.DoubleSide });
+const carbonMatte = new THREE.MeshStandardMaterial({ name: "rl_carbon_matte", map: carbonMap, normalMap: carbonN, normalScale: new THREE.Vector2(0.25, 0.25), roughness: 0.55, metalness: 0.05, side: THREE.DoubleSide });
 
 const tyreTex = {};
 function tyreMap(compound, label, grooves = false) {

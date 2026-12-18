@@ -2,7 +2,7 @@
 // z forward, y up, metres; origin on the ground at the middle of the wheelbase.
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { loft, wing, sweep, cascade, rollWing, plate, ring, DEF, tex, canvas, decal, liveryMap, tyreMap, helmetMap, carbon, carbonMatte, boxUV, span } from "./car-kit.js?v=mx9z2ft3";
+import { loft, wing, sweep, cascade, rollWing, plate, ring, DEF, tex, canvas, decal, liveryMap, tyreMap, helmetMap, carbon, carbonMatte, boxUV, span } from "./car-kit.js?v=mxskzybe";
 
 // ---------- eras ----------
 // wb wheelbase, fo front overhang to the front wing leading edge, ro rear overhang, tf/tr half track,
@@ -425,9 +425,10 @@ export function f1car(o = {}) {
   if (E.monkey) add(wing(span(-0.2, 0.2, 8, () => ({ y: 0.5, z: rwZ + 0.25, c: 0.12, a: 0.4, t: 0.1 }))), carbon);
 
   // ---------- wheels and suspension (inboard ends sit on the tub / gearbox) ----------
-  const rubber = new THREE.MeshStandardMaterial({ map: tyreMap(compound, compoundName, E.grooves), roughness: 0.78 });
+  // (named so the Unity version can give them its own detail: rl_tyre, rl_rim, rl_disc)
+  const rubber = new THREE.MeshStandardMaterial({ name: "rl_tyre", map: tyreMap(compound, compoundName, E.grooves), roughness: 0.78 });
   g.userData.rubber = rubber; g.userData.grooves = E.grooves;
-  const rimM = new THREE.MeshStandardMaterial({ color: rimColor ?? E.rimCol, metalness: 0.9, roughness: 0.25 });
+  const rimM = new THREE.MeshStandardMaterial({ name: "rl_rim", color: rimColor ?? E.rimCol, metalness: 0.9, roughness: 0.25 });
   const coverM = new THREE.MeshPhysicalMaterial({ color: 0x141518, roughness: 0.3, metalness: 0.3, clearcoat: 0.8 });
   const nutM = new THREE.MeshStandardMaterial({ color: 0xE11B22, metalness: 0.6, roughness: 0.35 });
   const R = E.r, RIM = E.rim;
@@ -443,7 +444,7 @@ export function f1car(o = {}) {
     const nut = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.05, 6), nutM); nut.rotation.z = Math.PI / 2; nut.position.x = s * (w / 2 + 0.005); wg.add(nut);
     const duct = new THREE.Mesh(boxUV(new THREE.CylinderGeometry(RIM * 0.85, RIM * 0.9, 0.12, 32)), carbonMatte); duct.rotation.z = Math.PI / 2; duct.position.x = -s * (w / 2 + 0.03); wg.add(duct);
     // brake disc and caliper inside the rim; glows orange when hot
-    { const hot = front ? glow : glow * 0.7, discM = new THREE.MeshStandardMaterial({ color: 0x3A3632, roughness: 0.6, metalness: 0.4, emissive: new THREE.Color(1, 0.33, 0.06), emissiveIntensity: hot * 5, toneMapped: hot < 0.05 });
+    { const hot = front ? glow : glow * 0.7, discM = new THREE.MeshStandardMaterial({ name: "rl_disc", color: 0x3A3632, roughness: 0.6, metalness: 0.4, emissive: new THREE.Color(1, 0.33, 0.06), emissiveIntensity: hot * 5, toneMapped: hot < 0.05 });
       const disc = new THREE.Mesh(new THREE.CylinderGeometry(RIM * 0.82, RIM * 0.82, 0.032, 40), discM); disc.rotation.z = Math.PI / 2; disc.position.x = s * (w / 2 - 0.09); wg.add(disc);
       for (let k = 0; k < 24; k++) { const a = (k / 24) * Math.PI * 2, d = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.006, 0.006), new THREE.MeshStandardMaterial({ color: 0x111111 })); d.position.set(s * (w / 2 - 0.09), Math.cos(a) * RIM * 0.6, Math.sin(a) * RIM * 0.6); wg.add(d); }
       const cal = new THREE.Mesh(new RoundedBoxGeometry(0.05, 0.13, 0.08, 2, 0.015), new THREE.MeshStandardMaterial({ color: 0x1A1B1F, roughness: 0.4, metalness: 0.5 })); cal.position.set(s * (w / 2 - 0.09), RIM * 0.62, -RIM * 0.25); wg.add(cal);
