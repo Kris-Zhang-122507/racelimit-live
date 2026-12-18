@@ -3,97 +3,111 @@ using System.Collections.Generic;
 
 namespace RaceLimit
 {
-    // A race: the grid, the five start lights (solid red, never flashing), the other cars, the running order, laps,
-    // penalties (jump start, track limits, causing a collision), the blue flag, the chequered flag and the results.
-    // RaceSession adds one of these when the session is a race. Not here yet: formation lap, safety car, pit stops.
+    // A race, as you see it: puts everyone on the grid, runs RaceLogic (the rules, race control and the other drivers)
+    // each physics step with where the player is, moves the other cars and the safety car to where it says, and draws
+    // the lights, the flags, the running order and the results. RaceSession adds one of these when the session is a race.
+    //
+    // Settings → race rules: formation lap, flags and safety car, damage, clutch start (all saved).
+    // Flags are solid colours and nothing flashes, the safety car's light bar included.
     public class RaceDirector : MonoBehaviour
     {
         public static RaceDirector Active;
-        public enum Phase { Grid, Lights, Racing, Finished }
-        public Phase phase = Phase.Grid;
-        public int laps = 5, lightsOn;
-        public float raceT;                    // seconds since the lights went out
-        public AiCar[] cars = new AiCar[0];
+        public enum Phase { Grid, Formation, Lights, Racing, Finished }
+        public Phase phase { get { return logic == null ? Phase.Grid : (Phase)(int)logic.phase; } }
+        public int laps { get { return logic != null ? logic.laps : 0; } }
         public int playerPos = 1, fieldSize = 1;
-        public float playerPenalty; public int limitStrikes; public bool jumpStart, playerFinished; public float playerFinishT = -1;
-        public string flag; float flagUntil;   // "blue", "green", "chequered"
+        [System.NonSerialized] public RaceLogic logic;
 
         RaceSession session; TrackInfo track; RaceCar player; RaceHud hud; ImguiPainter painter;
-        float[] line, vline; float L, half; int N;
-        float phaseT, goDelay, cf = 1f, accP = 662500f, accMass = 800f, accGrip = 1f, dragK = 0.000966f;
-        Vector3 gridPos; float playerProg, playerLat, playerV; int playerLapSeen; bool raceOver; float lastContact = -99, finishedAt = -1, lastBlue = -99;
-        int playerSlot;
-        readonly List<Row> order = new List<Row>();
-        class Row { public AiCar ai; public float prog, time, best, pen; public bool done; public string code, team; public Color col; public bool you; }
+        readonly List<AiCar> cars = new List<AiCar>(); AiCar sc; Renderer[] scLights; bool scLit;
+        Vector3 gridPos; bool jumpChecked, launched, clutchWas, clutchAtGo; float finishedAt = -1, clutchMsgT, lastHitMsg = -99;
+        float[] boxPd; Vector3[] boxPos; float lastTowerSort;
 
         static readonly string[] Drivers = { "KAI", "ROS", "VEL", "MAR", "KES", "TRE", "NOV", "AST", "AXI", "OMR", "HAL", "CYO", "VOR", "TEX", "ORB", "ITA", "MER", "IDA", "BRA", "VOX" };
-        static readonly float[] LevelPace = { 0.88f, 0.93f, 0.965f, 0.995f };
 
         public void Setup(RaceSession s)
         {
             Active = this; session = s; track = s.track; player = s.car; hud = FindAnyObjectByType<RaceHud>();
-            var d = track.data; N = track.N; L = track.length; half = d.half;
+            var d = track.data; int N = track.N; float L = track.length;
             var fact = GameData.Circuit(d.slug);
-            laps = RaceSettings.LapsFor(RaceSettings.RaceLaps, fact != null ? fact.raceLaps : 20);
-            BuildLine();
-            // how this era's car compares with the 2026 one the line's speeds were worked out for
             var garage = player.GetComponent<CarGarage>(); int era = garage != null && garage.era != 0 ? garage.era : RaceSettings.Era;
             var e = GameData.Era(era);
-            cf = Mathf.Sqrt(e.grip * (0.4f + 0.6f * e.downforce * 800f / e.mass));
-            accP = e.power + e.ers * 0.75f; accMass = e.mass; accGrip = e.grip; dragK = 0.000966f * e.drag * 800f / e.mass * (e.activeAero ? 1f : 1.12f);
+            var g = logic = new RaceLogic
+            {
+                L = L, N = N, half = d.half, laps = RaceSettings.LapsFor(RaceSettings.RaceLaps, fact != null ? fact.raceLaps : 20), level = Mathf.Clamp(RaceSettings.AiLevel, 0, 3),
+                formation = RaceSettings.FormationLap, safetyCars = RaceSettings.SafetyCar, damage = RaceSettings.Damage, rnd = new System.Random(System.Environment.TickCount),
+            };
+            BuildLine(g);
+            g.wallL = d.wallL != null && d.wallL.Length == N ? d.wallL : Fill(N, d.half + 8f); g.wallR = d.wallR != null && d.wallR.Length == N ? d.wallR : Fill(N, d.half + 8f);
+            // how this era's car compares with the 2026 one the line's speeds were worked out for
+            g.cf = Mathf.Sqrt(e.grip * (0.4f + 0.6f * e.downforce * 800f / e.mass));
+            g.accP = e.power + e.ers * 0.75f; g.accMass = e.mass; g.accGrip = e.grip; g.dragK = 0.000966f * e.drag * 800f / e.mass * (e.activeAero ? 1f : 1.12f);
+            Corners(g);
+            PitLane(g);
+            g.say = (t, secs) => session.Say(t, secs);
+            g.onGridReady = GridReady; g.onLightsOut = LightsOut; g.onPlayerFinished = PlayerFinished;
 
-            // the field: two cars for each team (the player has one of their own team's)
-            int want = RaceSettings.GridSize == 0 ? 10 : 20; fieldSize = want;
+            // the field: two cars for each team (the player has one of their own team's), quicker teams towards the front, with some luck
+            int want = RaceSettings.GridSize == 0 ? 10 : 20;
             int myTeam = GameData.TeamIndex(RaceSettings.Team);
-            var seats = new List<int>(); // team index for each other car
+            var seats = new List<int>();
             if (want == 20) { for (int t = 0; t < GameData.Teams.Length; t++) { seats.Add(t); if (t != myTeam) seats.Add(t); } }
             else { for (int t = 0; t < GameData.Teams.Length && seats.Count < want - 1; t++) if (t != myTeam) seats.Add(t); }
-            // quicker teams towards the front, with some luck
-            var rnd = new System.Random(System.Environment.TickCount);
             var entries = new List<KeyValuePair<float, int>>();
-            for (int k = 0; k < seats.Count; k++) entries.Add(new KeyValuePair<float, int>(seats[k] * 0.0028f + (float)rnd.NextDouble() * 0.012f, k));
+            for (int k = 0; k < seats.Count; k++) entries.Add(new KeyValuePair<float, int>(seats[k] * 0.0028f + (float)g.rnd.NextDouble() * 0.012f, k));
             entries.Sort((a, b) => a.Key.CompareTo(b.Key));
             int total = seats.Count + 1;
-            playerSlot = RaceSettings.GridStart == 0 ? 0 : RaceSettings.GridStart == 1 ? total / 2 : total - 1;
-            float level = LevelPace[Mathf.Clamp(RaceSettings.AiLevel, 0, 3)];
-            var list = new List<AiCar>(); var used = new Dictionary<int, int>();
+            int playerSlot = RaceSettings.GridStart == 0 ? 0 : RaceSettings.GridStart == 1 ? total / 2 : total - 1;
+            float level = RaceLogic.LevelSkill(g.level);
             GameObject[] models = garage != null ? garage.eraModels : new GameObject[0]; int[] years = garage != null ? garage.eraYears : new int[0];
-            int slot = 0;
+            // the engine sound the other cars share
+            var spec = RLEngine.For(era); float loopRpm = 10500f * player.rpmShown; AudioClip loop = null;
+            try { loop = RLEngine.MakeLoop(spec, loopRpm, 0.9f, AudioSettings.outputSampleRate > 0 ? AudioSettings.outputSampleRate : 48000); } catch (System.Exception ex) { Debug.LogWarning("RaceLimit: engine loop: " + ex.Message); }
+            var used = new Dictionary<int, int>(); int slot = 0;
+            var bySlot = new RaceLogic.Car[total];
             foreach (var en in entries)
             {
                 if (slot == playerSlot) slot++;
                 int t = seats[en.Value]; int nth; used.TryGetValue(t, out nth); used[t] = nth + 1;
                 var go = new GameObject("AI " + GameData.Teams[t].name + " " + (nth + 1));
                 var ai = go.AddComponent<AiCar>();
-                ai.Setup(models, years, era, GameData.Teams[t], Drivers[(t * 2 + (t == myTeam ? 1 : nth)) % Drivers.Length], player.gameObject.layer);
-                ai.skill = level * (1f - en.Key) * (0.997f + (float)rnd.NextDouble() * 0.006f);
-                ai.launchDelay = 0.16f + (float)rnd.NextDouble() * (0.5f - RaceSettings.AiLevel * 0.07f);
-                SlotPose(slot, out ai.s, out ai.lat); ai.v = 0; ai.Place(track, 0, 0);
+                string code = Drivers[(t * 2 + (t == myTeam ? 1 : nth)) % Drivers.Length];
+                ai.Setup(models, years, era, GameData.Teams[t], code, player.gameObject.layer);
+                var rc = new RaceLogic.Car { code = code, team = GameData.Teams[t].name, teamIdx = t };
+                rc.skill = level * (1f - en.Key) * (0.997f + (float)g.rnd.NextDouble() * 0.006f);
+                rc.launchDelay = 0.16f + (float)g.rnd.NextDouble() * (0.5f - g.level * 0.07f);
+                ai.rc = rc; ai.Sound(loop, loopRpm, player.gearTops, player.rpmShown);
                 if (RaceSettings.Graphics == 0) foreach (var r in go.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                list.Add(ai); slot++;
+                cars.Add(ai); bySlot[slot] = rc; slot++;
             }
-            cars = list.ToArray();
-            float ps, pl; SlotPose(playerSlot, out ps, out pl);
-            player.Teleport(track.PoseAt(Mathf.RoundToInt(ps / L * N), pl, 0.45f));
-            gridPos = player.transform.position; playerProg = ps; playerLat = pl;
-            phase = Phase.Grid; phaseT = 0; goDelay = 0.7f + (float)rnd.NextDouble() * 1.8f;
-            session.Say("Race · " + laps + " laps · you start P" + (playerSlot + 1) + " of " + total, 4f);
+            g.player = new RaceLogic.Car { code = "YOU", team = RaceSettings.Team, teamIdx = myTeam, isPlayer = true };
+            bySlot[playerSlot] = g.player;
+            g.cars.AddRange(bySlot);
+            foreach (var c in g.cars) if (!c.isPlayer) c.compound = g.StartCompound(c);
+            g.Begin();
+            foreach (var ai in cars) ai.Place(track, 0);
+            g.goDelay = 0.7f + (float)g.rnd.NextDouble() * 1.8f;
+            // the player: on the grid, with the same tyres as the cars around them; hits counted as damage
+            player.Teleport(SlotPose(g.player)); gridPos = player.transform.position;
+            player.FitTyres(g.StartCompound(g.player)); player.damageOn = g.damage; player.Repair(); player.onHit = Hit;
+            player.holdForLaunch = RaceSettings.ClutchStart && !g.formation;
+            // the safety car (hidden until it's needed)
+            var scGo = new GameObject("Safety car"); sc = scGo.AddComponent<AiCar>(); sc.SetupSafetyCar(Resources.Load<GameObject>("RL_SafetyCar"), player.gameObject.layer); sc.rc = g.sc; sc.Sound(loop, loopRpm * 0.7f, player.gearTops, player.rpmShown * 0.55f); scGo.SetActive(false);
+            var lights = new List<Renderer>(); foreach (var r in scGo.GetComponentsInChildren<Renderer>(true)) if (r.name.Contains("LightBar") || (r.sharedMaterial != null && r.sharedMaterial.name.StartsWith("rl_sc_light") && !r.sharedMaterial.name.Contains("green"))) lights.Add(r); scLights = lights.ToArray();
+            session.Say("Race · " + g.laps + " laps · you start P" + (playerSlot + 1) + " of " + total + " · on " + RaceCar.CompoundNames[player.compound].ToLower() + "s", 4f);
+            if (RaceSettings.ClutchStart) clutchMsgT = 0;
         }
 
+        static float[] Fill(int n, float v) { var a = new float[n]; for (int i = 0; i < n; i++) a[i] = v; return a; }
+        Pose SlotPose(RaceLogic.Car c) { float L = track.length; return track.PoseAt(Mathf.RoundToInt(c.slotS / L * track.N), c.slotLat, 0.45f); }
         void OnDestroy() { if (Active == this) Active = null; }
 
-        // grid slots: 8 m apart, staggered left and right, the first one 8 m behind the line
-        void SlotPose(int k, out float s, out float lat) { s = -(8f + 8f * k); lat = (k % 2 == 0 ? 1f : -1f) * Mathf.Min(2.9f, half - 2.2f); }
-
-        int IndexAt(float s) { float m = s % L; if (m < 0) m += L; return Mathf.Clamp(Mathf.FloorToInt(m / L * N), 0, N - 1); }
-
         // the racing line and its speeds: from the circuit's data, or (circuits from the Track Builder) worked out from its bends
-        void BuildLine()
+        void BuildLine(RaceLogic g)
         {
-            var d = track.data;
-            if (d.line != null && d.vline != null && d.line.Length == N && d.vline.Length == N) { line = d.line; vline = d.vline; return; }
-            line = new float[N]; vline = new float[N];
-            float ds = L / N;
+            var d = track.data; int N = track.N; float L = track.length;
+            if (d.line != null && d.vline != null && d.line.Length == N && d.vline.Length == N) { g.line = d.line; g.vline = d.vline; return; }
+            var line = new float[N]; var vline = new float[N]; float ds = L / N;
             for (int i = 0; i < N; i++)
             {
                 Vector3 a = track.forward[track.Wrap(i - 6)], b = track.forward[track.Wrap(i + 6)];
@@ -105,169 +119,155 @@ namespace RaceLimit
                 for (int n = 2 * N; n >= 0; n--) { int i = n % N, j = (i + 1) % N; vline[i] = Mathf.Min(vline[i], Mathf.Sqrt(vline[j] * vline[j] + 2 * 36f * ds)); }
                 for (int n = 0; n < 2 * N; n++) { int i = n % N, j = (i + 1) % N; vline[j] = Mathf.Min(vline[j], Mathf.Sqrt(vline[i] * vline[i] + 2 * 9f * ds)); }
             }
+            g.line = line; g.vline = vline;
         }
-
-        float Wrapped(float gap) { gap %= L; if (gap > L / 2) gap -= L; else if (gap < -L / 2) gap += L; return gap; }
+        // the corners (where mistakes happen): the circuit's own list, or the slow points of the line
+        void Corners(RaceLogic g)
+        {
+            var list = new List<float>(); var d = track.data;
+            if (d.corners != null) foreach (var c in d.corners) if (c.i >= 0 && c.i < track.N) list.Add(track.dist[c.i]);
+            if (list.Count == 0) for (int i = 0; i < track.N; i += 5) { float v = g.vline[i]; if (v < 60f && v <= g.vline[track.Wrap(i - 25)] && v <= g.vline[track.Wrap(i + 25)]) { list.Add(track.dist[i]); i += 60; } }
+            list.Sort(); g.cornerS = list.ToArray();
+        }
+        // the pit lane in the logic's terms: where it leaves and rejoins the track, its length, the limiter, each team's box
+        void PitLane(RaceLogic g)
+        {
+            var d = track.data;
+            if (!d.hasPit || track.pit == null || track.pit.Length < 4 || d.pitDist == null || d.pitDist.Length != track.pit.Length) return;
+            int m = track.pit.Length, ie = track.Nearest(track.pit[0]), ix = track.Nearest(track.pit[m - 1]);
+            g.hasPit = true; g.pitEntryS = track.dist[ie]; g.pitExitS = track.dist[ix]; g.pitLen = d.pitDist[m - 1];
+            g.pitSpan = ((g.pitExitS - g.pitEntryS) % g.L + g.L) % g.L;
+            g.limFrom = d.pitLimitFrom; g.limTo = d.pitLimitTo;
+            int k = m / 8, j = track.Nearest(track.pit[k]); g.pitSide = track.Lateral(track.pit[k], j) > 0 ? 1 : -1;
+            if (track.boxes != null && track.boxes.Length > 0)
+            {
+                boxPos = track.boxes; boxPd = new float[boxPos.Length];
+                for (int b = 0; b < boxPos.Length; b++) { int best = 0; float bd = float.MaxValue; for (int q = 0; q < m; q++) { float dd = (track.pit[q] - boxPos[b]).sqrMagnitude; if (dd < bd) { bd = dd; best = q; } } boxPd[b] = d.pitDist[best]; }
+                g.boxPd = boxPd;
+            }
+        }
+        // a point along the pit lane, and the way it runs there
+        void PitPose(float pd, out Vector3 p, out Vector3 fwd)
+        {
+            var dist = track.data.pitDist; int m = track.pit.Length;
+            int lo = 0, hi = m - 1; while (hi - lo > 1) { int mid = (lo + hi) / 2; if (dist[mid] <= pd) lo = mid; else hi = mid; }
+            float f = Mathf.Clamp01((pd - dist[lo]) / Mathf.Max(0.01f, dist[hi] - dist[lo]));
+            p = Vector3.Lerp(track.pit[lo], track.pit[hi], f); fwd = track.pit[hi] - track.pit[lo]; fwd.y = 0; fwd = fwd.sqrMagnitude > 1e-6f ? fwd.normalized : Vector3.forward;
+        }
 
         void FixedUpdate()
         {
-            if (track == null || player == null) return;
-            float dt = Time.fixedDeltaTime;
+            if (track == null || player == null || logic == null) return;
+            float dt = Time.fixedDeltaTime, L = track.length; var g = logic; var me = g.player;
             // where the player is
             Vector3 pp = player.transform.position; int pi = session.idx;
-            float along = track.Along(pp, pi); playerLat = track.Lateral(pp, pi);
-            playerV = Vector3.Dot(player.body.linearVelocity, track.forward[pi]);
+            float along = track.Along(pp, pi);
             int lapsDone = Mathf.Max(0, session.lap - 1);
-            playerProg = session.lap <= 0 ? (along > L / 2 ? along - L : along) : lapsDone * L + along;
+            me.s = session.lap <= 0 ? (along > L / 2 ? along - L : along) : lapsDone * L + along;
+            me.lat = track.Lateral(pp, pi); me.v = Vector3.Dot(player.body.linearVelocity, track.forward[pi]);
+            me.inPit = session.onPit || session.inStop; me.compound = player.compound; me.wear = player.wear; me.damage = player.damage;
+            // moving before the lights go out
+            if ((g.phase == RaceLogic.Phase.Grid && !g.formation || g.phase == RaceLogic.Phase.Lights) && !jumpChecked && (pp - gridPos).magnitude > 0.8f) { jumpChecked = true; g.JumpStart(); }
+            Clutch();
+            // too much damage: out of the race
+            if (g.damage && player.damage >= 1f && !me.retired && g.phase == RaceLogic.Phase.Racing) { g.PlayerRetired(); session.Say("Too much damage · you're out of the race", 4f); finishedAt = Time.time; }
 
-            phaseT += dt;
-            if (phase == Phase.Grid) { if (phaseT > 3.5f) { phase = Phase.Lights; phaseT = 0; lightsOn = 0; } }
-            else if (phase == Phase.Lights)
-            {
-                lightsOn = Mathf.Min(5, 1 + (int)phaseT);
-                if (phaseT > 5f + goDelay) { phase = Phase.Racing; phaseT = 0; raceT = 0; lightsOn = 0; SetFlag("green", 2.5f); RLCore.Get().Music(MusicMood.None); foreach (var c in cars) c.lapStartT = 0; }
-            }
-            if (phase == Phase.Grid || phase == Phase.Lights)
-            {
-                if (!jumpStart && (pp - gridPos).magnitude > 0.8f) { jumpStart = true; playerPenalty += 5; session.Say("Jump start: 5 second penalty", 3.5f); }
-                foreach (var c in cars) c.Place(track, dt, 0);
-                Order();
-                return;
-            }
-            raceT += dt;
+            g.Step(dt, Time.time);
 
-            // ---- the other cars ----
-            for (int a = 0; a < cars.Length; a++)
+            // the other cars and the safety car where the logic says
+            foreach (var ai in cars)
             {
-                var c = cars[a]; int i = IndexAt(c.s);
-                float want = Mathf.Clamp(line[i], -(half - 1.2f), half - 1.2f), vt = vline[i] * cf * c.skill;
-                if (c.finished) vt = Mathf.Min(vt, 50f);                       // the lap back to the pits
-                if (c.bump > 0) { c.bump -= dt; vt *= 0.9f; }
-                // who's just ahead, and who's alongside
-                float gapA = 70f, latA = 0, vA = 0; bool aheadIsPlayer = false, any = false, lapping = false;
-                bool leftBusy = false, rightBusy = false; float push = 0;
-                for (int b = -1; b < cars.Length; b++)
-                {
-                    if (b == a) continue;
-                    float os = b < 0 ? playerProg : cars[b].s, ol = b < 0 ? playerLat : cars[b].lat, ov = b < 0 ? Mathf.Max(0, playerV) : cars[b].v;
-                    float gap = Wrapped(os - c.s), dl = ol - c.lat;
-                    if (gap > -7f && gap < 13f && Mathf.Abs(dl) < 4.6f && Mathf.Abs(dl) > 1.2f) { if (dl > 0) leftBusy = true; else rightBusy = true; }
-                    if (Mathf.Abs(gap) < 5.8f && Mathf.Abs(dl) < 2.2f) push += (dl > 0 ? -1f : 1f) * (2.2f - Mathf.Abs(dl)); // right beside it: keep apart
-                    if (gap > 0 && gap < gapA && Mathf.Abs(dl) < 2.15f) { gapA = gap; latA = ol; vA = ov; aheadIsPlayer = b < 0; any = true; }
-                    // a car a lap ahead coming up behind: let it by
-                    if (gap < 0 && gap > -28f && os - c.s > L * 0.5f && ov > c.v - 2) lapping = true;
-                }
-                float latRate;
-                if (any)
-                {
-                    float closing = c.v - vA, need = 6.3f + Mathf.Max(0, closing) * 0.85f + (aheadIsPlayer ? 2.5f : 0);
-                    if (gapA < 34f) vt *= 1.012f;                              // the tow
-                    if (gapA < need + 8f && c.passSide == 0 && closing > -1.5f)
-                    {
-                        float roomL = (half - 1.2f) - (latA + 2.4f), roomR = (latA - 2.4f) + (half - 1.2f);
-                        bool canL = roomL >= 0 && !leftBusy, canR = roomR >= 0 && !rightBusy;
-                        if (canL || canR) { c.passSide = canL && (!canR || roomL > roomR) ? 1 : -1; c.passHold = 2.2f; }
-                    }
-                    if (Mathf.Abs(c.lat - latA) < 2.0f && gapA < need) vt = Mathf.Min(vt, Mathf.Max(0, vA + (gapA - 6.3f) * 1.4f));
-                    if (c.passSide != 0) want = Mathf.Clamp(latA + c.passSide * 2.5f, -(half - 1.2f), half - 1.2f);
-                    if (Mathf.Abs(c.lat - latA) < 1.9f && gapA < 5.6f) { if (!aheadIsPlayer) c.s -= (5.6f - gapA) * 0.5f; c.v = Mathf.Min(c.v, vA); }
-                }
-                else if (c.passSide != 0)
-                {
-                    c.passHold -= dt;
-                    bool beside = c.passSide > 0 ? rightBusy : leftBusy;       // still next to the car it's passing
-                    if (beside) { c.passHold = Mathf.Max(c.passHold, 0.6f); want = c.lat; }
-                    else if (c.passHold <= 0) c.passSide = 0;
-                    else want = c.lat;
-                }
-                if (lapping) { want = Mathf.Clamp(want + (want > 0 ? -2.6f : 2.6f), -(half - 1.2f), half - 1.2f); vt *= 0.94f; }
-                if (push > 0) want = Mathf.Max(want, c.lat + Mathf.Min(1.5f, push * 2)); else if (push < 0) want = Mathf.Min(want, c.lat + Mathf.Max(-1.5f, push * 2));
-                want = Mathf.Clamp(want, -(half - 1.0f), half - 1.0f);
-                // off the line through a corner costs a little speed
-                if (vline[i] < 70f) vt *= 1f - 0.05f * Mathf.Clamp01(Mathf.Abs(c.lat - line[i]) / 3f);
-                // the launch
-                if (raceT < c.launchDelay) vt = 0;
-                float acc = Mathf.Min(12.5f * accGrip, accP / (accMass * Mathf.Max(c.v, 8f))) - dragK * c.v * c.v;
-                c.v = c.v < vt ? Mathf.Min(vt, c.v + acc * dt) : Mathf.Max(vt, c.v - 42f * dt);
-                latRate = Mathf.Clamp((want - c.lat) * 2.4f, -3.4f, 3.4f) * Mathf.Clamp01(Mathf.Max(c.v, c.passSide != 0 || push != 0 ? 5f : 0f) / 14f); // (it can still edge round a stopped car)
-                c.lat += latRate * dt;
-                float before = c.s; c.s += c.v * dt;
-                // over the line
-                int lb = Mathf.FloorToInt(before / L), la = Mathf.FloorToInt(c.s / L);
-                if (la > lb && c.s > 0)
-                {
-                    float tCross = raceT - (c.s - la * L) / Mathf.Max(c.v, 1f);
-                    if (la >= 1 && lb >= 0) { float lt = tCross - c.lapStartT; if (c.bestLap < 0 || lt < c.bestLap) c.bestLap = lt; }
-                    c.lapStartT = tCross; c.lapsDone = la;
-                    if (!c.finished && (la >= laps || raceOver)) { c.finished = true; c.finishTime = tCross; raceOver = true; }
-                }
-                c.Place(track, dt, latRate);
+                var c = ai.rc;
+                if (c.retired && c.recovered) { if (ai.gameObject.activeSelf) ai.gameObject.SetActive(false); continue; }
+                if (c.inPit) { Vector3 p, f; PitPose(c.pd, out p, out f); if (boxPos != null && c.boxBlend > 0) { var bp = boxPos[Mathf.Clamp(c.teamIdx, 0, boxPos.Length - 1)]; Vector3 q, qf; PitPose(boxPd[Mathf.Clamp(c.teamIdx, 0, boxPd.Length - 1)], out q, out qf); p += (bp - q) * c.boxBlend; } ai.PlaceAt(p, f, p.y, dt); }
+                else ai.Place(track, dt);
             }
+            if (g.sc.active != sc.gameObject.activeSelf) { sc.gameObject.SetActive(g.sc.active); if (g.sc.active) sc.Place(track, 0); }
+            if (g.sc.active) sc.Place(track, dt);
+            bool lit = g.control == RaceLogic.Control.SafetyCar;
+            if (lit != scLit) { scLit = lit; foreach (var r in scLights) if (r != null) { var m = r.material; Color col = lit ? new Color(1f, 0.69f, 0.13f) : new Color(0.29f, 0.23f, 0.1f); if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", col); if (m.HasProperty("_Color")) m.SetColor("_Color", col); if (m.HasProperty("baseColorFactor")) m.SetColor("baseColorFactor", col); if (lit) { m.EnableKeyword("_EMISSION"); if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", col * 2f); if (m.HasProperty("emissiveFactor")) m.SetColor("emissiveFactor", col); } else if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", Color.black); } }
 
-            // ---- the player ----
-            if (session.lap != playerLapSeen)
-            {
-                playerLapSeen = session.lap;
-                if (!playerFinished && session.lap >= 2 && (lapsDone >= laps || raceOver)) FinishPlayer();
-                else if (!playerFinished && lapsDone == laps - 1 && laps > 1) session.Say("Last lap", 2.5f);
-            }
-            Order();
-            // blue flag: a car a lap ahead is right behind
-            if (!playerFinished && Time.time - lastBlue > 1f)
-            {
-                lastBlue = Time.time;
-                foreach (var c in cars) { float gap = Wrapped(c.s - playerProg); if (gap < 0 && gap > -45f && c.s - playerProg > L * 0.5f) { SetFlag("blue", 2.2f); break; } }
-            }
-            if (phase == Phase.Finished && finishedAt > 0 && Time.time - finishedAt > 3f && session.input != null) session.input.locked = true;
+            if (Time.time - lastTowerSort > 0.2f) { lastTowerSort = Time.time; g.Order(); playerPos = g.PositionOf(me); fieldSize = g.order.Count; }
+            if ((g.phase == RaceLogic.Phase.Finished || me.retired) && finishedAt > 0 && Time.time - finishedAt > 3f && session.input != null) session.input.locked = true;
         }
 
-        void FinishPlayer()
+        // ---- the start with the clutch: held, the car can't go and the engine revs; let go when the lights go out ----
+        void Clutch()
         {
-            playerFinished = true; playerFinishT = raceT; raceOver = true; phase = Phase.Finished; finishedAt = Time.time;
-            SetFlag("chequered", 6f); Order();
-            var core = RLCore.Get();
-            if (playerPos == 1) core.Sting("win sting"); else core.Sting("race finish");
+            var g = logic; if (!RaceSettings.ClutchStart || launched || session.input == null) return;
+            bool waiting = g.phase == RaceLogic.Phase.Lights || g.phase == RaceLogic.Phase.Grid && !g.formation;
+            bool held = session.input.clutch;
+            if (waiting)
+            {
+                player.holdForLaunch = true;
+                if (held && !clutchWas) clutchAtGo = true;
+                if (!held && clutchWas && clutchAtGo) { player.Launch(2); launched = true; if (!jumpChecked) { jumpChecked = true; g.JumpStart(); } } // (let go before the lights went out)
+                if (Time.time - clutchMsgT > 0.25f)
+                {
+                    clutchMsgT = Time.time; int q = RaceCar.LaunchQuality(player.rpm);
+                    session.Say(held ? "Clutch in · revs " + (q < 2 ? "too low" : q == 3 ? "too high" : "good") + " · let go when the lights go out" : "Hold " + RLKeys.Names(RLAction.Clutch) + " (clutch), rev to 9,500–11,500, let go when the lights go out", 0.4f);
+                }
+            }
+            else if (g.phase == RaceLogic.Phase.Racing)
+            {
+                if (clutchWas && !held) { int q = RaceCar.LaunchQuality(player.rpm); player.Launch(q); launched = true; session.Say(q == 2 ? "Good start!" : q == 3 ? "Too many revs: wheelspin" : q == 1 ? "A bit slow away" : "Bogged down", 1.8f); }
+                else if (!held && session.input.throttle > 0.3f) { player.Launch(0); launched = true; session.Say("No clutch: bogged down", 1.8f); }
+            }
+            clutchWas = held;
+        }
+
+        void GridReady()
+        {
+            // the formation lap is over: anyone not in their slot is put there; the race's timing starts again from here
+            if (!logic.PlayerInSlot()) { player.Teleport(SlotPose(logic.player)); session.Say("Put in your grid slot", 2f); }
+            session.ResetForRace(); gridPos = player.transform.position; jumpChecked = false;
+            player.holdForLaunch = RaceSettings.ClutchStart;
+            RLCore.Get().Music(MusicMood.None);
+        }
+        void LightsOut() { RLCore.Get().Music(MusicMood.None); }
+        void PlayerFinished()
+        {
+            finishedAt = Time.time; logic.Order(); playerPos = logic.PositionOf(logic.player);
+            var core = RLCore.Get(); if (playerPos == 1) core.Sting("win sting"); else core.Sting("race finish");
             session.Say(playerPos == 1 ? "You win!" : "Finished P" + playerPos, 4f);
         }
-
-        void SetFlag(string f, float secs) { flag = f; flagUntil = Time.time + secs; }
-
-        // the running order: finished cars by their time (penalties added), the rest by how far they've got
-        void Order()
+        void Hit(float dv, bool other)
         {
-            order.Clear();
-            foreach (var c in cars) order.Add(new Row { ai = c, prog = c.s, done = c.finished, time = c.finishTime + c.penalty, best = c.bestLap, code = c.code, team = c.team, col = c.colour, pen = c.penalty });
-            var me = new Row { you = true, prog = playerProg, done = playerFinished, time = playerFinishT + playerPenalty, best = session.bestTraceLap > 0 ? session.bestTraceLap : -1, code = "YOU", team = RaceSettings.Team, col = GameData.Team(RaceSettings.Team).body, pen = playerPenalty };
-            order.Add(me);
-            // (once the player has finished, the cars still running are given the time they'd finish in)
-            if (playerFinished) foreach (var r in order) if (!r.done && r.ai != null) { float left = Mathf.Max(0, (Mathf.Floor(r.prog / L) + 1) * L - r.prog); r.time = raceT + left / Mathf.Max(r.ai.v, 30f); r.done = true; }
-            order.Sort((a, b) => a.done != b.done ? (a.done ? -1 : 1) : a.done ? a.time.CompareTo(b.time) : b.prog.CompareTo(a.prog));
-            playerPos = order.IndexOf(me) + 1; fieldSize = order.Count;
+            if (!logic.damage || logic.phase != RaceLogic.Phase.Racing || Time.time - lastHitMsg < 1.5f) return;
+            if (player.wingDamage > 0.15f || player.damage > 0.15f) { lastHitMsg = Time.time; session.Say("Damage · front wing " + Mathf.RoundToInt(player.wingDamage * 100) + "%, car " + Mathf.RoundToInt(Mathf.Min(1f, player.damage) * 100) + "% · pit for a new nose", 2.5f); }
         }
 
-        // ---- penalties ----
-        public void TrackLimits()
-        {
-            if (phase != Phase.Racing || playerFinished) return;
-            limitStrikes++;
-            if (limitStrikes <= 3) session.Say("Track limits: warning " + limitStrikes + " of 3", 2.4f);
-            else { playerPenalty += 5; session.Say("Track limits: 5 second penalty", 3f); }
-        }
-        public static void Contact(AiCar ai, float speed)
-        {
-            var d = Active; if (d == null || d.phase != Phase.Racing || d.playerFinished) return;
-            // the player ran into the back of another car, hard
-            float gap = d.Wrapped(ai.s - d.playerProg);
-            if (gap > 0 && speed > 7f && Time.time - d.lastContact > 12f) { d.lastContact = Time.time; d.playerPenalty += 5; d.session.Say("Causing a collision: 5 second penalty", 3.5f); }
-        }
+        // ---- calls from the rest of the game ----
+        public void TrackLimits() { if (logic != null) logic.TrackLimits(); }
+        public static void Contact(AiCar ai, float speed) { var d = Active; if (d == null || d.logic == null || ai.rc == null) return; d.logic.Contact(ai.rc, speed, Time.time); }
+        public string FlagText(out Color bg, out Color fg) { return FlagText(logic.FlagFor(logic.player, Time.time), out bg, out fg); }
 
-        // ---- what's on screen: the lights, position and lap, the order, the flag, the results ----
+        // ======================================================================================== what's on screen
         static string Gap(float t) { return t < 0 ? "" : "+" + (t < 60 ? t.ToString("0.0") : RaceSession.Fmt(t)); }
-        static readonly Color Red = HudLayout.Hex(0xE5252A), Off = HudLayout.Hex(0x23262E), Blue = HudLayout.Hex(0x2F7BFF), Green = HudLayout.Hex(0x2FD27A);
+        static readonly Color Red = HudLayout.Hex(0xE5252A), Off = HudLayout.Hex(0x23262E), Blue = HudLayout.Hex(0x2F7BFF), Green = HudLayout.Hex(0x2FD27A), Yellow = HudLayout.Hex(0xFFC21A), Amber = HudLayout.Hex(0xFFA51F), Dark = HudLayout.Hex(0x0B0D12);
+        static readonly Color[] CompCol = { HudLayout.Hex(0xE5252A), HudLayout.Hex(0xFFC21A), HudLayout.Hex(0xE8EAF0) };
+        public static string FlagText(RaceLogic.Flag f, out Color bg, out Color fg)
+        {
+            fg = Dark; bg = Yellow;
+            switch (f)
+            {
+                case RaceLogic.Flag.Formation: bg = HudLayout.Hex(0xE8EAF0); return "FORMATION LAP · no overtaking";
+                case RaceLogic.Flag.Green: bg = Green; return "GREEN · GO";
+                case RaceLogic.Flag.Blue: bg = Blue; fg = Color.white; return "BLUE FLAG · let the faster car by";
+                case RaceLogic.Flag.Yellow: return "YELLOW · slow down, no overtaking";
+                case RaceLogic.Flag.DoubleYellow: return "DOUBLE YELLOW · car on the track, be ready to stop";
+                case RaceLogic.Flag.SafetyCar: bg = Amber; return "SAFETY CAR · no overtaking, close up";
+                case RaceLogic.Flag.ScIn: bg = Amber; return "SAFETY CAR IN THIS LAP · no overtaking until the line";
+                case RaceLogic.Flag.Vsc: bg = Amber; return "VIRTUAL SAFETY CAR · keep your delta positive";
+                case RaceLogic.Flag.VscEnding: bg = Amber; return "VSC ENDING · get ready";
+                case RaceLogic.Flag.Chequered: bg = HudLayout.Hex(0xE8EAF0); return "CHEQUERED FLAG";
+            }
+            return null;
+        }
 
         void Update()
         {
-            if (phase == Phase.Finished && finishedAt > 0 && Time.time - finishedAt > 3f && painter != null)
+            if (finishedAt > 0 && Time.time - finishedAt > 3f && painter != null)
             {
                 int dx, dy; bool submit, back; RLKeys.Nav(out dx, out dy, out submit, out back);
                 painter.Navigate(dx, dy, submit);
@@ -276,96 +276,117 @@ namespace RaceLimit
 
         void OnGUI()
         {
-            if (hud == null || track == null || session.paused) return;
+            if (hud == null || track == null || logic == null || session.paused) return;
             if (painter == null) painter = new ImguiPainter((f) => hud.FontFor(f));
             float scale = hud.hudSize * MenuUi.ScreenScale(); painter.scale = scale; painter.Opacity = 1;
             float W = Screen.width / scale, H = Screen.height / scale;
-            var p = painter; bool paint = Event.current.type == EventType.Repaint;
+            var p = painter; var g = logic; bool paint = Event.current.type == EventType.Repaint;
             if (paint)
             {
                 // the start lights: five, coming on one at a time, all going out together
-                if (phase == Phase.Lights || (phase == Phase.Grid && phaseT > 1.5f))
+                if (g.phase == RaceLogic.Phase.Lights || (g.phase == RaceLogic.Phase.Grid && !g.formation && g.phaseT > 1.5f))
                 {
                     float lw = 5 * 46 + 22, lx = W / 2 - lw / 2, ly = H * 0.18f + 58;
                     p.Fill(new Rect(lx, ly, lw, 62), new Color(0.04f, 0.05f, 0.07f, 0.92f), 12); p.Border(new Rect(lx, ly, lw, 62), MenuUi.Line, 12, 1);
-                    for (int k = 0; k < 5; k++) p.Fill(new Rect(lx + 16 + k * 46, ly + 12, 38, 38), k < lightsOn ? Red : Off, 19);
+                    for (int k = 0; k < 5; k++) p.Fill(new Rect(lx + 16 + k * 46, ly + 12, 38, 38), k < g.lightsOn ? Red : Off, 19);
                 }
                 // position and lap
                 {
-                    string a = "P" + playerPos, b = " / " + fieldSize, lapTxt = phase == Phase.Racing || phase == Phase.Finished ? "LAP " + Mathf.Clamp(session.lap, 1, laps) + " / " + laps : laps + " LAPS";
+                    bool racing = g.phase == RaceLogic.Phase.Racing || g.phase == RaceLogic.Phase.Finished;
+                    string a = "P" + playerPos, b = " / " + fieldSize, lapTxt = g.player.retired ? "OUT" : racing ? "LAP " + Mathf.Clamp(g.player.lapsDone + 1, 1, g.laps) + " / " + g.laps : g.phase == RaceLogic.Phase.Formation ? "FORMATION LAP" : g.laps + " LAPS";
                     float wa = p.Width(a, HudFont.BC700, 26), wb = p.Width(b, HudFont.B600, 13), wl = p.Width(lapTxt, HudFont.JB600, 13), pw = wa + wb + wl + 54, px = W / 2 - pw / 2, py = 74;
                     p.Fill(new Rect(px, py, pw, 36), new Color(0.07f, 0.085f, 0.115f, 0.9f), 10);
                     p.Text(new Rect(px + 14, py, wa + 2, 36), a, HudFont.BC700, 26, HudLayout.Accent, TextAnchor.MiddleLeft);
                     p.Text(new Rect(px + 16 + wa, py + 3, wb + 2, 33), b, HudFont.B600, 13, HudLayout.Muted, TextAnchor.MiddleLeft);
                     p.Text(new Rect(px + 30 + wa + wb, py, wl + 10, 36), lapTxt, HudFont.JB600, 13, HudLayout.Text, TextAnchor.MiddleLeft);
-                    if (playerPenalty > 0) { string pt = "+" + playerPenalty.ToString("0") + " s penalty"; float wp = p.Width(pt, HudFont.B600, 12) + 20; p.Fill(new Rect(W / 2 - wp / 2, py + 42, wp, 22), HudLayout.Hex(0x3A1518, 0.92f), 8); p.Text(new Rect(W / 2 - wp / 2, py + 42, wp, 22), pt, HudFont.B600, 12, HudLayout.Bad, TextAnchor.MiddleCenter); }
+                    float ty = py + 42;
+                    if (g.player.penalty > 0) { string pt = "+" + g.player.penalty.ToString("0") + " s penalty"; float wp = p.Width(pt, HudFont.B600, 12) + 20; p.Fill(new Rect(W / 2 - wp / 2, ty, wp, 22), HudLayout.Hex(0x3A1518, 0.92f), 8); p.Text(new Rect(W / 2 - wp / 2, ty, wp, 22), pt, HudFont.B600, 12, HudLayout.Bad, TextAnchor.MiddleCenter); ty += 26; }
+                    if (g.control == RaceLogic.Control.Vsc || g.control == RaceLogic.Control.VscEnding)
+                    {
+                        string vt = "VSC delta " + (g.vscDelta >= 0 ? "+" : "−") + Mathf.Abs(g.vscDelta).ToString("0.0"); float wv = p.Width(vt, HudFont.JB600, 13) + 22;
+                        p.Fill(new Rect(W / 2 - wv / 2, ty, wv, 24), g.vscDelta >= 0 ? HudLayout.Hex(0x14301F, 0.92f) : HudLayout.Hex(0x3A1518, 0.92f), 8); p.Text(new Rect(W / 2 - wv / 2, ty, wv, 24), vt, HudFont.JB600, 13, g.vscDelta >= 0 ? Green : HudLayout.Bad, TextAnchor.MiddleCenter);
+                    }
                 }
                 // the flag: a solid coloured tag
-                if (flag != null && Time.time < flagUntil)
                 {
-                    string t = flag == "blue" ? "BLUE FLAG · let the faster car by" : flag == "green" ? "GREEN · GO" : "CHEQUERED FLAG";
-                    Color bg = flag == "blue" ? Blue : flag == "green" ? Green : HudLayout.Hex(0xE8EAF0), fg = flag == "blue" ? Color.white : HudLayout.Hex(0x0B0D12);
-                    float fw = p.Width(t, HudFont.B700, 14) + 34, fy = H * 0.18f + (phase == Phase.Lights ? 130 : 58);
-                    p.Fill(new Rect(W / 2 - fw / 2, fy, fw, 30), bg, 8); p.Text(new Rect(W / 2 - fw / 2, fy, fw, 30), t, HudFont.B700, 14, fg, TextAnchor.MiddleCenter);
+                    Color bg, fg; string t = FlagText(g.FlagFor(g.player, Time.time), out bg, out fg);
+                    if (t != null)
+                    {
+                        float fw = p.Width(t, HudFont.B700, 14) + 34, fy = H * 0.18f + (g.phase == RaceLogic.Phase.Lights ? 130 : 58);
+                        p.Fill(new Rect(W / 2 - fw / 2, fy, fw, 30), bg, 8); p.Text(new Rect(W / 2 - fw / 2, fy, fw, 30), t, HudFont.B700, 14, fg, TextAnchor.MiddleCenter);
+                    }
                 }
                 Tower(p, H);
             }
-            if (phase == Phase.Finished && finishedAt > 0 && Time.time - finishedAt > 3f) Results(p, W, H);
+            if (finishedAt > 0 && Time.time - finishedAt > 3f) Results(p, W, H);
         }
 
-        // the running order down the left, under the timing box
+        // the running order down the left, under the timing box: position, team colour, driver, tyre, gap (PIT, OUT)
         void Tower(IHudPainter p, float H)
         {
-            if (order.Count == 0 || phase == Phase.Finished && Time.time - finishedAt > 3f) return;
-            float x = 14, y = 250, w = 214, rh = 21;
+            var g = logic; var order = g.order;
+            if (order.Count == 0 || finishedAt > 0 && Time.time - finishedAt > 3f) return;
+            float x = 14, y = 250, w = 226, rh = 21, L = track.length;
             int rows = Mathf.Clamp((int)((H - y - 150) / rh), 3, order.Count);
             if (!hud.full) rows = Mathf.Min(rows, 5);
             int first = Mathf.Clamp(playerPos - 1 - rows / 2, 0, Mathf.Max(0, order.Count - rows));
             p.Fill(new Rect(x, y, w, rows * rh + 10), new Color(0.07f, 0.085f, 0.115f, 0.86f), 12);
+            bool racing = g.phase == RaceLogic.Phase.Racing || g.phase == RaceLogic.Phase.Finished;
             for (int k = 0; k < rows; k++)
             {
-                var r = order[first + k]; float ry = y + 5 + k * rh;
-                if (r.you) p.Fill(new Rect(x + 4, ry, w - 8, rh), new Color(1f, 0.71f, 0.28f, 0.16f), 6);
-                p.Text(new Rect(x + 8, ry, 22, rh), (first + k + 1).ToString(), HudFont.JB600, 12, r.you ? HudLayout.Accent : HudLayout.Muted, TextAnchor.MiddleRight);
-                p.Fill(new Rect(x + 36, ry + 4, 4, rh - 8), r.col, 2);
-                p.Text(new Rect(x + 46, ry, 60, rh), r.code, HudFont.B700, 13, r.you ? HudLayout.Accent : HudLayout.Text, TextAnchor.MiddleLeft);
-                string g;
-                if (first + k == 0) g = phase == Phase.Racing || phase == Phase.Finished ? "Leader" : "";
+                var r = order[first + k]; float ry = y + 5 + k * rh; bool you = r.isPlayer;
+                if (you) p.Fill(new Rect(x + 4, ry, w - 8, rh), new Color(1f, 0.71f, 0.28f, 0.16f), 6);
+                p.Text(new Rect(x + 8, ry, 22, rh), (first + k + 1).ToString(), HudFont.JB600, 12, you ? HudLayout.Accent : HudLayout.Muted, TextAnchor.MiddleRight);
+                p.Fill(new Rect(x + 36, ry + 4, 4, rh - 8), you ? GameData.Team(RaceSettings.Team).body : GameData.Team(r.team).body, 2);
+                p.Text(new Rect(x + 46, ry, 50, rh), r.code, HudFont.B700, 13, you ? HudLayout.Accent : r.retired ? HudLayout.Muted : HudLayout.Text, TextAnchor.MiddleLeft);
+                // tyre: a coloured ring with the letter
+                p.Fill(new Rect(x + 96, ry + 3, rh - 6, rh - 6), CompCol[Mathf.Clamp(r.compound, 0, 2)], (rh - 6) / 2); p.Fill(new Rect(x + 98, ry + 5, rh - 10, rh - 10), HudLayout.Hex(0x12151C), (rh - 10) / 2);
+                p.Text(new Rect(x + 96, ry, rh - 6, rh), "SMH".Substring(Mathf.Clamp(r.compound, 0, 2), 1), HudFont.B700, 9, CompCol[Mathf.Clamp(r.compound, 0, 2)], TextAnchor.MiddleCenter);
+                string gtx;
+                if (r.retired) gtx = "OUT";
+                else if (r.inPit) gtx = "PIT";
+                else if (first + k == 0) gtx = racing ? "Leader" : "";
                 else
                 {
                     var ahead = order[first + k - 1];
-                    if (r.done && ahead.done) g = Gap(r.time - ahead.time);
-                    else { float dm = ahead.prog - r.prog, v = r.you ? Mathf.Max(playerV, 20f) : Mathf.Max(r.ai != null ? r.ai.v : 20f, 20f); g = dm > L ? "+" + (int)(dm / L) + " lap" : phase == Phase.Racing ? Gap(dm / v) : ""; }
+                    if ((r.finished || g.player.finished) && ahead.finished) gtx = Gap(g.EstimatedTime(r) - g.EstimatedTime(ahead));
+                    else { float dm = ahead.s - r.s, v = Mathf.Max(r.v, 20f); gtx = dm > L ? "+" + (int)(dm / L) + " lap" : racing ? Gap(dm / v) : ""; }
                 }
-                p.Text(new Rect(x + w - 92, ry, 82, rh), g, HudFont.JB600, 11, HudLayout.Soft, TextAnchor.MiddleRight);
+                p.Text(new Rect(x + w - 96, ry, 86, rh), gtx, HudFont.JB600, 11, gtx == "PIT" ? Yellow : HudLayout.Soft, TextAnchor.MiddleRight);
             }
         }
 
         void Results(ImguiPainter p, float W, float H)
         {
+            var g = logic; var order = g.order;
             bool paint = Event.current.type == EventType.Repaint;
-            int n = order.Count; float rh = n > 12 ? 24 : 30, pw = Mathf.Min(760, W - 40), ph = 128 + n * rh + 86, x = W / 2 - pw / 2, y = Mathf.Max(10, H / 2 - ph / 2);
+            int n = order.Count; float rh = n > 12 ? 24 : 30, pw = Mathf.Min(800, W - 40), ph = 128 + n * rh + 86, x = W / 2 - pw / 2, y = Mathf.Max(10, H / 2 - ph / 2);
             if (paint)
             {
                 p.Fill(new Rect(0, 0, W, H), new Color(0.02f, 0.03f, 0.05f, 0.66f), 0);
                 MenuUi.Panel(p, new Rect(x, y, pw, ph));
-                p.Text(new Rect(x + 26, y + 18, pw - 52, 40), playerPos == 1 ? "You win" : "Race result · P" + playerPos + " of " + n, HudFont.BC700, 32, playerPos == 1 ? HudLayout.Accent : HudLayout.Text, TextAnchor.MiddleLeft);
-                p.Text(new Rect(x + 26, y + 58, pw - 52, 22), track.data.name + " · " + laps + " laps" + (playerPenalty > 0 ? " · your penalties: " + playerPenalty.ToString("0") + " s" : ""), HudFont.B500, 14, HudLayout.Soft, TextAnchor.MiddleLeft);
-                float ty = y + 96; string[] heads = { "Pos", "Driver", "Team", "Time / gap", "Best lap", "Pen." }; float[] cx = { 26, 80, 170, pw - 330, pw - 190, pw - 70 };
+                string head = g.player.retired ? "Retired · out of the race" : playerPos == 1 ? "You win" : "Race result · P" + playerPos + " of " + n;
+                p.Text(new Rect(x + 26, y + 18, pw - 52, 40), head, HudFont.BC700, 32, playerPos == 1 && !g.player.retired ? HudLayout.Accent : HudLayout.Text, TextAnchor.MiddleLeft);
+                p.Text(new Rect(x + 26, y + 58, pw - 52, 22), track.data.name + " · " + g.laps + " laps" + (g.player.penalty > 0 ? " · your penalties: " + g.player.penalty.ToString("0") + " s" : ""), HudFont.B500, 14, HudLayout.Soft, TextAnchor.MiddleLeft);
+                float ty = y + 96; string[] heads = { "Pos", "Driver", "Team", "Time / gap", "Best lap", "Stops", "Pen." }; float[] cx = { 26, 80, 170, pw - 380, pw - 240, pw - 130, pw - 70 };
                 for (int h = 0; h < heads.Length; h++) MenuUi.Label(p, x + cx[h], ty, 140, heads[h]);
                 ty += 22;
+                float t0 = n > 0 ? g.EstimatedTime(order[0]) : 0;
                 for (int k = 0; k < n; k++)
                 {
-                    var r = order[k]; float ry = ty + k * rh;
-                    if (r.you) p.Fill(new Rect(x + 14, ry, pw - 28, rh - 2), new Color(1f, 0.71f, 0.28f, 0.14f), 6);
-                    Color tc = r.you ? HudLayout.Accent : HudLayout.Text;
-                    p.Text(new Rect(x + cx[0], ry, 40, rh), (k + 1).ToString(), HudFont.JB600, 14, tc, TextAnchor.MiddleLeft);
-                    p.Fill(new Rect(x + cx[1] - 12, ry + 6, 4, rh - 14), r.col, 2);
+                    var r = order[k]; float ry = ty + k * rh; bool you = r.isPlayer;
+                    if (you) p.Fill(new Rect(x + 14, ry, pw - 28, rh - 2), new Color(1f, 0.71f, 0.28f, 0.14f), 6);
+                    Color tc = you ? HudLayout.Accent : HudLayout.Text;
+                    p.Text(new Rect(x + cx[0], ry, 40, rh), r.retired ? "–" : (k + 1).ToString(), HudFont.JB600, 14, tc, TextAnchor.MiddleLeft);
+                    p.Fill(new Rect(x + cx[1] - 12, ry + 6, 4, rh - 14), you ? GameData.Team(RaceSettings.Team).body : GameData.Team(r.team).body, 2);
                     p.Text(new Rect(x + cx[1], ry, 80, rh), r.code, HudFont.B700, 14, tc, TextAnchor.MiddleLeft);
                     p.Text(new Rect(x + cx[2], ry, 200, rh), r.team, HudFont.B500, 13, HudLayout.Soft, TextAnchor.MiddleLeft);
-                    p.Text(new Rect(x + cx[3], ry, 130, rh), k == 0 ? RaceSession.Fmt(r.time) : Gap(r.time - order[0].time), HudFont.JB600, 13, tc, TextAnchor.MiddleLeft);
-                    p.Text(new Rect(x + cx[4], ry, 110, rh), r.best > 0 ? RaceSession.Fmt(r.best) : "–", HudFont.JB600, 13, HudLayout.Soft, TextAnchor.MiddleLeft);
-                    p.Text(new Rect(x + cx[5], ry, 60, rh), r.pen > 0 ? "+" + r.pen.ToString("0") + " s" : "", HudFont.JB600, 12, HudLayout.Bad, TextAnchor.MiddleLeft);
+                    string tt = r.retired ? "DNF" : k == 0 ? RaceSession.Fmt(g.EstimatedTime(r)) : (order[0].s - r.s > track.length ? "+" + (int)((order[0].s - r.s) / track.length) + " lap" : Gap(g.EstimatedTime(r) - t0));
+                    p.Text(new Rect(x + cx[3], ry, 130, rh), tt, HudFont.JB600, 13, r.retired ? HudLayout.Bad : tc, TextAnchor.MiddleLeft);
+                    float best = you ? (session.bestTraceLap > 0 ? session.bestTraceLap : -1) : r.bestLap;
+                    p.Text(new Rect(x + cx[4], ry, 110, rh), best > 0 ? RaceSession.Fmt(best) : "–", HudFont.JB600, 13, HudLayout.Soft, TextAnchor.MiddleLeft);
+                    p.Text(new Rect(x + cx[5], ry, 50, rh), r.stops.ToString(), HudFont.JB600, 13, HudLayout.Soft, TextAnchor.MiddleLeft);
+                    p.Text(new Rect(x + cx[6], ry, 60, rh), r.penalty > 0 ? "+" + r.penalty.ToString("0") + " s" : "", HudFont.JB600, 12, HudLayout.Bad, TextAnchor.MiddleLeft);
                 }
             }
             float by = y + ph - 68, bw = (pw - 52 - 12) / 2;
@@ -375,6 +396,15 @@ namespace RaceLimit
                 if (RaceSettings.MenuAvailable) session.ToMenu(); else { finishedAt = -1; if (session.input != null) session.input.locked = false; }
             }
             p.EndNav();
+        }
+
+        // the other cars, for the map: where each is and its team colour
+        public int MapDots(Vector2[] pos, Color[] col, System.Func<Vector3, Vector2> toMap)
+        {
+            int n = 0;
+            foreach (var ai in cars) { if (n >= pos.Length) break; if (!ai.gameObject.activeInHierarchy) continue; pos[n] = toMap(ai.transform.position); col[n] = ai.colour; n++; }
+            if (sc != null && sc.gameObject.activeInHierarchy && n < pos.Length) { pos[n] = toMap(sc.transform.position); col[n] = Amber; n++; }
+            return n;
         }
     }
 }

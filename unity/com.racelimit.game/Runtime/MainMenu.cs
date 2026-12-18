@@ -217,6 +217,18 @@ namespace RaceLimit
                 c = MenuUi.Chips(p, x, sy2, new[] { "10", "20" }, RaceSettings.GridSize); if (c >= 0) RaceSettings.GridSize = c;
                 c = MenuUi.Chips(p, x + MenuUi.ChipWidth(p, "10") + MenuUi.ChipWidth(p, "20") + 26, sy2, new[] { "Pole", "Middle", "Back" }, RaceSettings.GridStart); if (c >= 0) RaceSettings.GridStart = c;
                 sy2 += 40;
+                // race rules: each one on or off
+                MenuUi.Label(p, x, sy2, 260, "Race rules · tap to turn on or off"); sy2 += 18;
+                string[] rn = { "Formation lap", "Flags & safety car", "Damage", "Clutch start" }; bool[] ro = { RaceSettings.FormationLap, RaceSettings.SafetyCar, RaceSettings.Damage, RaceSettings.ClutchStart };
+                float rx = x;
+                for (int k = 0; k < 4; k++)
+                {
+                    if (k == 2) { rx = x; sy2 += 36; }
+                    if (MenuUi.Chips(p, rx, sy2, new[] { rn[k] }, ro[k] ? 0 : -1) >= 0)
+                    { if (k == 0) RaceSettings.FormationLap = !ro[k]; else if (k == 1) RaceSettings.SafetyCar = !ro[k]; else if (k == 2) RaceSettings.Damage = !ro[k]; else RaceSettings.ClutchStart = !ro[k]; }
+                    rx += MenuUi.ChipWidth(p, rn[k]) + 8;
+                }
+                sy2 += 42;
             }
             MenuUi.Label(p, x, sy2, 200, "Assists"); sy2 += 18;
             c = MenuUi.Chips(p, x, sy2, new[] { "Lots", "Some", "None" }, RaceSettings.Assists); if (c >= 0) RaceSettings.Assists = c; sy2 += 46;
@@ -225,7 +237,7 @@ namespace RaceLimit
             if (!isRace) { MenuUi.Label(p, x, sy2, 200, "Weather"); sy2 += 18; MenuUi.Chips(p, x, sy2, new[] { "Dry", "Rain · coming" }, 0, new[] { true, false }); sy2 += 48; }
             int s = RaceSettings.Session;
             var fct = e != null ? GameData.Circuit(Slug(e)) : null;
-            string about = s == 3 ? "Race: " + RaceSettings.LapsFor(RaceSettings.RaceLaps, fct != null ? fct.raceLaps : 20) + " laps against " + (RaceSettings.GridSize == 0 ? 9 : 19) + " cars, from " + (RaceSettings.GridStart == 0 ? "pole" : RaceSettings.GridStart == 1 ? "the middle of the grid" : "the back") + ". Five red lights, then go when they all go out. Moving early, running wide four times or ramming a car costs 5 seconds."
+            string about = s == 3 ? "Race: " + RaceSettings.LapsFor(RaceSettings.RaceLaps, fct != null ? fct.raceLaps : 20) + " laps against " + (RaceSettings.GridSize == 0 ? 9 : 19) + " cars, from " + (RaceSettings.GridStart == 0 ? "pole" : RaceSettings.GridStart == 1 ? "the middle of the grid" : "the back") + "." + (RaceSettings.FormationLap ? " A formation lap first, then" : "") + " five red lights" + (RaceSettings.ClutchStart ? ": hold the clutch (" + RLKeys.Names(RLAction.Clutch) + "), let go when they go out." : ", go when they go out.") + (RaceSettings.SafetyCar ? " Yellow flags and the safety car: no overtaking." : "") + (RaceSettings.Damage ? " Hits break the front wing: pit for a new nose." : "") + " Stop in your box for new tyres. Moving early, running wide four times or ramming a car costs 5 seconds."
                 : s == 2 ? "Time trial: you start rolling, 350 m before the line. Every lap starts with a full battery, and your best lap is saved for this circuit and this car."
                 : s == 1 ? "Hot laps: you start rolling, 350 m before the line at 200 km/h. Every lap is timed."
                 : "Practice: you start on the grid. Laps are timed from the line. The pit lane has an 80 km/h limiter.";
@@ -431,7 +443,7 @@ namespace RaceLimit
             if (MenuUi.Button(p, new Rect(rx, sy, 190, 40), "Back to the usual keys", false)) { RLKeys.ResetAll(); bindAction = -1; }
             sy += 62;
             MenuUi.Label(p, rx, sy, rw, "Controller"); sy += 22;
-            string[,] pad = { { "Right trigger", "Throttle" }, { "Left trigger", "Brake" }, { "Left stick", "Steer" }, { "Bumpers", "Gear up / down" }, { "A", "Overtake boost" }, { "Y", "Camera" }, { "D-pad up / down", "Brake bias" }, { "Back", "Back on track" }, { "Start", "Pause" }, { "In menus", "D-pad or stick, A choose, B back" } };
+            string[,] pad = { { "Right trigger", "Throttle" }, { "Left trigger", "Brake" }, { "Left stick", "Steer" }, { "Bumpers", "Gear up / down" }, { "A", "Overtake boost" }, { "X", "Clutch (race starts)" }, { "Y", "Camera" }, { "D-pad up / down", "Brake bias" }, { "Back", "Back on track" }, { "Start", "Pause" }, { "In menus", "D-pad or stick, A choose, B back" } };
             for (int i = 0; i < pad.GetLength(0) && sy + 22 < a.yMax; i++)
             {
                 p.Text(new Rect(rx, sy, 130, 22), pad[i, 0], HudFont.JB600, 12, HudLayout.Text, TextAnchor.MiddleLeft);

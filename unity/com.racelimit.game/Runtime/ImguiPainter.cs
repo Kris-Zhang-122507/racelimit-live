@@ -111,8 +111,11 @@ namespace RaceLimit
             if (mt.version < 0 || (mt.version != m.version && Time.unscaledTime - mt.drawn > 0.25f)) { Raster(m, T, mt.tex); mt.version = m.version; mt.drawn = Time.unscaledTime; }
             GUI.DrawTexture(S(r), mt.tex, ScaleMode.StretchToFill, true, 0, A(Color.white), 0, 0);
             if (!m.showCar) return;
+            float k = r.width / 200f;
+            // the other cars in a race: small dots in their team colours
+            for (int i = 0; i < m.others; i++) { var o = new Vector2(r.x + m.otherPos[i].x * k, r.y + m.otherPos[i].y * k); Fill(new Rect(o.x - 4.4f * k, o.y - 4.4f * k, 8.8f * k, 8.8f * k), HudLayout.Hex(0x0B0D12), 4.4f * k); Fill(new Rect(o.x - 3.2f * k, o.y - 3.2f * k, 6.4f * k, 6.4f * k), m.otherCol[i], 3.2f * k); }
             // the car: an orange dot with a dark rim
-            float k = r.width / 200f; var c = new Vector2(r.x + m.car.x * k, r.y + m.car.y * k);
+ var c = new Vector2(r.x + m.car.x * k, r.y + m.car.y * k);
             Fill(new Rect(c.x - 6 * k, c.y - 6 * k, 12 * k, 12 * k), HudLayout.Hex(0x0B0D12), 6 * k);
             Fill(new Rect(c.x - 4.5f * k, c.y - 4.5f * k, 9 * k, 9 * k), HudLayout.Accent, 4.5f * k);
         }

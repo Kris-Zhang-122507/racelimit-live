@@ -37,6 +37,16 @@ namespace RaceLimit
         static readonly float[] CompGrip = { 1.035f, 1f, 0.97f }, CompWearPerKm = { 0.013f, 0.0085f, 0.006f };
         public float TyreGrip { get { return CompGrip[Mathf.Clamp(compound, 0, 2)] * (1f - 0.11f * wear * wear); } }
         public void FitTyres(int c) { compound = Mathf.Clamp(c, 0, 2); wear = 0; }
+        // ---- damage (Settings → race rules): hitting a barrier or another car breaks the front wing (less grip at the
+        // front: the car pushes wide) and bends the car (less downforce, more drag). A new nose at a pit stop mends it. ----
+        [System.NonSerialized] public float wingDamage, damage; [System.NonSerialized] public bool damageOn;
+        public System.Action<float, bool> onHit;     // (how hard, in m/s; whether it was another car)
+        public void Repair() { wingDamage = 0; damage = 0; }
+        // ---- a race start with the clutch (Settings → race rules): held, the car can't move and the engine revs freely;
+        // let go at the right revs for a clean getaway ----
+        [System.NonSerialized] public bool holdForLaunch; float launchT, launchDrive = 1f, launchGrip = 1f;
+        public static int LaunchQuality(float rpm) { return rpm < 7000 ? 0 : rpm < 9500 ? 1 : rpm <= 11500 ? 2 : 3; } // bogged down, slow, clean, wheelspin
+        public void Launch(int q) { holdForLaunch = false; launchT = q == 2 ? 0 : q == 3 ? 1.1f : q == 1 ? 0.7f : 1.3f; launchDrive = q == 0 ? 0.45f : q == 1 ? 0.8f : 1f; launchGrip = q == 3 ? 0.62f : 1f; }
         public float muFront = 1.95f;                 // front tyres, any direction
         public float muRearSide = 2.75f;              // rear tyres, sideways
         public float muRearDrive = 1.95f;             // rear tyres, driving and braking (traction-limited off the line)
@@ -207,6 +217,8 @@ namespace RaceLimit
             wantUp = wantDown = false;
             rpmRaw = 12000f * kmh / gearTops[gear - 1];
             rpm = Mathf.Max(idleRpm + throttle * 3000 * (1 - Smooth(0, 60, kmh)), Mathf.Min(rpmRaw, limiterRpm + 50));
+            if (holdForLaunch) rpm = Mathf.Lerp(rpm, idleRpm + throttle * (limiterRpm - 300 - idleRpm), Mathf.Clamp01(dt * 7f)); // (clutch in: revving freely)
+            if (launchT > 0) { launchT -= dt; if (launchT <= 0) { launchDrive = 1f; launchGrip = 1f; } }
 
             // ---- aero: straight mode on the straights at full throttle, back to corner mode on the brakes ----
             if (!straightMode && throttle > 0.95f && kmh > 170 && Mathf.Abs(lateralG) < 0.8f && Mathf.Abs(steerAngle) < 0.02f) straightMode = true;
@@ -215,7 +227,8 @@ namespace RaceLimit
             float cl = straightMode ? clStraight : clCorner, cd = straightMode ? cdStraight : cdCorner;
             float q = 0.5f * RHO * u * u;
             Vector3 frontAxle = transform.TransformPoint(new Vector3(0, 0.2f, body.centerOfMass.z + aDist)), rearAxle = transform.TransformPoint(new Vector3(0, 0.2f, body.centerOfMass.z - bDist));
-            body.AddForceAtPosition(-up * q * cl * aeroFront, frontAxle);
+            cl *= 1f - 0.3f * Mathf.Clamp01(damage); cd *= 1f + 0.15f * Mathf.Clamp01(damage);
+            body.AddForceAtPosition(-up * q * cl * aeroFront * (1f - 0.55f * Mathf.Clamp01(wingDamage)), frontAxle);
             body.AddForceAtPosition(-up * q * cl * (1 - aeroFront), rearAxle);
             if (body.linearVelocity.sqrMagnitude > 0.01f) body.AddForceAtPosition(-body.linearVelocity.normalized * 0.5f * RHO * body.linearVelocity.sqrMagnitude * cd, transform.TransformPoint(body.centerOfMass + Vector3.up * 0.15f));
 
@@ -232,6 +245,7 @@ namespace RaceLimit
             if (throttle < 0.05f && u > 2) drive = -(350 + 1100 * (rpm / 12000f)); // engine braking
             if (pitLimiter && u > 79.5f / 3.6f && drive > 0) drive = 0;
             if (reverse) drive = u > -9.5f ? -6500 * brake : 0;
+            if (holdForLaunch) drive = 0; else if (drive > 0) drive *= launchDrive;
             float brakeTotal = Mathf.Abs(u) > 0.6f && !reverse ? brake : 0;
             // the pit limiter holds 80 km/h: no power above it, and it brings a car that came in too fast down to it
             if (pitLimiter && u > 80.5f / 3.6f) brakeTotal = Mathf.Max(brakeTotal, Mathf.Clamp((u * 3.6f - 80f) / 25f, 0.08f, 0.5f));
@@ -285,6 +299,7 @@ namespace RaceLimit
                 // longitudinal: drive (rear wheels, by load), brakes (as strong as all four tyres' grip, split by the bias), rolling, ploughing
                 float DX = w.gripX, fx = 0, wLow = Smooth(3f, 9f, Mathf.Abs(vx));
                 if (!w.front && rearLoad > 0) fx += drive * (fz / rearLoad);
+                if (!w.front && launchGrip < 1f) { DX *= launchGrip; if (fx > DX) { wheelspin = true; fx = DX; } } // (too many revs off the line: the rears spin up)
                 float axleD = w.front ? dFront : dRear;
                 float fb = brakeTotal * (dFront + dRear) * (w.front ? brakeBias : 1 - brakeBias) * (axleD > 0 ? DX / axleD : 0);
                 float dir = vx >= 0 ? 1 : -1;
@@ -315,7 +330,7 @@ namespace RaceLimit
                     }
                 }
                 if (fx > 0) usedDrive += fx;
-                if (Mathf.Abs(u) < 0.4f && thrIn < 0.05f && !reverse) fx = Mathf.Clamp(-vx * (fz / G) / dt * 0.5f, -DX, DX); // (parked: hold it)
+                if (Mathf.Abs(u) < 0.4f && (thrIn < 0.05f || holdForLaunch) && !reverse) fx = Mathf.Clamp(-vx * (fz / G) / dt * 0.5f, -DX, DX); // (parked, or the clutch held: hold it)
 
                 // lateral: the slip-angle curve, limited by what's left after braking or driving (friction ellipse)
                 float dy = w.front ? Mathf.Sqrt(Mathf.Max((locked ? 0.15f : 1f) * D * D - fx * fx, 0.0144f * D * D))
@@ -351,6 +366,22 @@ namespace RaceLimit
             longitudinalG = Mathf.Lerp(longitudinalG, Vector3.Dot(acc, fwd) / G, 0.1f);
         }
         Vector3 lastVel;
+
+        // a hit: how hard (the change of speed it caused) and where
+        void OnCollisionEnter(Collision c)
+        {
+            if (c.collider == null || c.collider.GetComponent<RLSurface>() != null) return;   // (the ground)
+            float dv = c.impulse.magnitude / Mathf.Max(1f, mass);
+            if (dv < 2.5f) return;
+            bool other = c.rigidbody != null;
+            if (damageOn)
+            {
+                bool front = false; foreach (var ct in c.contacts) if (transform.InverseTransformPoint(ct.point).z > 1.3f) front = true;
+                if (front) wingDamage = Mathf.Min(1f, wingDamage + (dv - 2f) / 12f);
+                damage = Mathf.Min(1.2f, damage + Mathf.Max(0, dv - 3f) / 26f);
+            }
+            if (onHit != null) onHit(dv, other);
+        }
 
         float FrontLoad() { float s = 0; foreach (var w in wheels) if (w.front && w.grounded) s += w.load; return s; }
 

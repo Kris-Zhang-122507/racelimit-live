@@ -5,21 +5,21 @@ using UnityEngine.InputSystem;
 
 namespace RaceLimit
 {
-    public enum RLAction { Throttle, Brake, Left, Right, GearUp, GearDown, Boost, Aero, Camera, LookBack, Reset, BiasUp, BiasDown, Info, Pause }
+    public enum RLAction { Throttle, Brake, Left, Right, GearUp, GearDown, Boost, Aero, Camera, LookBack, Reset, BiasUp, BiasDown, Info, Pause, Clutch }
 
     // The keys for each action (two per action, changeable in Settings and saved), and the game controller, read the
     // same way whichever of Unity's two input systems the project uses.
     public static class RLKeys
     {
-        public static readonly string[] Labels = { "Throttle", "Brake", "Steer left", "Steer right", "Gear up", "Gear down", "Overtake boost", "Aero mode", "Camera", "Look back", "Back on track", "Brake bias forward", "Brake bias back", "More / less on screen", "Pause" };
+        public static readonly string[] Labels = { "Throttle", "Brake", "Steer left", "Steer right", "Gear up", "Gear down", "Overtake boost", "Aero mode", "Camera", "Look back", "Back on track", "Brake bias forward", "Brake bias back", "More / less on screen", "Pause", "Clutch (race starts)" };
         static readonly KeyCode[,] Defaults =
         {
             { KeyCode.UpArrow, KeyCode.W }, { KeyCode.DownArrow, KeyCode.S }, { KeyCode.LeftArrow, KeyCode.A }, { KeyCode.RightArrow, KeyCode.D },
             { KeyCode.E, KeyCode.RightShift }, { KeyCode.Q, KeyCode.RightControl }, { KeyCode.Space, KeyCode.O }, { KeyCode.F, KeyCode.None },
             { KeyCode.C, KeyCode.None }, { KeyCode.B, KeyCode.None }, { KeyCode.R, KeyCode.None }, { KeyCode.RightBracket, KeyCode.None },
-            { KeyCode.LeftBracket, KeyCode.None }, { KeyCode.Tab, KeyCode.None }, { KeyCode.Escape, KeyCode.P },
+            { KeyCode.LeftBracket, KeyCode.None }, { KeyCode.Tab, KeyCode.None }, { KeyCode.Escape, KeyCode.P }, { KeyCode.LeftShift, KeyCode.None },
         };
-        public const int Count = 15;
+        public const int Count = 16;
         static KeyCode[,] keys;
 
         static void Load()

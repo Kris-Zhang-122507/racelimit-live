@@ -1,1 +1,1 @@
-namespace UnityEngine { public class Collision { public Rigidbody rigidbody; public Vector3 relativeVelocity; } }
+namespace UnityEngine { public class Collision { public Rigidbody rigidbody; public Vector3 relativeVelocity, impulse; public Collider collider; public ContactPoint[] contacts; } public struct ContactPoint { public Vector3 point, normal; } }

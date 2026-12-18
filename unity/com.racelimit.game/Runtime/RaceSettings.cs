@@ -17,6 +17,11 @@ namespace RaceLimit
         public static int AiLevel { get { return I("aiLevel", 1); } set { I_("aiLevel", value); } }     // 0 easy … 3 expert
         public static int GridStart { get { return I("gridStart", 1); } set { I_("gridStart", value); } } // 0 pole, 1 the middle, 2 the back
         public static int GridSize { get { return I("gridSize", 0); } set { I_("gridSize", value); } }   // 0: 10 cars, 1: 20
+        // race rules: a formation lap first; yellow flags, the safety car and the virtual safety car; damage from hits; starting with the clutch
+        public static bool FormationLap { get { return I("formation", 1) == 1; } set { I_("formation", value ? 1 : 0); } }
+        public static bool SafetyCar { get { return I("safetyCar", 1) == 1; } set { I_("safetyCar", value ? 1 : 0); } }
+        public static bool Damage { get { return I("damage", 1) == 1; } set { I_("damage", value ? 1 : 0); } }
+        public static bool ClutchStart { get { return I("clutchStart", 0) == 1; } set { I_("clutchStart", value ? 1 : 0); } }
         public static int HudSize { get { return I("hudSize", 0); } set { I_("hudSize", value); } }   // 0 normal, 1 large, 2 extra large
         public static bool AutoGears { get { return I("autoGears", 1) == 1; } set { I_("autoGears", value ? 1 : 0); } }
         public static bool FullHud { get { return I("fullHud", 1) == 1; } set { I_("fullHud", value ? 1 : 0); } }

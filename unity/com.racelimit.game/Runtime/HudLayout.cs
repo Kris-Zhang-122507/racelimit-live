@@ -40,6 +40,7 @@ namespace RaceLimit
         public Vector2 start; public float startAngle; // the start line marker (degrees)
         public Vector2 car;
         public bool showCar = true;
+        public int others; public Vector2[] otherPos = new Vector2[24]; public Color[] otherCol = new Color[24]; // (a race: the other cars)
     }
 
     public class HudState

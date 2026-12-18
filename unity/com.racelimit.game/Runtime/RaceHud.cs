@@ -112,6 +112,7 @@ namespace RaceLimit
             st.progress = track.length > 0 ? track.dist[s.idx] / track.length : 0;
             // map
             st.map = map; Vector3 q = track.Unmap(c.transform.position); map.car = M(q.x, q.z);
+            map.others = s.race != null ? s.race.MapDots(map.otherPos, map.otherCol, (w) => { Vector3 u = track.Unmap(w); return M(u.x, u.z); }) : 0;
             // message
             st.message = Time.unscaledTime < s.messageUntil ? s.message : null;
             st.messageCls = st.message == null ? 0 : st.message.Contains("deleted") ? 2 : st.message.StartsWith("Best") ? 1 : 0;
