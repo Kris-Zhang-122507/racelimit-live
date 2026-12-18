@@ -37,7 +37,8 @@ namespace RaceLimit
             public float carEyeZ, wheelRadius;
             public float[] line, vline;
             public float[] reachL, reachR;            // how far the run-off reaches each side (m from the centre line)
-            public Box[] boxes;                       // the pit boxes, one per team in garage order              // the racing line (metres left of the centre line) and the speed carried along it (m/s): for the other cars in a race
+            public Box[] boxes;
+            public float[] trees;                     // every tree, 8 numbers each: kind (0 fir, 1 broad-leaved, 2 bush, 3 palm), x, ground y, z, height, crown radius, turn, shade (RLTrees grows them)                       // the pit boxes, one per team in garage order              // the racing line (metres left of the centre line) and the speed carried along it (m/s): for the other cars in a race
         }
 
         public TextAsset trackJson;

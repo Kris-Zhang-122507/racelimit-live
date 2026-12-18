@@ -32,6 +32,9 @@ const res = await p.evaluate(async () => {
   // Tecpro: Unity builds its own rows (they squash where they're hit, TecproBarrier.cs), so the modules and spacers
   // stay out of the model, and of the sponsor banner only the bits in front of plain walls are kept. The banner's
   // picture goes to Unity as a .png.
+  // Trees: Unity grows its own (RLTrees.cs: leaves, bark, swaying cards), from this list; the web game's stay out of the model
+  const trees = G.userData.trees ?? [];
+  { const td = []; G.traverse((o) => { if (o.userData.tree) td.push(o); }); for (const o of td) o.parent?.remove(o); }
   let bannerPng = null; const tecDrop = [];
   G.traverse((o) => {
     if (o.isMesh && (o.material?.name === "rl_tecpro" || o.material?.name === "rl_tecpro_spacer")) tecDrop.push(o);
@@ -164,6 +167,7 @@ const res = await p.evaluate(async () => {
   const reachOf = (k, i) => Math.min(tr.reach ? tr.reach[k][i] : Infinity, Math.max(tr.half + 1, tr.wall[k][i] + 2)), gy = (i, o) => (tr.runoffY ? tr.runoffY(i, o) : tr.yAt(i, o));
   const pk = P ? A(Math.ceil(P.N / 2), (k) => k * 2) : [];
   const data = {
+    trees: trees.map((t) => [t[0], r2(t[1]), r2(t[2]), r2(t[3]), r2(t[4]), r2(t[5]), r2(t[6]), r2(t[7])]).flat(),
     slug: tr.cfg.slug, name: tr.cfg.name, half: tr.half, len: r1(tr.len), street: !!tr.street, n: tr.N,
     x: A(tr.N, (i) => r2(tr.X[i])), y: A(tr.N, (i) => r2(tr.Y[i])), z: A(tr.N, (i) => r2(tr.Z[i])), wallL: A(tr.N, (i) => r1(tr.wall[0][i])), wallR: A(tr.N, (i) => r1(tr.wall[1][i])),
     // the ground's height at the track's edges and just behind the barriers (for Unity's safety ground, so it follows

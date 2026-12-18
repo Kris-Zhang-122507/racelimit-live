@@ -17,6 +17,7 @@ namespace RaceLimit
     public static class RLLook
     {
         static readonly string[] Sandy = { "zandvoort", "lusail", "sakhir", "jeddah" };
+        public static bool IsSandy(string slug) { return System.Array.IndexOf(Sandy, slug) >= 0; }
 
         struct Surf { public string tex; public float tile, smooth, bump; public Color tint; public Surf(string t, float ti, float s, float b, Color c) { tex = t; tile = ti; smooth = s; bump = b; tint = c; } }
 
@@ -49,6 +50,7 @@ namespace RaceLimit
             {
                 var mf = r.GetComponent<MeshFilter>(); if (mf == null || mf.sharedMesh == null || r.sharedMaterial == null) continue;
                 string mn = r.sharedMaterial.name.Replace(" (Instance)", ""); Surf s;
+                if (mn.StartsWith("rl_crowd")) { Crowd(r); continue; }
                 if (!For(mn, sandy, out s)) continue;
                 if (night && !mn.StartsWith("rl_concrete")) continue; // (at night the ground keeps the floodlights' pools of light, painted into the model)
                 var src = mf.sharedMesh; if (!src.isReadable) continue;
@@ -74,6 +76,63 @@ namespace RaceLimit
                 n++;
             }
             return n;
+        }
+
+        // the grandstands' people: a sharper row of seats and spectators (same layout as the web game's, twice the detail)
+        static Texture2D crowdTex;
+        static void Crowd(Renderer r)
+        {
+            if (crowdTex == null) crowdTex = Resources.Load<Texture2D>("RL_HD/crowd_a"); if (crowdTex == null) return;
+            foreach (var m in r.materials) foreach (var prop in new[] { "baseColorTexture", "_BaseMap", "_MainTex" }) if (m.HasProperty(prop) && m.GetTexture(prop) != null) m.SetTexture(prop, crowdTex);
+        }
+
+        // ---- the cars (Medium and High): carbon fibre with a fine weave under lacquer, polished rims, and brake discs
+        // that glow when they're hot (RLBrakeGlow). The paint is RLLook.Gloss. ----
+        static Material carbonGloss, carbonMatte;
+        public static void CarDetail(Transform car, RaceCar physics, AiCar ai)
+        {
+            if (car == null || RaceSettings.Graphics == 0) return;
+            var lit = Shader.Find("Universal Render Pipeline/Lit");
+            if (lit != null && carbonGloss == null)
+            {
+                var a = Resources.Load<Texture2D>("RL_HD/carbon_a"); var n = Resources.Load<Texture2D>("RL_HD/carbon_n");
+                if (a != null)
+                {
+                    carbonGloss = new Material(lit) { name = "rl_carbon" }; carbonGloss.SetTexture("_BaseMap", a); carbonGloss.SetTexture("_BumpMap", n); carbonGloss.EnableKeyword("_NORMALMAP"); carbonGloss.SetFloat("_BumpScale", 0.6f); carbonGloss.SetFloat("_Smoothness", 0.86f); carbonGloss.SetFloat("_Metallic", 0.15f); carbonGloss.SetFloat("_Cull", 0);
+                    carbonMatte = new Material(carbonGloss) { name = "rl_carbon_matte" }; carbonMatte.SetFloat("_Smoothness", 0.5f); carbonMatte.SetFloat("_BumpScale", 0.45f);
+                }
+            }
+            var discs = new System.Collections.Generic.List<Renderer>();
+            foreach (var r in car.GetComponentsInChildren<Renderer>(true))
+            {
+                var mats = r.sharedMaterials; bool changed = false;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    if (mats[i] == null) continue; string n = mats[i].name.Replace(" (Instance)", "");
+                    if (carbonGloss != null && n.StartsWith("rl_carbon")) { mats[i] = n.StartsWith("rl_carbon_matte") ? carbonMatte : carbonGloss; changed = true; }
+                    else if (n.StartsWith("rl_rim")) { if (mats[i].HasProperty("roughnessFactor")) mats[i].SetFloat("roughnessFactor", 0.18f); if (mats[i].HasProperty("_Smoothness")) mats[i].SetFloat("_Smoothness", 0.82f); }
+                    else if (n.StartsWith("rl_disc")) discs.Add(r);
+                }
+                if (changed) r.sharedMaterials = mats;
+            }
+            if (discs.Count > 0 && lit != null) { var g = car.gameObject.GetComponent<RLBrakeGlow>(); if (g == null) g = car.gameObject.AddComponent<RLBrakeGlow>(); g.Setup(discs, lit, physics, ai); }
+        }
+
+        // ---- ambient occlusion (High): the soft shadow where things meet — under the cars, in the corners of the
+        // buildings, between the barriers. Its renderer feature is added to the project by RaceLimit's setup (or by hand:
+        // the URP renderer asset → Add Renderer Feature → Screen Space Ambient Occlusion); here it's only switched on and off. ----
+        public static void AmbientOcclusion(bool on)
+        {
+#if RL_URP
+            try
+            {
+                var asset = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset; if (asset == null) return;
+                var f = typeof(UniversalRenderPipelineAsset).GetField("m_RendererDataList", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                var list = f != null ? f.GetValue(asset) as ScriptableRendererData[] : null; if (list == null) return;
+                foreach (var rd in list) if (rd != null) foreach (var feat in rd.rendererFeatures) if (feat != null && feat.GetType().Name == "ScreenSpaceAmbientOcclusion") feat.SetActive(on);
+            }
+            catch (System.Exception e) { Debug.Log("RaceLimit: ambient occlusion: " + e.Message); }
+#endif
         }
 
         // the sky, haze and light (day only: RLDayNight makes the night)
@@ -126,6 +185,7 @@ namespace RaceLimit
             if (g == 2 && RaceSettings.MotionBlur) { var mb = p.Add<MotionBlur>(true); mb.intensity.Override(0.18f); mb.quality.Override(MotionBlurQuality.Low); }
             vol.sharedProfile = p;
 #endif
+            AmbientOcclusion(g == 2);
             // (High: the surroundings reflected in the paint, updated a face at a time as the car moves)
             var probeGo = GameObject.Find("RL_Reflections");
             if (g == 2 && probeGo == null)
@@ -154,6 +214,40 @@ namespace RaceLimit
                     if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.84f);
                     if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.2f);
                 }
+        }
+    }
+
+    // A car's brake discs glowing when hot: the heat builds with how hard and how fast it brakes and fades as the
+    // air cools them (front discs hotter, as on the real cars); dark red, then orange. Solid colour, no flicker.
+    public class RLBrakeGlow : MonoBehaviour
+    {
+        Material front, rear; RaceCar car; AiCar ai; float hf, hr; Color last = Color.clear;
+        public void Setup(System.Collections.Generic.List<Renderer> discs, Shader lit, RaceCar physics, AiCar other)
+        {
+            car = physics; ai = other;
+            front = Disc(lit); rear = Disc(lit);
+            foreach (var r in discs)
+            {
+                bool isFront = false; for (var t = r.transform; t != null; t = t.parent) if (t.name.StartsWith("RL_Wheel_F")) { isFront = true; break; }
+                var mats = r.sharedMaterials; for (int i = 0; i < mats.Length; i++) if (mats[i] != null && mats[i].name.StartsWith("rl_disc")) mats[i] = isFront ? front : rear;
+                r.sharedMaterials = mats;
+            }
+        }
+        static Material Disc(Shader lit) { var m = new Material(lit) { name = "rl_disc" }; m.SetColor("_BaseColor", new Color(0.24f, 0.23f, 0.22f)); m.SetFloat("_Metallic", 0.55f); m.SetFloat("_Smoothness", 0.45f); m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", Color.black); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive; return m; }
+        void Update()
+        {
+            float dt = Time.deltaTime, brake = 0, v = 0;
+            if (car != null) { brake = car.brake; v = car.kmh / 3.6f; }
+            else if (ai != null && ai.rc != null) { brake = Mathf.Clamp01(-ai.rc.acc / 35f); v = ai.rc.v; }
+            float heat = brake * v / 80f;
+            hf = Mathf.Clamp01(hf + heat * dt * 1.3f - hf * dt * (0.25f + v / 160f)); hr = Mathf.Clamp01(hr + heat * dt * 0.9f - hr * dt * (0.28f + v / 150f));
+            Set(front, hf); Set(rear, hr);
+        }
+        static void Set(Material m, float h)
+        {
+            float g = Mathf.Clamp01((h - 0.3f) / 0.7f);
+            Color c = g <= 0 ? Color.black : Color.Lerp(new Color(0.55f, 0.04f, 0f), new Color(1f, 0.42f, 0.08f), g) * (g * 3.5f);
+            m.SetColor("_EmissionColor", c);
         }
     }
 

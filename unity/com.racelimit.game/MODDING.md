@@ -33,7 +33,7 @@ becomes an invisible solid barrier (put your visible barrier in front of it).
 
 Blender adds `.001`, `.002` to a name when two things share it. That's fine: the game only looks at the start of each name.
 
-**Good to change:** buildings, grandstands, trees, signs and banners (made-up brands only), the terrain away from the track,
+**Good to change:** buildings, grandstands, signs and banners (made-up brands only), the terrain away from the track,
 colours and textures, extra scenery. Anything you add with a new material is only scenery: the car goes through it unless you give
 it one of the `rl_ground_` materials (drivable) or `rl_col_wall` (solid, invisible).
 
@@ -47,6 +47,10 @@ circuit with a different shape, use the Track Builder below.
 version with numbers before driving it, `scripts/unity/groundprobe.py <circuit>` (Python with `pip install trimesh numpy`) lists
 every step along the pit lane and the track (copy your `.glb` over the package's on a spare branch to test it this way).
 
+**Trees aren't in the model:** the game grows them (RLTrees) from the list in the `.track.json` (`trees`: 8 numbers each —
+kind 0 fir / 1 broad-leaved / 2 bush / 3 palm, x, ground height, z, height, crown radius, turn, shade). Trees you add in
+Blender are just scenery like anything else.
+
 ## Cars: what to keep
 | Name | What it is |
 |---|---|
@@ -54,6 +58,11 @@ every step along the pit lane and the track (copy your `.glb` over the package's
 | `RL_WheelSpin_*` (inside each wheel) | the part that turns as the wheel rolls |
 | `RL_Steering`, `RL_WheelScreen` | the steering wheel (turns with your input) and its display |
 | materials `rl_livery`, `rl_paint`, `rl_accent` | painted in each team's livery, body colour and accent colour (and made glossy on Medium/High) |
+| materials `rl_carbon`, `rl_carbon_matte`, `rl_rim`, `rl_disc` | carbon fibre, the rims, the brake discs (they glow when hot): given the Medium/High detail |
+
+The safety car is `Runtime/Resources/RL_SafetyCar.glb` (made by `scripts/unity/export-safetycar.mjs`): wheels `RL_Wheel_*`
+with `RL_WheelSpin_*` inside, and its light bar's amber lamps in material `rl_sc_light`. Replace it with your own (a
+made-up car, no real badges) keeping those names.
 
 The car faces +Z (forward) with Y up, its origin on the ground between the wheels, as in the exported files. Keep it about the
 same size: the physics body is about 5.2 m long and 1.8 m wide. Grip, power, aero and springs are not in the model: change them

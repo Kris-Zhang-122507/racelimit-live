@@ -24,6 +24,9 @@ namespace RaceLimit
             var g = gameObject.AddComponent<CarGarage>(); g.applyPerformance = false; g.wheelDisplay = false; g.eraModels = eraModels; g.eraYears = eraYears;
             g.Build(era, t.name);
             FindParts();
+            RLLook.Gloss(transform); RLLook.CarDetail(transform, null, this);
+            // (too small on screen to see: not drawn at all — twenty cars are a lot for a laptop's graphics)
+            var lod = gameObject.AddComponent<LODGroup>(); lod.SetLODs(new[] { new LOD(0.012f, GetComponentsInChildren<Renderer>(true)) }); lod.RecalculateBounds();
         }
 
         // the safety car: its own model (or a plain stand-in), no livery

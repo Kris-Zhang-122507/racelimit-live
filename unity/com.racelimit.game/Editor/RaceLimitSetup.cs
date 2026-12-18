@@ -62,6 +62,36 @@ namespace RaceLimit.EditorTools
         [MenuItem("RaceLimit/Build Spa scene", priority = 1)]
         public static void BuildSpa() { Build("spa-francorchamps", "Spa"); }
 
+        // Ambient occlusion (the soft shadow where things meet) is a "renderer feature" of the project's URP renderer:
+        // added here once, switched on only on High by RLLook. (By hand: select the URP Renderer asset → Add Renderer
+        // Feature → Screen Space Ambient Occlusion.) Done by name, so it works whichever URP version is installed.
+        static void AddAmbientOcclusion()
+        {
+            try
+            {
+                var rp = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline; if (rp == null || !rp.GetType().Name.Contains("Universal")) return;
+                var listF = rp.GetType().GetField("m_RendererDataList", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                var datas = listF != null ? listF.GetValue(rp) as Array : null; if (datas == null) return;
+                Type ssao = null; foreach (var asm in AppDomain.CurrentDomain.GetAssemblies()) { ssao = asm.GetType("UnityEngine.Rendering.Universal.ScreenSpaceAmbientOcclusion"); if (ssao != null) break; }
+                if (ssao == null) return;
+                foreach (var o in datas)
+                {
+                    var rd = o as ScriptableObject; if (rd == null) continue;
+                    var featsP = rd.GetType().GetProperty("rendererFeatures"); var feats = featsP != null ? featsP.GetValue(rd) as System.Collections.IList : null; if (feats == null) continue;
+                    bool has = false; foreach (var f in feats) if (f != null && f.GetType() == ssao) has = true;
+                    if (has) continue;
+                    var feat = ScriptableObject.CreateInstance(ssao); feat.name = "ScreenSpaceAmbientOcclusion";
+                    AssetDatabase.AddObjectToAsset(feat, rd); feats.Add(feat);
+                    string guid; long id; if (AssetDatabase.TryGetGUIDAndLocalFileIdentifier(feat, out guid, out id))
+                    { var mapF = rd.GetType().GetField("m_RendererFeatureMap", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance); var map = mapF != null ? mapF.GetValue(rd) as List<long> : null; if (map != null) map.Add(id); }
+                    var validate = rd.GetType().GetMethod("ValidateRendererFeatures", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public); if (validate != null) validate.Invoke(rd, null);
+                    EditorUtility.SetDirty(rd); AssetDatabase.SaveAssets();
+                    Debug.Log("RaceLimit: ambient occlusion added to " + rd.name + " (it's on with Graphics: High)");
+                }
+            }
+            catch (Exception e) { Debug.Log("RaceLimit: couldn't add ambient occlusion (" + e.Message + "). To add it by hand: the URP Renderer asset → Add Renderer Feature → Screen Space Ambient Occlusion."); }
+        }
+
         // every circuit exported from the web game: folder in Tracks/, and the scene's name
         public static readonly string[,] Circuits = { { "melbourne", "Melbourne" }, { "shanghai", "Shanghai" }, { "suzuka", "Suzuka" }, { "miami", "Miami" }, { "montreal", "Montreal" }, { "monte-carlo", "Monaco" }, { "catalunya", "Barcelona" }, { "spielberg", "Spielberg" }, { "silverstone", "Silverstone" }, { "spa-francorchamps", "Spa" }, { "hungaroring", "Hungaroring" }, { "zandvoort", "Zandvoort" }, { "monza", "Monza" }, { "madring", "Madrid" }, { "baku", "Baku" }, { "kuala-lumpur", "Sepang" }, { "singapore", "Singapore" }, { "austin", "Austin" }, { "mexico-city", "Mexico City" }, { "interlagos", "Sao Paulo" }, { "las-vegas", "Las Vegas" }, { "lusail", "Lusail" }, { "yas-marina-circuit", "Abu Dhabi" }, { "sakhir", "Bahrain" }, { "jeddah", "Jeddah" } };
 
@@ -118,6 +148,7 @@ namespace RaceLimit.EditorTools
 
         public static void Build(string slug, string sceneName)
         {
+            AddAmbientOcclusion();
             if (!HasGltfast())
             {
                 if (EditorUtility.DisplayDialog("RaceLimit", "The circuit and car are glTF models, so Unity's glTF importer (glTFast) has to be installed first. Install it now? (Then run Build again.)", "Install", "Cancel")) InstallGltfast();
