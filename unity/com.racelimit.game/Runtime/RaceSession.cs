@@ -73,7 +73,7 @@ namespace RaceLimit
             {
                 // on the grid: 40 m behind the line, left of the middle
                 car.Teleport(track.PoseAt(-40, track.data.half * 0.4f, 0.45f));
-                Say("Practice — the clock starts at the line", 3);
+                Say("The clock starts at the line", 3);
                 core.Music(MusicMood.Grid);
             }
             idx = track.Nearest(car.transform.position);
@@ -159,7 +159,7 @@ namespace RaceLimit
             if (lim != car.pitLimiter)
             {
                 car.pitLimiter = lim;
-                if (lim) Say(car.kmh > 82 ? "Pit limiter on — you came in at " + Mathf.RoundToInt(car.kmh) + " km/h!" : "Pit limiter on · 80 km/h", 2.2f);
+                if (lim) Say(car.kmh > 82 ? "Pit limiter on. You came in at " + Mathf.RoundToInt(car.kmh) + " km/h!" : "Pit limiter on: 80 km/h", 2.2f);
                 else Say("Limiter off", 1.4f);
             }
             PitStop(p);
@@ -194,13 +194,13 @@ namespace RaceLimit
                 int dx, dy; bool sub, back; RLKeys.Nav(out dx, out dy, out sub, out back);
                 if (RLKeys.KeyDown(KeyCode.Alpha1)) nextCompound = 0; else if (RLKeys.KeyDown(KeyCode.Alpha2)) nextCompound = 1; else if (RLKeys.KeyDown(KeyCode.Alpha3)) nextCompound = 2;
                 else if (dx != 0) nextCompound = Mathf.Clamp(nextCompound + dx, 0, 2);
-                Say("Pit stop · " + (stopDur - stopT).ToString("0.0") + " s" + (newNose ? " · new nose" : "") + " · tyres: " + (nextCompound == 0 ? "[SOFT]" : "soft") + "  " + (nextCompound == 1 ? "[MEDIUM]" : "medium") + "  " + (nextCompound == 2 ? "[HARD]" : "hard") + "   (1 / 2 / 3)", 0.3f);
+                Say("Pit stop, " + (stopDur - stopT).ToString("0.0") + " s" + (newNose ? ", new nose" : "") + ". Tyres: " + (nextCompound == 0 ? "[SOFT]" : "soft") + "  " + (nextCompound == 1 ? "[MEDIUM]" : "medium") + "  " + (nextCompound == 2 ? "[HARD]" : "hard") + "   (1 / 2 / 3)", 0.3f);
                 if (stopT >= stopDur)
                 {
                     inStop = false; stopDone = true; stopTime = stopDur;
                     car.FitTyres(nextCompound); if (newNose) car.Repair(); car.body.isKinematic = false;
                     if (input != null && (race == null || race.phase == RaceDirector.Phase.Racing)) input.locked = false;
-                    Say("Stop " + stopDur.ToString("0.0") + " s · new " + RaceCar.CompoundNames[nextCompound].ToLower() + "s · go, go, go!", 2.4f);
+                    Say("Stop " + stopDur.ToString("0.0") + " s, new " + RaceCar.CompoundNames[nextCompound].ToLower() + "s: go!", 2.4f);
                 }
             }
             if (stopDone && dist > 12f) stopDone = false;

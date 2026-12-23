@@ -342,8 +342,12 @@ namespace RaceLimit.EditorTools
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat; RenderSettings.ambientLight = new Color(0.16f, 0.17f, 0.2f); RenderSettings.skybox = null; RenderSettings.fog = false;
             // the floor, the car, the lights
-            var floor = GameObject.CreatePrimitive(PrimitiveType.Plane); floor.name = "Studio floor"; floor.transform.localScale = new Vector3(4, 1, 4);
-            floor.GetComponent<Renderer>().sharedMaterial = SaveMat(TrackMaterials.Lit(new Color(0.07f, 0.075f, 0.09f), 0.75f), "RL_StudioFloor");
+            // the studio: a dark floor that disappears into black, one big light from the front, a cooler one from behind
+            var dark = new Color(0.028f, 0.03f, 0.034f);
+            RenderSettings.fog = true; RenderSettings.fogMode = FogMode.Linear; RenderSettings.fogColor = dark; RenderSettings.fogStartDistance = 11f; RenderSettings.fogEndDistance = 24f;
+            RenderSettings.ambientSkyColor = new Color(0.42f, 0.45f, 0.5f); RenderSettings.ambientEquatorColor = new Color(0.26f, 0.27f, 0.29f); RenderSettings.ambientGroundColor = new Color(0.1f, 0.1f, 0.11f);
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Plane); floor.name = "Studio floor"; floor.transform.localScale = new Vector3(8, 1, 8);
+            floor.GetComponent<Renderer>().sharedMaterial = SaveMat(TrackMaterials.Lit(new Color(0.12f, 0.125f, 0.135f), 0.35f), "RL_StudioFloor");
             var turntable = new GameObject("Turntable");
             var car = (GameObject)PrefabUtility.InstantiatePrefab(carAsset); car.transform.SetParent(turntable.transform, false);
             car.name = CarGarage.ModelName;
@@ -351,16 +355,13 @@ namespace RaceLimit.EditorTools
             foreach (var t in car.GetComponentsInChildren<Transform>(true)) { if (t.name.StartsWith("RL_Wheel_F")) zf += t.position.z; else if (t.name.StartsWith("RL_Wheel_R")) zr += t.position.z; }
             if (zf < zr) car.transform.localRotation = Quaternion.Euler(0, 180, 0);
             turntable.transform.rotation = Quaternion.Euler(0, 140, 0);
-            StudioLight(new Vector3(50, -30, 0), 1.3f, new Color(1f, 0.95f, 0.88f), true);
-            StudioLight(new Vector3(25, 150, 0), 0.7f, new Color(0.7f, 0.8f, 1f), false);
-            StudioLight(new Vector3(15, 60, 0), 0.5f, new Color(1f, 0.75f, 0.45f), false);
-            // the light strips on the studio ceiling, seen in the background
-            var strip = SaveMat(TrackMaterials.Lit(new Color(1f, 0.82f, 0.45f), 0.2f), "RL_StudioStrip"); strip.EnableKeyword("_EMISSION"); strip.SetColor("_EmissionColor", new Color(1f, 0.78f, 0.4f) * 2.2f);
-            for (int i = -3; i <= 3; i++) { var s = GameObject.CreatePrimitive(PrimitiveType.Cube); s.name = "Light strip"; s.transform.position = new Vector3(i * 3.2f, 3.2f, 6.5f); s.transform.localScale = new Vector3(2.4f, 0.06f, 0.06f); s.GetComponent<Renderer>().sharedMaterial = strip; UnityEngine.Object.DestroyImmediate(s.GetComponent<Collider>()); }
-            // the camera that films the car (into the card), and the one that draws the menu on the screen
+            StudioLight(new Vector3(48, -42, 0), 1.7f, new Color(1f, 0.95f, 0.88f), true);
+            StudioLight(new Vector3(28, 140, 0), 0.9f, new Color(0.74f, 0.82f, 1f), false);
+            StudioLight(new Vector3(20, 25, 0), 0.45f, Color.white, false);
+            // the camera that films the car (behind the menus: MainMenu moves it), and the one that draws the menu on the screen
             var studioGo = new GameObject("Studio camera"); var studio = studioGo.AddComponent<Camera>();
-            studio.clearFlags = CameraClearFlags.SolidColor; studio.backgroundColor = new Color(0.03f, 0.035f, 0.05f); studio.fieldOfView = 30; studio.nearClipPlane = 0.1f; studio.farClipPlane = 100;
-            studioGo.transform.position = new Vector3(0, 1.35f, -8.6f); studioGo.transform.LookAt(new Vector3(0, 0.45f, 0));
+            studio.clearFlags = CameraClearFlags.SolidColor; studio.backgroundColor = dark; studio.fieldOfView = 31; studio.nearClipPlane = 0.1f; studio.farClipPlane = 100;
+            studioGo.transform.position = new Vector3(-2.1f, 1.3f, -10.4f); studioGo.transform.rotation = Quaternion.LookRotation(new Vector3(0, -0.075f, 1));
             UrpCameraExtras(studioGo);
             var screenGo = new GameObject("Main Camera") { tag = "MainCamera" }; var sc = screenGo.AddComponent<Camera>();
             sc.clearFlags = CameraClearFlags.SolidColor; sc.backgroundColor = new Color(0.043f, 0.05f, 0.07f); sc.cullingMask = 0; sc.depth = 10; screenGo.AddComponent<AudioListener>();

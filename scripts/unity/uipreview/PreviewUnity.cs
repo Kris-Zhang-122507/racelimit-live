@@ -9,16 +9,17 @@ namespace UnityEngine
     public class Behaviour : Component { public bool enabled; }
     public class MonoBehaviour : Behaviour { }
     public class GameObject : Object { }
-    public class Transform : Component { public void Rotate(float x, float y, float z, Space s) { } }
+    public class Transform : Component { public void Rotate(float x, float y, float z, Space s) { } public Vector3 position; public Quaternion rotation; }
+    public struct Quaternion { public static Quaternion LookRotation(Vector3 a) { return new Quaternion(); } }
     public enum Space { World, Self }
-    public class Texture : Object { } public class Texture2D : Texture { }
+    public class Texture : Object { public int width, height; } public class Texture2D : Texture { }
     public class RenderTexture : Texture { public RenderTexture(int w, int h, int d) { } public int antiAliasing; public void Release() { } }
     public class Font : Object { }
-    public class Camera : Behaviour { public RenderTexture targetTexture; }
+    public class Camera : Behaviour { public float fieldOfView; public RenderTexture targetTexture; }
     public class TextAsset : Object { public string text; }
     public class AsyncOperation { public float progress = 0.62f; public bool allowSceneActivation; }
     public struct Vector2 { public float x, y; public Vector2(float x, float y) { this.x = x; this.y = y; } public static Vector2 operator -(Vector2 a, Vector2 b) { return new Vector2(a.x - b.x, a.y - b.y); } }
-    public struct Vector3 { public float x, y, z; }
+    public struct Vector3 { public float x, y, z; public Vector3(float x, float y, float z) { this.x = x; this.y = y; this.z = z; } }
     public struct Rect
     {
         public float x, y, width, height; public Rect(float x, float y, float w, float h) { this.x = x; this.y = y; width = w; height = h; }
@@ -28,7 +29,8 @@ namespace UnityEngine
     public enum TextAnchor { UpperLeft, UpperCenter, UpperRight, MiddleLeft, MiddleCenter, MiddleRight, LowerLeft, LowerCenter, LowerRight }
     public static class Mathf
     {
-        public const float Rad2Deg = 57.29578f;
+        public const float Rad2Deg = 57.29578f; public const float PI = 3.1415927f, Deg2Rad = 0.0174532925f;
+        public static float MoveTowards(float a, float b, float d) { return Math.Abs(b - a) <= d ? b : a + Math.Sign(b - a) * d; } public static float Lerp(float a, float b, float t) { return a + (b - a) * Clamp01(t); } public static float Exp(float a) { return (float)Math.Exp(a); } public static float Sqrt(float a) { return (float)Math.Sqrt(a); } public static float Sin(float a) { return (float)Math.Sin(a); } public static float Cos(float a) { return (float)Math.Cos(a); } public static float Sign(float a) { return a >= 0 ? 1 : -1; } public static float Floor(float a) { return (float)Math.Floor(a); } public static int Abs(int a) { return Math.Abs(a); }
         public static float Clamp01(float v) { return v < 0 ? 0 : v > 1 ? 1 : v; } public static float Clamp(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
         public static int Clamp(int v, int a, int b) { return v < a ? a : v > b ? b : v; } public static int RoundToInt(float v) { return (int)Math.Round(v); } public static float Round(float v) { return (float)Math.Round(v); }
         public static float Min(float a, float b) { return Math.Min(a, b); } public static float Max(float a, float b) { return Math.Max(a, b); } public static int Max(int a, int b) { return Math.Max(a, b); } public static int Min(int a, int b) { return Math.Min(a, b); }
@@ -47,7 +49,7 @@ namespace UnityEngine
     public static class Application { public static bool CanStreamedLevelBeLoaded(string s) { return true; } public static void Quit() { } }
     public static class Resources { public static T Load<T>(string p) where T : Object { return null; } }
     public static class JsonUtility { public static T FromJson<T>(string s) { return default(T); } }
-    public static class Time { public static float deltaTime, unscaledDeltaTime, unscaledTime, timeScale; public static int frameCount; }
+    public static class Time { public static float time = 100, deltaTime, unscaledDeltaTime, unscaledTime, timeScale; public static int frameCount; }
     public static class AudioListener { public static bool pause; public static float volume; }
     public static class Debug { public static void LogError(object o) { } }
     public static class Random { public static int Range(int a, int b) { return a + 3 < b ? a + 3 : a; } }
@@ -55,7 +57,7 @@ namespace UnityEngine
         A, B, C, D, E, F, O, P, Q, R, S, W, JoystickButton0, JoystickButton1, JoystickButton2, JoystickButton3, JoystickButton4, JoystickButton5, JoystickButton6, JoystickButton7 }
     public static class Input { public static bool GetKey(KeyCode k) { return false; } public static bool GetKeyDown(KeyCode k) { return false; } public static string[] GetJoystickNames() { return null; } }
     public enum EventType { Repaint, MouseUp, KeyDown }
-    public class Event { public static Event current; public EventType type; public KeyCode keyCode; public void Use() { } }
+    public class Event { public static Event current = new Event(); public EventType type; public KeyCode keyCode; public void Use() { } }
     public enum ScaleMode { ScaleAndCrop }
     public static class GUI { public static void DrawTexture(Rect r, Texture t, ScaleMode m, bool a, float asp, Color c, float bw, float br) { } }
     public class TooltipAttribute : Attribute { public TooltipAttribute(string s) { } }
@@ -63,7 +65,7 @@ namespace UnityEngine
 namespace UnityEngine.SceneManagement { public static class SceneManager { public static void LoadScene(string s) { } public static UnityEngine.AsyncOperation LoadSceneAsync(string s) { return new UnityEngine.AsyncOperation(); } } }
 namespace RaceLimit
 {
-    public class RaceCar { public bool abs, tractionControl, stabilityHelp, autoGears; }
+    public class RaceCar { public static string[] CompoundNames = { "Soft", "Medium", "Hard" }; public bool abs, tractionControl, stabilityHelp, autoGears; }
     public class CarGarage : UnityEngine.MonoBehaviour { public void Build(int era, string team) { } }
     public enum MusicMood { None, Menu, Garage, Loading, Grid, Pause, Replay, Podium }
     public class RLCore { static RLCore i = new RLCore(); public static RLCore Get() { return i; } public void Music(MusicMood m) { } public void ApplyGraphics() { } public void ApplySound() { } public bool HasMusic { get { return false; } } public int MusicCount { get { return 0; } } }
@@ -76,7 +78,7 @@ namespace RaceLimit
         public UnityEngine.Rect ToScreen(UnityEngine.Rect r) { return r; }
         public void Fill(UnityEngine.Rect r, UnityEngine.Color c, float radius) { } public void Border(UnityEngine.Rect r, UnityEngine.Color c, float radius, float w) { }
         public void Text(UnityEngine.Rect r, string s, HudFont f, float size, UnityEngine.Color c, UnityEngine.TextAnchor a) { } public float Width(string s, HudFont f, float size) { return 0; }
-        public void Map(UnityEngine.Rect r, HudMap m) { } public bool Hover(UnityEngine.Rect r) { return false; } public bool Hit(UnityEngine.Rect r) { return false; }
+        public void Shade(UnityEngine.Rect r, UnityEngine.Color c, int e) { } public void Map(UnityEngine.Rect r, HudMap m) { } public bool Hover(UnityEngine.Rect r) { return false; } public bool Hit(UnityEngine.Rect r) { return false; }
         public void Navigate(int dx, int dy, bool press) { } public void EndNav() { }
     }
     public class TrackInfo

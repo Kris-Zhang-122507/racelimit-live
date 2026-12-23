@@ -78,6 +78,19 @@ namespace RaceLimit
         public void Fill(Rect r, Color c, float radius) { GUI.DrawTexture(S(r), Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, A(c), 0, radius * scale); }
         public void Border(Rect r, Color c, float radius, float width) { GUI.DrawTexture(S(r), Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, A(c), Mathf.Max(1, width * scale), radius * scale); }
 
+        static readonly Texture2D[] ramps = new Texture2D[4];
+        public void Shade(Rect r, Color c, int edge)
+        {
+            var t = ramps[edge];
+            if (t == null)
+            {
+                const int N = 64; bool across = edge < 2; t = ramps[edge] = new Texture2D(across ? N : 1, across ? 1 : N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
+                var q = new Color32[N]; for (int i = 0; i < N; i++) { float u = i / (N - 1f), k = edge == 0 || edge == 3 ? 1 - u : u; k = k * k * (3 - 2 * k); q[i] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(255 * k)); } // (row 0 of a texture is at the bottom)
+                t.SetPixels32(q); t.Apply(false);
+            }
+            GUI.DrawTexture(S(r), t, ScaleMode.StretchToFill, true, 0, A(c), 0, 0);
+        }
+
         Font FontFor(HudFont f) { return fonts != null ? fonts(f) : null; }
         GUIStyle Style(HudFont f, float size, TextAnchor a)
         {
@@ -114,10 +127,10 @@ namespace RaceLimit
             float k = r.width / 200f;
             // the other cars in a race: small dots in their team colours
             for (int i = 0; i < m.others; i++) { var o = new Vector2(r.x + m.otherPos[i].x * k, r.y + m.otherPos[i].y * k); Fill(new Rect(o.x - 4.4f * k, o.y - 4.4f * k, 8.8f * k, 8.8f * k), HudLayout.Hex(0x0B0D12), 4.4f * k); Fill(new Rect(o.x - 3.2f * k, o.y - 3.2f * k, 6.4f * k, 6.4f * k), m.otherCol[i], 3.2f * k); }
-            // the car: an orange dot with a dark rim
- var c = new Vector2(r.x + m.car.x * k, r.y + m.car.y * k);
-            Fill(new Rect(c.x - 6 * k, c.y - 6 * k, 12 * k, 12 * k), HudLayout.Hex(0x0B0D12), 6 * k);
-            Fill(new Rect(c.x - 4.5f * k, c.y - 4.5f * k, 9 * k, 9 * k), HudLayout.Accent, 4.5f * k);
+            // your car: a bigger dot with a white rim
+            var c = new Vector2(r.x + m.car.x * k, r.y + m.car.y * k);
+            Fill(new Rect(c.x - 6 * k, c.y - 6 * k, 12 * k, 12 * k), HudLayout.Text, 6 * k);
+            Fill(new Rect(c.x - 4.4f * k, c.y - 4.4f * k, 8.8f * k, 8.8f * k), HudLayout.Accent, 4.4f * k);
         }
         Color32[] px;
         void Raster(HudMap m, int T, Texture2D mapTex)
@@ -125,9 +138,9 @@ namespace RaceLimit
             if (px == null || px.Length != T * T) px = new Color32[T * T];
             for (int i = 0; i < px.Length; i++) px[i] = new Color32(0, 0, 0, 0);
             float k = T / 200f;
-            if (m.pit != null) Poly(m.pit, HudLayout.Hex(0x5B6372), 2f * k, k, T, false);
-            Poly(m.lap, HudLayout.Hex(0x3A4150), 7f * k, k, T, false);
-            if (m.segs != null) for (int s = 0; s < m.segs.Length; s++) Poly(m.segs[s], m.segState[s] == 1 ? HudLayout.Deploy : m.segState[s] == 2 ? HudLayout.Harvest : HudLayout.Soft, 2.6f * k, k, T, true);
+            if (m.pit != null) Poly(m.pit, HudLayout.Hex(0x8E8C86), 2f * k, k, T, false);
+            Poly(m.lap, HudLayout.Hex(0x0E0F11), 8.5f * k, k, T, false);
+            if (m.segs != null) for (int s = 0; s < m.segs.Length; s++) Poly(m.segs[s], m.segState[s] == 1 ? HudLayout.Deploy : m.segState[s] == 2 ? HudLayout.Harvest : HudLayout.Text, 3.4f * k, k, T, true);
             // the start line: a short orange bar across the track
             float a = m.startAngle * Mathf.Deg2Rad; Vector2 dir = new Vector2(Mathf.Sin(a), -Mathf.Cos(a)) * 5f; // (the web's rect, rotated: 3 wide, 10 long)
             Line(m.start - dir, m.start + dir, HudLayout.Accent, 3f * k, k, T, true);

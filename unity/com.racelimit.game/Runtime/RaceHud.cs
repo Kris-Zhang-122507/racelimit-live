@@ -15,6 +15,7 @@ namespace RaceLimit
         [Range(0.6f, 1.6f)] public float hudSize = 1f;
         public bool full = true;
 
+        [System.NonSerialized] public float TopInset; // (how much of the top centre the rear-view strip takes, for RaceDirector)
         readonly HudState st = new HudState();
         HudMap map; ImguiPainter painter;
         TrackInfo track;
@@ -30,7 +31,7 @@ namespace RaceLimit
             startT = Time.unscaledTime;
             hudSize = RaceSettings.HudScale; full = RaceSettings.FullHud;
             painter = new ImguiPainter((f) => FontFor(f));
-            st.hint = RLKeys.Names(RLAction.Throttle) + " throttle · " + RLKeys.Names(RLAction.Brake) + " brake · " + RLKeys.Names(RLAction.Left) + " " + RLKeys.Names(RLAction.Right) + " steer · " + RLKeys.Names(RLAction.GearUp) + " / " + RLKeys.Names(RLAction.GearDown) + " gears · " + RLKeys.Names(RLAction.Boost) + " overtake · " + RLKeys.Names(RLAction.Camera) + " camera · " + RLKeys.Names(RLAction.Reset) + " reset · " + RLKeys.Names(RLAction.Pause) + " pause";
+            st.hint = RLKeys.Names(RLAction.Throttle) + " throttle, " + RLKeys.Names(RLAction.Brake) + " brake\n" + RLKeys.Names(RLAction.Left) + " " + RLKeys.Names(RLAction.Right) + " steer, " + RLKeys.Names(RLAction.GearUp) + " / " + RLKeys.Names(RLAction.GearDown) + " gears\n" + RLKeys.Names(RLAction.Boost) + " overtake, " + RLKeys.Names(RLAction.Camera) + " camera\n" + RLKeys.Names(RLAction.Reset) + " back on the track, " + RLKeys.Names(RLAction.Pause) + " pause";
         }
 
         bool Ready()
@@ -102,7 +103,7 @@ namespace RaceLimit
             var s = session; var c = car;
             st.simple = !full; st.paused = s.paused;
             // timing
-            st.lapLabel = s.running ? "LAP " + s.lap : "OUT LAP"; st.invalid = s.lapInvalid;
+            st.lapLabel = s.running ? "Lap " + s.lap : "Out lap"; st.race = s.race != null; st.invalid = s.lapInvalid;
             st.cur = RaceSession.Fmt(s.running ? s.lapTime : 0); st.last = RaceSession.Fmt(s.lastLap); st.best = RaceSession.Fmt(s.bestLap);
             bool hd = s.hasDelta && s.running;
             st.delta = hd ? Signed(s.delta, 2) : ""; st.deltaCls = hd ? (s.delta < 0 ? 1 : 2) : 0;
@@ -121,7 +122,7 @@ namespace RaceLimit
             st.mode = c.overtake ? "Overtake" : c.clipping ? "Clipping" : c.deploying && c.deployW > 1000 ? "Deploy" : c.harvesting && c.harvestW_now > 1000 ? "Harvest" : "Hold";
             st.modeKw = st.mode == "Deploy" || st.mode == "Overtake" ? "+" + Mathf.RoundToInt(c.deployW / 1000) + " kW" : st.mode == "Harvest" || st.mode == "Clipping" ? "−" + Mathf.RoundToInt(c.harvestW_now / 1000) + " kW" : "";
             st.barCls = c.overtake || c.deploying ? 1 : c.harvesting ? 2 : 0;
-            st.lapEnergy = "▲" + (lapDep / 1e6f).ToString("0.0") + " ▼" + (lapHarv / 1e6f).ToString("0.0") + " MJ";
+            st.lapEnergy = "This lap: " + (lapDep / 1e6f).ToString("0.0") + " out, " + (lapHarv / 1e6f).ToString("0.0") + " MJ in"; st.hasBattery = GameData.Era(s.era).battery;
             st.overtake = c.overtake ? "ON" : c.pitLimiter ? "–" : soc > 0.08f ? "Ready" : "Low battery"; st.overtakeCls = c.overtake ? 2 : soc > 0.08f && !c.pitLimiter ? 1 : 0;
             // tyres: what each one is on (FL FR / RL RR)
             int off = 0;
@@ -131,8 +132,8 @@ namespace RaceLimit
                 st.tyres[k] = c.wheelsDown == 0 ? "–" : Abbrev(sf); st.tyreCls[k] = c.wheelsDown == 0 ? 0 : o ? 2 : 1;
             }
             string cn = RaceCar.CompoundNames[Mathf.Clamp(c.compound, 0, 2)];
-            st.compLetter = cn.Substring(0, 1); st.compName = cn + " · " + Mathf.RoundToInt(c.wear * 100) + "% worn";
-            st.tyreSub = c.wheelsDown == 0 ? "In the air" : off == 0 ? (c.wear > 0.75f ? "Worn: box soon" : "All on track") : off == 4 ? "All four off" : off + " off track";
+            st.compLetter = cn.Substring(0, 1); st.compName = cn; st.compound = c.compound; st.wear = c.wear;
+            st.tyreSub = off == 4 ? "All four off the track" : off > 0 ? off + " off the track" : c.wear > 0.75f ? "Worn out: pit soon" : Mathf.RoundToInt(c.wear * 100) + "% worn";
             // gear, speed, revs, pedals
             st.rpm = c.rpm; st.throttle = c.throttle; st.brake = c.brake;
             st.gear = c.reverse ? "R" : c.kmh < 1.8f && c.throttle < 0.05f && !s.running ? "N" : c.gear.ToString();
@@ -143,7 +144,7 @@ namespace RaceLimit
             st.tc = !c.tractionControl ? 2 : c.tcActive || c.wheelspin ? 1 : 0;
             st.sc = !c.stabilityHelp ? 2 : c.stabilityActive ? 1 : 0;
             st.gearMode = c.autoGears ? "AUTO" : "MANUAL";
-            st.bias = (c.brakeBias * 100).ToString("0.0") + "% front"; st.top = lapTop > 1 ? Mathf.RoundToInt(lapTop) + " km/h" : "–";
+            st.bias = (c.brakeBias * 100).ToString("0.0") + "%"; st.top = lapTop > 1 ? Mathf.RoundToInt(lapTop) + " km/h" : "–";
             // the keys, for the first 14 seconds
             float age = Time.unscaledTime - startT; st.hintAlpha = Mathf.Clamp01(15f - age);
         }
@@ -156,7 +157,16 @@ namespace RaceLimit
             if (Event.current.type == EventType.Repaint)
             {
                 Fill(); st.paused = false; painter.Opacity = 1;
-                HudLayout.Draw(painter, st, W, H);
+                // the rear-view strip (Settings → Mirrors: Car and screen)
+                var rear = RLMirrors.Current != null ? RLMirrors.Current.Strip : null; st.topInset = 0;
+                if (rear != null && !session.paused && !(session.race != null && session.race.ShowingResults))
+                {
+                    float mw = Mathf.Min(480, W - 580), mh = mw * rear.height / rear.width; st.topInset = mh + 10; var mr = new Rect(W / 2 - mw / 2, 18, mw, mh);
+                    painter.Fill(new Rect(mr.x - 3, mr.y - 3, mw + 6, mh + 6), HudLayout.Ink, 0);
+                    GUI.DrawTextureWithTexCoords(painter.ToScreen(mr), rear, new Rect(1, 0, -1, 1), false); // (left for right, as in a mirror)
+                }
+                TopInset = st.topInset;
+                if (!session.paused && !(session.race != null && session.race.ShowingResults)) HudLayout.Draw(painter, st, W, H);
             }
             if (session.paused) PauseMenu(W, H);
         }
@@ -164,21 +174,19 @@ namespace RaceLimit
         // Esc: carry on, start again, change a few settings, or back to the main menu. Arrows / d-pad move, Enter / A chooses.
         void PauseMenu(float W, float H)
         {
-            painter.Opacity = 1;
-            if (Event.current.type == EventType.Repaint) painter.Fill(new Rect(0, 0, W, H), new Color(0.02f, 0.03f, 0.05f, 0.6f), 0);
-            bool menu = RaceSettings.MenuAvailable; float pw = 380, ph = 96 + (menu ? 3 : 2) * 52 + 150, x = W / 2 - pw / 2, y = H / 2 - ph / 2;
-            MenuUi.Panel(painter, new Rect(x, y, pw, ph));
-            painter.Text(new Rect(x + 24, y + 20, pw - 48, 34), "Paused", HudFont.BC700, 28, HudLayout.Text, TextAnchor.MiddleLeft);
-            painter.Text(new Rect(x + 24, y + 54, pw - 48, 20), session.track != null && session.track.data != null ? session.track.data.name + " · " + RaceSettings.SessionName(session.timeTrial ? 2 : RaceSettings.FromMenu ? RaceSettings.Session : 0) : "", HudFont.B600, 13, HudLayout.Muted, TextAnchor.MiddleLeft);
-            float by = y + 88;
-            if (MenuUi.Button(painter, new Rect(x + 24, by, pw - 48, 42), "Carry on", true)) session.TogglePause(); by += 52;
-            if (MenuUi.Button(painter, new Rect(x + 24, by, pw - 48, 42), "Start again", false)) session.Restart(); by += 52;
-            if (menu && MenuUi.Button(painter, new Rect(x + 24, by, pw - 48, 42), "Main menu", false)) session.ToMenu();
-            if (menu) by += 52;
-            by += 6; MenuUi.Label(painter, x + 24, by, 200, "Assists"); by += 18;
-            int c = MenuUi.Chips(painter, x + 24, by, new[] { "Lots", "Some", "None" }, RaceSettings.Assists); if (c >= 0) { RaceSettings.Assists = c; RaceSettings.Apply(car); } by += 42;
-            MenuUi.Label(painter, x + 24, by, 200, "Music"); by += 18;
-            c = MenuUi.Chips(painter, x + 24, by, new[] { "Off", "Quiet", "Medium", "Loud" }, RaceSettings.MusicVolume == 0 ? 0 : RaceSettings.MusicVolume <= 4 ? 1 : RaceSettings.MusicVolume <= 7 ? 2 : 3); if (c >= 0) RaceSettings.MusicVolume = c == 0 ? 0 : c == 1 ? 4 : c == 2 ? 7 : 10;
+            painter.Opacity = 1; var p = painter;
+            if (Event.current.type == EventType.Repaint) { p.Fill(new Rect(0, 0, W, H), new Color(0.02f, 0.02f, 0.025f, 0.45f), 0); p.Shade(new Rect(0, 0, Mathf.Min(W, 900), H), new Color(0.02f, 0.02f, 0.025f, 0.92f), 0); }
+            float x = 72, y = Mathf.Max(40, H / 2 - 240), w = 430;
+            p.Text(new Rect(x, y, w, 24), session.track != null && session.track.data != null ? session.track.data.name + ", " + RaceSettings.SessionName(session.timeTrial ? 2 : RaceSettings.FromMenu ? RaceSettings.Session : 0).ToLower() : "", HudFont.B600, 15, HudLayout.Soft, TextAnchor.MiddleLeft);
+            p.Text(new Rect(x, y + 22, w, 64), "Paused", HudFont.BC700, 58, HudLayout.Text, TextAnchor.MiddleLeft);
+            float by = y + 106;
+            if (MenuUi.Item(p, x, by, w, "Carry on", 32)) session.TogglePause(); by += 46;
+            if (MenuUi.Item(p, x, by, w, "Start again", 32)) session.Restart(); by += 46;
+            if (RaceSettings.MenuAvailable) { if (MenuUi.Item(p, x, by, w, "Main menu", 32)) session.ToMenu(); by += 46; }
+            by += 26;
+            int c = MenuUi.Row(p, x, by, w, "Assists", new[] { "Lots", "Some", "None" }, RaceSettings.Assists); if (c >= 0) { RaceSettings.Assists = c; RaceSettings.Apply(car); } by += MenuUi.RowH;
+            c = MenuUi.Row(p, x, by, w, "Mirrors", RaceSettings.MirrorShort, RaceSettings.Mirrors); if (c >= 0) RaceSettings.Mirrors = c; by += MenuUi.RowH;
+            c = MenuUi.Row(p, x, by, w, "Music", new[] { "Off", "Quiet", "Medium", "Loud" }, RaceSettings.MusicVolume == 0 ? 0 : RaceSettings.MusicVolume <= 4 ? 1 : RaceSettings.MusicVolume <= 7 ? 2 : 3); if (c >= 0) RaceSettings.MusicVolume = c == 0 ? 0 : c == 1 ? 4 : c == 2 ? 7 : 10;
             painter.EndNav();
         }
 

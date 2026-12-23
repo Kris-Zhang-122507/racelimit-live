@@ -24,7 +24,7 @@ namespace RaceLimit
         public static readonly string[] DamageNames = { "Off", "Light", "Full" };
         public static int Damage { get { return Mathf.Clamp(I("damage2", 1), 0, 2); } set { I_("damage2", value); } }
         // the car's mirrors: 0 off, 1 the ones on the car, 2 also a rear-view strip at the top of the screen
-        public static readonly string[] MirrorNames = { "Off", "On the car", "Car and screen" };
+        public static readonly string[] MirrorNames = { "Off", "On the car", "Car and screen" }, MirrorShort = { "Off", "Car", "Car and screen" };
         public static int Mirrors { get { return Mathf.Clamp(I("mirrors", 1), 0, 2); } set { I_("mirrors", value); } }
         public static bool ClutchStart { get { return I("clutchStart", 0) == 1; } set { I_("clutchStart", value ? 1 : 0); } }
         public static int HudSize { get { return I("hudSize", 0); } set { I_("hudSize", value); } }   // 0 normal, 1 large, 2 extra large
@@ -56,9 +56,9 @@ namespace RaceLimit
         public static readonly string[] GraphicsNames = { "Low", "Medium", "High" };
         public static readonly string[] GraphicsAbout =
         {
-            "Low: drawn at 70% size, no shadows, shorter view distance. For the smoothest driving on laptop graphics.",
-            "Medium: drawn at 85% size, shadows near the car, 2× smoothing. A good balance on laptop graphics.",
-            "High: full size, shadows far out, 4× smoothing. For a graphics card.",
+            "No shadows or mirrors, plainer ground and trees. The smoothest on a laptop.",
+            "Shadows near the car, detailed ground and cars. A good balance on a laptop.",
+            "Shadows far out, soft shading in corners, reflections in the paint. For a graphics card.",
         };
 
         public static readonly string[] LevelNames = { "Easy", "Medium", "Hard", "Expert" };

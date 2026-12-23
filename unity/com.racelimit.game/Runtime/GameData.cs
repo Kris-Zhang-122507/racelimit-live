@@ -44,6 +44,8 @@ namespace RaceLimit
             new TeamInfo("BRAVO", 0x101114, 0xC9A23A, 0xC9A23A, "10", "Aurex", "Black and gold. At the back of the grid, for now."),
         };
 
+        // a team's name as you'd write it (they're kept in capitals, as on the cars)
+        public static string Said(string team) { return team == "RACELIMIT" ? "RaceLimit" : string.IsNullOrEmpty(team) ? "" : team.Substring(0, 1) + team.Substring(1).ToLowerInvariant(); }
         public static TeamInfo Team(string name) { foreach (var t in Teams) if (t.name == name) return t; return Teams[0]; }
         public static int TeamIndex(string name) { for (int i = 0; i < Teams.Length; i++) if (Teams[i].name == name) return i; return 0; }
 
@@ -97,7 +99,7 @@ namespace RaceLimit
             "Brake in a straight line, then ease off the brake as you turn in.",
             "Slow in, fast out: a good exit matters more than a late braking point.",
             "The racing line turns amber and red where you need to lift or brake.",
-            "Move the brake bias forward ( ] ) if the rear feels loose under braking, back ( [ ) if the fronts lock.",
+            "If the rear feels loose under braking, move the brake bias forward. If the front wheels lock, move it back.",
             "Kerbs are fine to use, but grass and gravel cost a lot of grip, and all four wheels off deletes the lap.",
             "Hold Space for the overtake boost. It drains the battery fast, so save it for the straights.",
             "The pit lane has an 80 km/h limit. The limiter comes on by itself between the lines.",

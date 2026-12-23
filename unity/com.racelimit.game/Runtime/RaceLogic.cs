@@ -112,7 +112,7 @@ namespace RaceLimit
                 if (phaseT > 3.5f)
                 {
                     phaseT = 0;
-                    if (formation) { phase = Phase.Formation; formT = 0; linedT = 0; comingT = 0; playerSlowT = 0; ShowFlag(Flag.Formation, 3f, now); say(player.startPos == 0 ? "Formation lap · you lead: a steady pace, then stop in your grid slot" : "Formation lap · follow " + cars[player.startPos - 1].code + " · no overtaking, then stop in your grid slot", 5f); }
+                    if (formation) { phase = Phase.Formation; formT = 0; linedT = 0; comingT = 0; playerSlowT = 0; ShowFlag(Flag.Formation, 3f, now); say(player.startPos == 0 ? "You lead the formation lap: a steady pace, then stop in your grid slot" : "Formation lap: follow " + cars[player.startPos - 1].code + " · no overtaking, then stop in your grid slot", 5f); }
                     else { phase = Phase.Lights; lightsOn = 0; }
                 }
                 return;
@@ -191,9 +191,9 @@ namespace RaceLimit
             if (now - lastNoPassMsg > 5f && !botPlayer)
             {
                 Car behind = null; foreach (var c in cars) if (!c.isPlayer && c.startPos < player.startPos && !c.lined && player.s - c.s > 4f && player.s - c.s < 120f) { behind = c; break; }
-                if (behind != null && player.v > 3f) { lastNoPassMsg = now; say("You're ahead of " + behind.code + " · ease off, they'll come back past you", 3.5f); }
+                if (behind != null && player.v > 3f) { lastNoPassMsg = now; say("You're ahead of " + behind.code + ": ease off, they'll come back past you", 3.5f); }
                 else if (playerSlowT > 3f) { lastNoPassMsg = now; say("Too slow: the cars behind can go past. Get back to P" + (player.startPos + 1) + " before the grid", 3.5f); }
-                else if (player.startPos > 0 && cars[player.startPos - 1].s - player.s > 130f && formT > 12f) { lastNoPassMsg = now; say("Close up to " + cars[player.startPos - 1].code + " · " + Mathf.RoundToInt(cars[player.startPos - 1].s - player.s) + " m ahead", 3f); }
+                else if (player.startPos > 0 && cars[player.startPos - 1].s - player.s > 130f && formT > 12f) { lastNoPassMsg = now; say("Close up to " + cars[player.startPos - 1].code + ", " + Mathf.RoundToInt(cars[player.startPos - 1].s - player.s) + " m ahead", 3f); }
             }
             if (allLined)
             {
@@ -208,7 +208,7 @@ namespace RaceLimit
                     phase = Phase.Lights; phaseT = 0; lightsOn = 0;
                     onGridReady();
                 }
-                else if (linedT > 2f && (int)(linedT * 2) % 8 == 0) say("Stop in your grid slot: P" + (player.startPos + 1) + " · " + Mathf.Max(0, Mathf.RoundToInt(Wrapped(ps - player.s))) + " m", 1f);
+                else if (linedT > 2f && (int)(linedT * 2) % 8 == 0) say("Stop in your grid slot: P" + (player.startPos + 1) + ", " + Mathf.Max(0, Mathf.RoundToInt(Wrapped(ps - player.s))) + " m", 1f);
             }
         }
 
@@ -470,7 +470,7 @@ namespace RaceLimit
             }
             else if (control == Control.Restart)
             {
-                var lead = Leader(); if (lead != null && lead.passedRestart) { control = Control.Green; controlT = 0; ShowFlag(Flag.Green, 3f, now); say("Green flag · racing", 2.5f); }
+                var lead = Leader(); if (lead != null && lead.passedRestart) { control = Control.Green; controlT = 0; ShowFlag(Flag.Green, 3f, now); say("Green flag: racing", 2.5f); }
                 if (controlT > 120f) control = Control.Green;
             }
             else if (control == Control.Vsc)
@@ -479,7 +479,7 @@ namespace RaceLimit
             }
             else if (control == Control.VscEnding)
             {
-                if (controlT > 4f) { control = Control.Green; controlT = 0; ShowFlag(Flag.Green, 3f, now); say("Green flag · racing", 2.5f); }
+                if (controlT > 4f) { control = Control.Green; controlT = 0; ShowFlag(Flag.Green, 3f, now); say("Green flag: racing", 2.5f); }
             }
         }
         void Recover() { foreach (var c in cars) if (c.retired && !c.isPlayer) c.recovered = true; }
@@ -493,13 +493,13 @@ namespace RaceLimit
             float at = ls + 260f;
             if (hasPit) { float toExit = Pos(pitExitS - Pos(ls)); if (toExit > 120f && toExit < L * 0.6f) at = ls + toExit; }
             sc.s = at; sc.lat = 0; sc.v = 28f; sc.active = true; sc.lastTrackS = sc.s;
-            ShowFlag(Flag.SafetyCar, 5f, 0); say("SAFETY CAR · no overtaking · close up behind the car ahead", 4f);
+            ShowFlag(Flag.SafetyCar, 5f, 0); say("Safety car: no overtaking, close up behind the car ahead", 4f);
         }
         public void DeployVsc()
         {
             if (phase != Phase.Racing || raceT < 4f || raceOver) return;
             control = Control.Vsc; controlT = 0; scClearAt = 22f + R() * 18f; vscDelta = 0.5f; vscFast = 0;
-            say("VIRTUAL SAFETY CAR · slow down: keep your delta positive", 4f);
+            say("Virtual safety car: slow down and keep your delta positive", 4f);
         }
         float ScPace(int i) { return Mathf.Min(vline[i] * cf * 0.68f, 46f); }
         void DriveSafetyCar(float dt)
@@ -562,7 +562,7 @@ namespace RaceLimit
                 if (!float.IsNaN(c.prevGapToPlayer) && c.prevGapToPlayer > 0 && gap <= 0 && gap > -40f && noPass && !fair && giveBackTo == null)
                 {
                     giveBackTo = c; giveBackUntil = now + 15f; giveBackWhy = scOn ? "the safety car" : control == Control.Vsc ? "the virtual safety car" : "yellow flags";
-                    say("You passed " + c.code + " under " + giveBackWhy + " · ease off, they'll come back past you", 4f);
+                    say("You passed " + c.code + " under " + giveBackWhy + ": ease off, they'll come back past you", 4f);
                 }
                 c.prevGapToPlayer = gap;
             }
@@ -570,7 +570,7 @@ namespace RaceLimit
             {
                 float g = Wrapped(giveBackTo.s - p.s);
                 if (p.v < giveBackTo.v + 1f || p.v < 0.7f * vline[IndexAt(p.s)] * cf) giveBackUntil += dt * 0.8f; // (you're slowing for them: the clock nearly stops)
-                if (g > 0.5f || giveBackTo.retired || giveBackTo.inPit) { if (g > 0.5f) say("Place given back · thank you", 2f); giveBackTo = null; }
+                if (g > 0.5f || giveBackTo.retired || giveBackTo.inPit) { if (g > 0.5f) say("Place given back. Thank you", 2f); giveBackTo = null; }
                 else if (now > giveBackUntil) { p.penalty += 5; say("Overtaking under " + giveBackWhy + ": 5 second penalty", 3.5f); giveBackTo = null; }
             }
             // the virtual safety car: a minimum time through each part of the lap (the delta must stay positive)

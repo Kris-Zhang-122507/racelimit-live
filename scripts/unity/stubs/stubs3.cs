@@ -1,7 +1,7 @@
 using System;
 namespace UnityEngine
 {
-    public class RenderTexture : Texture { public static RenderTexture active; public RenderTexture(int w, int h, int d) { } public int antiAliasing; public void Release() { } }
+    public class RenderTexture : Texture { public int width, height; public static RenderTexture active; public RenderTexture(int w, int h, int d) { } public int antiAliasing; public void Release() { } }
     public class TerrainData : Object { public int heightmapResolution; public Vector3 size; public void SetHeights(int x, int y, float[,] h) { } public TerrainLayer[] terrainLayers; }
     public class TerrainLayer : Object { public Texture2D diffuseTexture; public Vector2 tileSize; }
     public class Terrain : Behaviour { public static GameObject CreateTerrainGameObject(TerrainData d) { return null; } public Material materialTemplate; public float heightmapPixelError, basemapDistance; }

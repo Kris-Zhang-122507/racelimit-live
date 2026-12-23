@@ -94,7 +94,7 @@ namespace RaceLimit
             // the safety car (hidden until it's needed)
             var scGo = new GameObject("Safety car"); sc = scGo.AddComponent<AiCar>(); sc.SetupSafetyCar(Resources.Load<GameObject>("RL_SafetyCar"), player.gameObject.layer); sc.rc = g.sc; sc.Sound(loop, loopRpm * 0.7f, player.gearTops, player.rpmShown * 0.55f); scGo.SetActive(false);
             var lights = new List<Renderer>(); foreach (var r in scGo.GetComponentsInChildren<Renderer>(true)) if (r.name.Contains("LightBar") || (r.sharedMaterial != null && r.sharedMaterial.name.StartsWith("rl_sc_light") && !r.sharedMaterial.name.Contains("green"))) lights.Add(r); scLights = lights.ToArray();
-            session.Say("Race · " + g.laps + " laps · you start P" + (playerSlot + 1) + " of " + total + " · on " + RaceCar.CompoundNames[player.compound].ToLower() + "s", 4f);
+            session.Say(g.laps + " laps. You start P" + (playerSlot + 1) + " of " + total + " on " + RaceCar.CompoundNames[player.compound].ToLower() + "s", 4f);
             if (RaceSettings.ClutchStart) clutchMsgT = 0;
         }
 
@@ -219,8 +219,8 @@ namespace RaceLimit
                 if (!launched && Time.time - clutchMsgT > 0.25f)
                 {
                     clutchMsgT = Time.time; bool revving = session.input.throttle > 0.05f;
-                    session.Say(clutchMode ? held ? "Clutch in · " + zone + " · let go when the lights go out" : "Hold " + RLKeys.Names(RLAction.Clutch) + " (clutch) and rev to 9,500–11,500"
-                                           : revving ? zone + " · the car goes when the lights go out" : "Hold " + RLKeys.Names(RLAction.Throttle) + " to rev · the car goes when the lights go out", 0.4f);
+                    session.Say(clutchMode ? held ? "Clutch in. " + zone + ": let go when the lights go out" : "Hold " + RLKeys.Names(RLAction.Clutch) + " (clutch) and rev to 9,500–11,500"
+                                           : revving ? zone + ". The car goes when the lights go out" : "Hold " + RLKeys.Names(RLAction.Throttle) + " to rev. The car goes when the lights go out", 0.4f);
                 }
             }
             else if (g.phase == RaceLogic.Phase.Racing)
@@ -257,7 +257,7 @@ namespace RaceLimit
         void Hit(float dv, bool other)
         {
             if (!logic.damage || logic.phase != RaceLogic.Phase.Racing || Time.time - lastHitMsg < 1.5f) return;
-            if (player.wingDamage > 0.15f || player.damage > 0.15f) { lastHitMsg = Time.time; session.Say("Damage · front wing " + Mathf.RoundToInt(player.wingDamage * 100) + "%, car " + Mathf.RoundToInt(Mathf.Min(1f, player.damage) * 100) + "% · a pit stop repairs it", 2.5f); }
+            if (player.wingDamage > 0.15f || player.damage > 0.15f) { lastHitMsg = Time.time; session.Say("Damage: front wing " + Mathf.RoundToInt(player.wingDamage * 100) + "%, car " + Mathf.RoundToInt(Mathf.Min(1f, player.damage) * 100) + "%. A pit stop repairs it", 2.5f); }
         }
 
         // ---- calls from the rest of the game ----
@@ -267,23 +267,22 @@ namespace RaceLimit
 
         // ======================================================================================== what's on screen
         static string Gap(float t) { return t < 0 ? "" : "+" + (t < 60 ? t.ToString("0.0") : RaceSession.Fmt(t)); }
-        static readonly Color Red = HudLayout.Hex(0xE5252A), Off = HudLayout.Hex(0x23262E), Blue = HudLayout.Hex(0x2F7BFF), Green = HudLayout.Hex(0x2FD27A), Yellow = HudLayout.Hex(0xFFC21A), Amber = HudLayout.Hex(0xFFA51F), Dark = HudLayout.Hex(0x0B0D12);
-        static readonly Color[] CompCol = { HudLayout.Hex(0xE5252A), HudLayout.Hex(0xFFC21A), HudLayout.Hex(0xE8EAF0) };
+        static readonly Color Red = HudLayout.Hex(0xF0281E), Off = HudLayout.Hex(0x2A2B2E), Blue = HudLayout.Hex(0x2468E8), Green = HudLayout.Good, Yellow = HudLayout.Yellow, Amber = HudLayout.Hex(0xFFA01F), Dark = HudLayout.Ink, White = HudLayout.Text;
         public static string FlagText(RaceLogic.Flag f, out Color bg, out Color fg)
         {
             fg = Dark; bg = Yellow;
             switch (f)
             {
-                case RaceLogic.Flag.Formation: bg = HudLayout.Hex(0xE8EAF0); return "FORMATION LAP · no overtaking";
-                case RaceLogic.Flag.Green: bg = Green; return "GREEN · GO";
-                case RaceLogic.Flag.Blue: bg = Blue; fg = Color.white; return "BLUE FLAG · let the faster car by";
-                case RaceLogic.Flag.Yellow: return "YELLOW · slow down, no overtaking";
-                case RaceLogic.Flag.DoubleYellow: return "DOUBLE YELLOW · car on the track, be ready to stop";
-                case RaceLogic.Flag.SafetyCar: bg = Amber; return "SAFETY CAR · no overtaking, close up";
-                case RaceLogic.Flag.ScIn: bg = Amber; return "SAFETY CAR IN THIS LAP · no overtaking until the line";
-                case RaceLogic.Flag.Vsc: bg = Amber; return "VIRTUAL SAFETY CAR · keep your delta positive";
-                case RaceLogic.Flag.VscEnding: bg = Amber; return "VSC ENDING · get ready";
-                case RaceLogic.Flag.Chequered: bg = HudLayout.Hex(0xE8EAF0); return "CHEQUERED FLAG";
+                case RaceLogic.Flag.Formation: bg = White; return "Formation lap: stay in order";
+                case RaceLogic.Flag.Green: bg = Green; return "Green flag: go";
+                case RaceLogic.Flag.Blue: bg = Blue; fg = Color.white; return "Blue flag: let the faster car by";
+                case RaceLogic.Flag.Yellow: return "Yellow flag: slow down, no overtaking";
+                case RaceLogic.Flag.DoubleYellow: return "Double yellow: car on the track, be ready to stop";
+                case RaceLogic.Flag.SafetyCar: bg = Amber; return "Safety car: close up, no overtaking";
+                case RaceLogic.Flag.ScIn: bg = Amber; return "Safety car in this lap: no overtaking until the line";
+                case RaceLogic.Flag.Vsc: bg = Amber; return "Virtual safety car: keep your delta positive";
+                case RaceLogic.Flag.VscEnding: bg = Amber; return "Virtual safety car ending";
+                case RaceLogic.Flag.Chequered: bg = White; return "Chequered flag";
             }
             return null;
         }
@@ -306,68 +305,53 @@ namespace RaceLimit
             var p = painter; var g = logic; bool paint = Event.current.type == EventType.Repaint;
             if (paint)
             {
+                float top = 22 + hud.TopInset;
+                // the flag: a solid strip in its colour; then what you owe, and your delta under the virtual safety car
+                Color bg, fg; string t = FlagText(g.FlagFor(g.player, Time.time), out bg, out fg);
+                if (t != null) { float fw = p.Width(t, HudFont.B700, 17) + 44; p.Fill(new Rect(W / 2 - fw / 2, top, fw, 36), bg, 0); p.Text(new Rect(W / 2 - fw / 2, top, fw, 36), t, HudFont.B700, 17, fg, TextAnchor.MiddleCenter); top += 42; }
+                if (g.control == RaceLogic.Control.Vsc || g.control == RaceLogic.Control.VscEnding)
+                {
+                    string vt = (g.vscDelta >= 0 ? "+" : "−") + Mathf.Abs(g.vscDelta).ToString("0.0"); bool ok = g.vscDelta >= 0; p.Fill(new Rect(W / 2 - 60, top, 120, 36), ok ? Green : HudLayout.Bad, 0); HudLayout.Num(p, new Rect(W / 2 - 60, top, 120, 36), vt, 26, Dark, TextAnchor.MiddleCenter); top += 42;
+                }
+                if (g.player.penalty > 0) { string pt = g.player.penalty.ToString("0") + " second penalty"; float wp = p.Width(pt, HudFont.B600, 15) + 28; p.Fill(new Rect(W / 2 - wp / 2, top, wp, 28), HudLayout.Strip, 0); p.Fill(new Rect(W / 2 - wp / 2, top, 5, 28), HudLayout.Bad, 0); p.Text(new Rect(W / 2 - wp / 2 + 5, top, wp - 5, 28), pt, HudFont.B600, 15, HudLayout.Text, TextAnchor.MiddleCenter); }
                 // the start lights: five, coming on one at a time, all going out together
                 if (g.phase == RaceLogic.Phase.Lights || (g.phase == RaceLogic.Phase.Grid && !g.formation && g.phaseT > 1.5f))
                 {
-                    float lw = 5 * 46 + 22, lx = W / 2 - lw / 2, ly = H * 0.18f + 58;
-                    p.Fill(new Rect(lx, ly, lw, 62), new Color(0.04f, 0.05f, 0.07f, 0.92f), 12); p.Border(new Rect(lx, ly, lw, 62), MenuUi.Line, 12, 1);
-                    for (int k = 0; k < 5; k++) p.Fill(new Rect(lx + 16 + k * 46, ly + 12, 38, 38), k < g.lightsOn ? Red : Off, 19);
-                }
-                // position and lap
-                {
-                    bool racing = g.phase == RaceLogic.Phase.Racing || g.phase == RaceLogic.Phase.Finished;
-                    string a = "P" + playerPos, b = " / " + fieldSize, lapTxt = g.player.retired ? "OUT" : racing ? "LAP " + Mathf.Clamp(g.player.lapsDone + 1, 1, g.laps) + " / " + g.laps : g.phase == RaceLogic.Phase.Formation ? "FORMATION LAP" : g.laps + " LAPS";
-                    float wa = p.Width(a, HudFont.BC700, 26), wb = p.Width(b, HudFont.B600, 13), wl = p.Width(lapTxt, HudFont.JB600, 13), pw = wa + wb + wl + 54, px = W / 2 - pw / 2, py = 74;
-                    p.Fill(new Rect(px, py, pw, 36), new Color(0.07f, 0.085f, 0.115f, 0.9f), 10);
-                    p.Text(new Rect(px + 14, py, wa + 2, 36), a, HudFont.BC700, 26, HudLayout.Accent, TextAnchor.MiddleLeft);
-                    p.Text(new Rect(px + 16 + wa, py + 3, wb + 2, 33), b, HudFont.B600, 13, HudLayout.Muted, TextAnchor.MiddleLeft);
-                    p.Text(new Rect(px + 30 + wa + wb, py, wl + 10, 36), lapTxt, HudFont.JB600, 13, HudLayout.Text, TextAnchor.MiddleLeft);
-                    float ty = py + 42;
-                    if (g.player.penalty > 0) { string pt = "+" + g.player.penalty.ToString("0") + " s penalty"; float wp = p.Width(pt, HudFont.B600, 12) + 20; p.Fill(new Rect(W / 2 - wp / 2, ty, wp, 22), HudLayout.Hex(0x3A1518, 0.92f), 8); p.Text(new Rect(W / 2 - wp / 2, ty, wp, 22), pt, HudFont.B600, 12, HudLayout.Bad, TextAnchor.MiddleCenter); ty += 26; }
-                    if (g.control == RaceLogic.Control.Vsc || g.control == RaceLogic.Control.VscEnding)
-                    {
-                        string vt = "VSC delta " + (g.vscDelta >= 0 ? "+" : "−") + Mathf.Abs(g.vscDelta).ToString("0.0"); float wv = p.Width(vt, HudFont.JB600, 13) + 22;
-                        p.Fill(new Rect(W / 2 - wv / 2, ty, wv, 24), g.vscDelta >= 0 ? HudLayout.Hex(0x14301F, 0.92f) : HudLayout.Hex(0x3A1518, 0.92f), 8); p.Text(new Rect(W / 2 - wv / 2, ty, wv, 24), vt, HudFont.JB600, 13, g.vscDelta >= 0 ? Green : HudLayout.Bad, TextAnchor.MiddleCenter);
-                    }
-                }
-                // the flag: a solid coloured tag
-                {
-                    Color bg, fg; string t = FlagText(g.FlagFor(g.player, Time.time), out bg, out fg);
-                    if (t != null)
-                    {
-                        float fw = p.Width(t, HudFont.B700, 14) + 34, fy = H * 0.18f + (g.phase == RaceLogic.Phase.Lights ? 130 : 58);
-                        p.Fill(new Rect(W / 2 - fw / 2, fy, fw, 30), bg, 8); p.Text(new Rect(W / 2 - fw / 2, fy, fw, 30), t, HudFont.B700, 14, fg, TextAnchor.MiddleCenter);
-                    }
+                    float cw = 58, lx = W / 2 - (5 * cw + 4 * 6) / 2, ly = H * 0.17f + 56 + hud.TopInset * 0.5f;
+                    for (int k = 0; k < 5; k++) { float x = lx + k * (cw + 6); p.Fill(new Rect(x, ly, cw, 104), HudLayout.Hex(0x111214), 3); for (int q = 0; q < 2; q++) p.Fill(new Rect(x + 9, ly + 8 + q * 48, 40, 40), k < g.lightsOn ? Red : Off, 20); }
                 }
                 Tower(p, H);
             }
             if (finishedAt > 0 && Time.time - finishedAt > 3f) Results(p, W, H);
         }
 
-        // the running order down the left, under the timing box: position, team colour, driver, tyre, gap (PIT, OUT)
+        // top left: your place and the lap, then the running order: place, team colour, driver, tyre, gap to the car ahead
         void Tower(IHudPainter p, float H)
         {
             var g = logic; var order = g.order;
             if (order.Count == 0 || finishedAt > 0 && Time.time - finishedAt > 3f) return;
-            float x = 14, y = 250, w = 226, rh = 21, L = track.length;
-            int rows = Mathf.Clamp((int)((H - y - 150) / rh), 3, order.Count);
+            float x = 24, y = 22, w = 240, rh = 25, L = track.length;
+            bool racing = g.phase == RaceLogic.Phase.Racing || g.phase == RaceLogic.Phase.Finished;
+            // the heading
+            string lapTxt = g.player.retired ? "Out" : racing ? "Lap " + Mathf.Clamp(g.player.lapsDone + 1, 1, g.laps) : g.phase == RaceLogic.Phase.Formation ? "Formation lap" : "Race", of = racing && !g.player.retired ? "of " + g.laps : g.phase == RaceLogic.Phase.Formation ? "" : g.laps + " laps";
+            p.Fill(new Rect(x, y, w, 46), White, 0);
+            p.Text(new Rect(x + 12, y, 80, 46), "P" + playerPos, HudFont.BC700, 38, Dark, TextAnchor.MiddleLeft);
+            float lw = p.Width(lapTxt, HudFont.BC700, 22); p.Text(new Rect(x + w - 12 - lw - (of != "" ? p.Width(of, HudFont.B600, 14) + 7 : 0), y, lw + 4, 46), lapTxt, HudFont.BC700, 22, Dark, TextAnchor.MiddleLeft); p.Text(new Rect(x, y + 2, w - 12, 46), of, HudFont.B600, 14, HudLayout.Hex(0x5A5954), TextAnchor.MiddleRight);
+            y += 48;
+            int rows = Mathf.Clamp((int)((H - y - 200) / rh), 3, order.Count);
             if (!hud.full) rows = Mathf.Min(rows, 5);
             int first = Mathf.Clamp(playerPos - 1 - rows / 2, 0, Mathf.Max(0, order.Count - rows));
-            p.Fill(new Rect(x, y, w, rows * rh + 10), new Color(0.07f, 0.085f, 0.115f, 0.86f), 12);
-            bool racing = g.phase == RaceLogic.Phase.Racing || g.phase == RaceLogic.Phase.Finished;
             for (int k = 0; k < rows; k++)
             {
-                var r = order[first + k]; float ry = y + 5 + k * rh; bool you = r.isPlayer;
-                if (you) p.Fill(new Rect(x + 4, ry, w - 8, rh), new Color(1f, 0.71f, 0.28f, 0.16f), 6);
-                p.Text(new Rect(x + 8, ry, 22, rh), (first + k + 1).ToString(), HudFont.JB600, 12, you ? HudLayout.Accent : HudLayout.Muted, TextAnchor.MiddleRight);
-                p.Fill(new Rect(x + 36, ry + 4, 4, rh - 8), you ? GameData.Team(RaceSettings.Team).body : GameData.Team(r.team).body, 2);
-                p.Text(new Rect(x + 46, ry, 50, rh), r.code, HudFont.B700, 13, you ? HudLayout.Accent : r.retired ? HudLayout.Muted : HudLayout.Text, TextAnchor.MiddleLeft);
-                // tyre: a coloured ring with the letter
-                p.Fill(new Rect(x + 96, ry + 3, rh - 6, rh - 6), CompCol[Mathf.Clamp(r.compound, 0, 2)], (rh - 6) / 2); p.Fill(new Rect(x + 98, ry + 5, rh - 10, rh - 10), HudLayout.Hex(0x12151C), (rh - 10) / 2);
-                p.Text(new Rect(x + 96, ry, rh - 6, rh), "SMH".Substring(Mathf.Clamp(r.compound, 0, 2), 1), HudFont.B700, 9, CompCol[Mathf.Clamp(r.compound, 0, 2)], TextAnchor.MiddleCenter);
+                var r = order[first + k]; float ry = y + k * rh; bool you = r.isPlayer; Color ink = you ? Dark : r.retired ? HudLayout.Muted : HudLayout.Text, sub = you ? HudLayout.Hex(0x3A3935) : HudLayout.Soft;
+                p.Fill(new Rect(x, ry, w, rh), you ? HudLayout.Accent : HudLayout.Strip, 0); if (!you && k > 0) p.Fill(new Rect(x, ry, w, 1), new Color(1, 1, 1, 0.09f), 0);
+                HudLayout.Num(p, new Rect(x, ry, 28, rh - 1), (first + k + 1).ToString(), 17, sub, TextAnchor.MiddleRight);
+                p.Fill(new Rect(x + 37, ry + 4, 5, rh - 9), you ? GameData.Team(RaceSettings.Team).body : GameData.Team(r.team).body, 0);
+                p.Text(new Rect(x + 51, ry, 60, rh - 1), r.code, HudFont.BC700, 19, ink, TextAnchor.MiddleLeft);
+                int cp = Mathf.Clamp(r.compound, 0, 2); p.Text(new Rect(x + 112, ry, 20, rh - 1), "SMH".Substring(cp, 1), HudFont.BC700, 17, you ? Dark : HudLayout.CompCol[cp], TextAnchor.MiddleCenter);
                 string gtx;
-                if (r.retired) gtx = "OUT";
-                else if (r.inPit) gtx = "PIT";
+                if (r.retired) gtx = "Out";
+                else if (r.inPit) gtx = "Pit";
                 else if (first + k == 0) gtx = racing ? "Leader" : "";
                 else
                 {
@@ -375,51 +359,53 @@ namespace RaceLimit
                     if ((r.finished || g.player.finished) && ahead.finished) gtx = Gap(g.EstimatedTime(r) - g.EstimatedTime(ahead));
                     else { float dm = ahead.s - r.s, v = Mathf.Max(r.v, 20f); gtx = dm > L ? "+" + (int)(dm / L) + " lap" : racing ? Gap(dm / v) : ""; }
                 }
-                p.Text(new Rect(x + w - 96, ry, 86, rh), gtx, HudFont.JB600, 11, gtx == "PIT" ? Yellow : HudLayout.Soft, TextAnchor.MiddleRight);
+                bool word = gtx.Length > 0 && char.IsLetter(gtx[0]) || gtx.EndsWith("lap");
+                if (word) p.Text(new Rect(x, ry, w - 10, rh - 1), gtx, HudFont.B600, 13, gtx == "Pit" && !you ? Yellow : sub, TextAnchor.MiddleRight); else HudLayout.Num(p, new Rect(x, ry, w - 10, rh - 1), gtx, 17, sub, TextAnchor.MiddleRight);
             }
         }
 
+        public bool ShowingResults { get { return finishedAt > 0 && Time.time - finishedAt > 3f; } } // (the rest of the display goes away then)
         void Results(ImguiPainter p, float W, float H)
         {
             var g = logic; var order = g.order;
             bool paint = Event.current.type == EventType.Repaint;
-            int n = order.Count; float rh = n > 12 ? 24 : 30, pw = Mathf.Min(800, W - 40), ph = 128 + n * rh + 86, x = W / 2 - pw / 2, y = Mathf.Max(10, H / 2 - ph / 2);
+            int n = order.Count; float x = 72, w = Mathf.Min(980, W - 144), y = Mathf.Max(20, H * 0.05f), rh = Mathf.Clamp((H - y - 128 - 100) / Mathf.Max(1, n), 20, 38);
             if (paint)
             {
-                p.Fill(new Rect(0, 0, W, H), new Color(0.02f, 0.03f, 0.05f, 0.66f), 0);
-                MenuUi.Panel(p, new Rect(x, y, pw, ph));
-                string head = g.player.retired ? "Out of the race · " + outWhy : playerPos == 1 ? "You win" : "Race result · P" + playerPos + " of " + n;
-                p.Text(new Rect(x + 26, y + 18, pw - 52, 40), head, HudFont.BC700, 32, playerPos == 1 && !g.player.retired ? HudLayout.Accent : HudLayout.Text, TextAnchor.MiddleLeft);
-                p.Text(new Rect(x + 26, y + 58, pw - 52, 22), track.data.name + " · " + g.laps + " laps" + (g.player.penalty > 0 ? " · your penalties: " + g.player.penalty.ToString("0") + " s" : ""), HudFont.B500, 14, HudLayout.Soft, TextAnchor.MiddleLeft);
-                float ty = y + 96; string[] heads = { "Pos", "Driver", "Team", "Time / gap", "Best lap", "Stops", "Pen." }; float[] cx = { 26, 80, 170, pw - 380, pw - 240, pw - 130, pw - 70 };
+                p.Fill(new Rect(0, 0, W, H), new Color(0.02f, 0.02f, 0.025f, 0.88f), 0);
+                string head = g.player.retired ? "Out of the race" : playerPos == 1 ? "You win" : "You finished " + Nth(playerPos);
+                p.Text(new Rect(x, y, w, 62), head, HudFont.BC700, 54, HudLayout.Text, TextAnchor.MiddleLeft);
+                p.Text(new Rect(x, y + 62, w, 24), track.data.name + ", " + g.laps + " laps" + (g.player.retired ? ". " + Sentence(outWhy) : "") + (g.player.penalty > 0 ? ". " + g.player.penalty.ToString("0") + " seconds of penalties are in your time" : ""), HudFont.B600, 16, HudLayout.Soft, TextAnchor.MiddleLeft);
+                float ty = y + 100; string[] heads = { "", "Driver", "Team", "Time", "Best lap", "Stops", "Penalty" }; float[] cx = { 0, 56, 150, w - 470, w - 300, w - 150, w - 70 };
                 for (int h = 0; h < heads.Length; h++) MenuUi.Label(p, x + cx[h], ty, 140, heads[h]);
-                ty += 22;
+                ty += 22; float fs = Mathf.Min(21, rh * 0.62f);
                 float t0 = n > 0 ? g.EstimatedTime(order[0]) : 0;
                 for (int k = 0; k < n; k++)
                 {
-                    var r = order[k]; float ry = ty + k * rh; bool you = r.isPlayer;
-                    if (you) p.Fill(new Rect(x + 14, ry, pw - 28, rh - 2), new Color(1f, 0.71f, 0.28f, 0.14f), 6);
-                    Color tc = you ? HudLayout.Accent : HudLayout.Text;
-                    p.Text(new Rect(x + cx[0], ry, 40, rh), r.retired ? "–" : (k + 1).ToString(), HudFont.JB600, 14, tc, TextAnchor.MiddleLeft);
-                    p.Fill(new Rect(x + cx[1] - 12, ry + 6, 4, rh - 14), you ? GameData.Team(RaceSettings.Team).body : GameData.Team(r.team).body, 2);
-                    p.Text(new Rect(x + cx[1], ry, 80, rh), r.code, HudFont.B700, 14, tc, TextAnchor.MiddleLeft);
-                    p.Text(new Rect(x + cx[2], ry, 200, rh), r.team, HudFont.B500, 13, HudLayout.Soft, TextAnchor.MiddleLeft);
-                    string tt = r.retired ? "DNF" : k == 0 ? RaceSession.Fmt(g.EstimatedTime(r)) : (order[0].s - r.s > track.length ? "+" + (int)((order[0].s - r.s) / track.length) + " lap" : Gap(g.EstimatedTime(r) - t0));
-                    p.Text(new Rect(x + cx[3], ry, 130, rh), tt, HudFont.JB600, 13, r.retired ? HudLayout.Bad : tc, TextAnchor.MiddleLeft);
+                    var r = order[k]; float ry = ty + k * rh; bool you = r.isPlayer; Color tc = you ? Dark : HudLayout.Text, sc = you ? HudLayout.Hex(0x3A3935) : HudLayout.Soft;
+                    if (you) p.Fill(new Rect(x - 10, ry, w + 20, rh - 1), HudLayout.Accent, 0); else p.Fill(new Rect(x, ry + rh - 1, w, 1), MenuUi.Line, 0);
+                    HudLayout.Num(p, new Rect(x, ry, 28, rh), r.retired ? "–" : (k + 1).ToString(), fs, sc, TextAnchor.MiddleRight);
+                    p.Fill(new Rect(x + cx[1] - 14, ry + 5, 5, rh - 11), you ? GameData.Team(RaceSettings.Team).body : GameData.Team(r.team).body, 0);
+                    p.Text(new Rect(x + cx[1], ry, 90, rh), r.code, HudFont.BC700, fs, tc, TextAnchor.MiddleLeft);
+                    p.Text(new Rect(x + cx[2], ry, 220, rh), GameData.Said(r.team), HudFont.B500, 15, sc, TextAnchor.MiddleLeft);
+                    if (r.retired) p.Text(new Rect(x + cx[3], ry, 130, rh), "Did not finish", HudFont.B600, 14, you ? Dark : HudLayout.Bad, TextAnchor.MiddleLeft);
+                    else HudLayout.Num(p, new Rect(x + cx[3], ry, 150, rh), k == 0 ? RaceSession.Fmt(g.EstimatedTime(r)) : (order[0].s - r.s > track.length ? "+" + (int)((order[0].s - r.s) / track.length) + " lap" : Gap(g.EstimatedTime(r) - t0)), fs, tc, TextAnchor.MiddleLeft);
                     float best = you ? (session.bestTraceLap > 0 ? session.bestTraceLap : -1) : r.bestLap;
-                    p.Text(new Rect(x + cx[4], ry, 110, rh), best > 0 ? RaceSession.Fmt(best) : "–", HudFont.JB600, 13, HudLayout.Soft, TextAnchor.MiddleLeft);
-                    p.Text(new Rect(x + cx[5], ry, 50, rh), r.stops.ToString(), HudFont.JB600, 13, HudLayout.Soft, TextAnchor.MiddleLeft);
-                    p.Text(new Rect(x + cx[6], ry, 60, rh), r.penalty > 0 ? "+" + r.penalty.ToString("0") + " s" : "", HudFont.JB600, 12, HudLayout.Bad, TextAnchor.MiddleLeft);
+                    if (best > 0) HudLayout.Num(p, new Rect(x + cx[4], ry, 120, rh), RaceSession.Fmt(best), fs, sc, TextAnchor.MiddleLeft);
+                    HudLayout.Num(p, new Rect(x + cx[5], ry, 40, rh), r.stops.ToString(), fs, sc, TextAnchor.MiddleLeft);
+                    if (r.penalty > 0) p.Text(new Rect(x + cx[6], ry, 80, rh), r.penalty.ToString("0") + " s", HudFont.B600, 15, you ? Dark : HudLayout.Bad, TextAnchor.MiddleLeft);
                 }
             }
-            float by = y + ph - 68, bw = (pw - 52 - 12) / 2;
-            if (MenuUi.Button(p, new Rect(x + 26, by, bw, 48), "Race again", true)) session.Restart();
-            if (MenuUi.Button(p, new Rect(x + 26 + bw + 12, by, bw, 48), RaceSettings.MenuAvailable ? "Back to the menu" : "Keep driving", false))
+            float by = H - 40 - 56;
+            if (MenuUi.Button(p, new Rect(x, by, 230, 56), "Race again", true)) session.Restart();
+            if (MenuUi.Button(p, new Rect(x + 246, by, 230, 56), RaceSettings.MenuAvailable ? "Main menu" : "Keep driving", false))
             {
                 if (RaceSettings.MenuAvailable) session.ToMenu(); else { finishedAt = -1; if (session.input != null) session.input.locked = false; }
             }
             p.EndNav();
         }
+        static string Nth(int n) { int t = n % 100; return n + (t >= 11 && t <= 13 ? "th" : n % 10 == 1 ? "st" : n % 10 == 2 ? "nd" : n % 10 == 3 ? "rd" : "th"); }
+        static string Sentence(string s) { return string.IsNullOrEmpty(s) ? "" : s.Substring(0, 1).ToUpperInvariant() + s.Substring(1); }
 
         // the other cars, for the map: where each is and its team colour
         public int MapDots(Vector2[] pos, Color[] col, System.Func<Vector3, Vector2> toMap)
