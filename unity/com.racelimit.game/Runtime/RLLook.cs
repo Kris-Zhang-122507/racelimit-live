@@ -67,7 +67,14 @@ namespace RaceLimit
                 }
                 var mesh = Object.Instantiate(src); mesh.name = src.name + " (HD)";
                 var v = mesh.vertices; var uv = new Vector2[v.Length]; var tf = r.transform; float k = 1f / s.tile;
-                for (int i = 0; i < v.Length; i++) { Vector3 w = tf.TransformPoint(v[i]); uv[i] = new Vector2(w.x * k, w.z * k); }
+                // (walls get theirs from the way they face: laid on from above, a texture smears down them)
+                var nrm = mn.StartsWith("rl_concrete") ? src.normals : null; bool wall = nrm != null && nrm.Length == v.Length;
+                for (int i = 0; i < v.Length; i++)
+                {
+                    Vector3 w = tf.TransformPoint(v[i]); uv[i] = new Vector2(w.x * k, w.z * k); if (!wall) continue;
+                    Vector3 q = tf.TransformDirection(nrm[i]); float ax = Mathf.Abs(q.x), ay = Mathf.Abs(q.y), az = Mathf.Abs(q.z);
+                    if (ay < Mathf.Max(ax, az)) uv[i] = new Vector2((ax > az ? w.z : w.x) * k, w.y * k);
+                }
                 mesh.uv = uv; mesh.RecalculateTangents();
                 mf.sharedMesh = mesh;
                 var mc = r.GetComponent<MeshCollider>(); if (mc != null) mc.sharedMesh = mesh;

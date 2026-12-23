@@ -16,39 +16,45 @@ After pulling updates, Unity picks up the code by itself. Build a circuit again 
 build at least one again so the main menu and the car are made afresh: they are rebuilt with every circuit).
 
 ## The menus
-- **Main menu → Race weekend**: the circuit and car you chose last time, the session (practice, hot laps, time trial), assists
-  and gears, then **Start**. A loading screen shows the circuit's facts and a tip.
-- **Change circuit**: every circuit with its map, country, length, corners, race distance, lap record, your best lap, and day
-  or night. **Change car** / **Garage**: six eras (1998 V10 to 2026) and ten made-up teams' liveries.
-- **Settings**: driving (assists, gears, display), graphics (Low / Medium / High, frame-rate counter), sound, and controls:
-  click a key to change it.
+- **Carry on** starts what you played last. **Race**, **Practice** and **Time trial** open the set-up screen: circuit, car, kind of
+  session, assists and gears (and a race's rules), then **Start**. A loading screen shows the circuit's facts and a tip.
+- **Circuit → Change**: every circuit in calendar order; the chosen one's map, lap, corners, race distance, lap record, your best
+  lap, and day or night. **Garage**: six eras (1998 V10 to 2026) and ten made-up teams.
+- **Settings**: driving (assists, gears, mirrors, display), graphics, sound, and controls: click a key to change it.
 - Mouse, keyboard (arrows, Enter, Esc) or a controller (d-pad or stick, A, B) work in every menu. Everything you choose is saved.
-- Esc in a session: carry on, start again, assists, music, or back to the menu.
+- Esc in a session: carry on, start again, main menu, assists, mirrors, music.
+
+## Mirrors
+The car's mirrors show what's really behind you, in the cockpit and T-cam views. **Settings → Mirrors → Car and screen** adds a
+rear view at the top of the screen that works in every camera. Off with graphics on Low.
 
 ## Racing
 
-Pick **Race** on the race weekend screen (or the Race card on the main menu), then:
+Pick **Race** on the main menu, then:
 
 - **Race length:** 3, 5 or 10 laps, a quarter of the real distance, or all of it.
 - **Other drivers:** Easy, Medium, Hard or Expert.
 - **Cars:** 10 or 20 on the grid (10 is kinder to laptop graphics). **You start** from pole, the middle or the back.
 
-- **Race rules** (tap each to turn it on or off): **Formation lap**, **Flags & safety car**, **Damage**, **Clutch start**.
+- **Formation lap**, **Flags and safety car**, **Start with the clutch**: off or on. **Damage**: off, light or full.
 
 **Formation lap:** everyone drives a lap in single file behind the car ahead, weaving on the straights to warm the
 tyres; no overtaking. Stop in your own grid slot at the end (a message counts down the metres). If you don't make it,
-you're put there. Then the lights.
+you're put there. Then the lights. If you pass someone by accident, ease off: they come back past you. If you stop or crawl,
+the others drive round you.
 
-**The start:** five red lights come on one at a time, then all go out: go. Moving before that is a jump start (5 s).
-With **Clutch start** on, hold the clutch (**Left Shift**, controller **X**), rev to 9,500–11,500 (a message says low,
+**The start:** five red lights come on one at a time, then all go out: go. The car is held until then: press the
+throttle to rev, and the closer to the middle of the revs you are, the better it gets away (with Lots of assists it's always a
+clean start). There are no jump starts this way.
+With **Start with the clutch** on, hold the clutch (**Left Shift**, controller **X**), rev to 9,500–11,500 (a message says low,
 good or high) and let go when the lights go out: too few revs bogs down, too many spins the wheels, letting go early is a
 jump start.
 
 **Flags:** yellow where there's trouble (a car spun, stopped or crashed: double yellow if it's on the track), for that
 part of the lap and the part before it: slow down, no overtaking. A **virtual safety car** (everyone slows; keep the
 "VSC delta" positive) or the **safety car** (it comes out ahead of the leader; queue up behind, no overtaking, "in this
-lap", then the leader restarts the race at the line) after a crash. Overtake under any of them and you have 12 seconds
-to give the place back, or 5 s. Blue flag: a car a lap ahead is behind you. Running wide with all four wheels gets three
+lap", then the leader restarts the race at the line) after a crash. Overtake under any of them and you have 15 seconds
+to give the place back, or 5 s; while you're slowing for them the clock nearly stops. Blue flag: a car a lap ahead is behind you. Running wide with all four wheels gets three
 warnings, then 5 s each time; ramming the car in front costs 5 s. All flags are solid colours, nothing flashes, the
 safety car's lights too.
 
@@ -60,7 +66,9 @@ full physics; they lose pace, and break, when you hit them. The order down the l
 the map shows everyone; the results table shows stops, penalties and who retired.
 
 **Damage:** hitting a barrier or a car breaks your front wing (less grip at the front: the car pushes wide) and bends the
-car (less downforce, more drag). A message says how bad. A pit stop fits a new nose (5 s more). Past 100% you're out.
+car (less downforce, more drag). A message says how bad. A pit stop fits a new nose (5 s more). **Light**: a hit
+costs you speed but never ends your race. **Full**: past 100%, or one very big crash, you're out, and the screen says why.
+Scraping along something counts as one hit.
 
 **Sound:** your engine is made as it plays from the revs and the throttle (the web game's physical engine model: the
 2026 V6, older V6s, the V8 and the V10 by era); the other cars' engines come from where they are on the track.
@@ -68,22 +76,22 @@ car (less downforce, more drag). A message says how bad. A pit stop fits a new n
 Not here yet: rain, AI cars running the full physics.
 
 ## Pit stops and tyres
-Drive into the pit lane (the speed limiter comes on by itself at the line). Your team's box is the painted rectangle in front of
+Every team has two garages in the pit building and a stand on the pit wall. Drive into the pit lane (the speed limiter comes on by itself at the line). Your team's box is the painted rectangle in front of
 your team's two garages; a message says which side it's on as you get near. Stop in it (below 6 km/h) and the crew take over:
 the stop lasts 2 to 3 seconds, and while they work **1 / 2 / 3** (or left / right, or the d-pad) picks **soft, medium or hard**.
 Then you're released.
 
 Softs have the most grip and wear fastest; hards the least grip and last longest. The display shows your tyres and how worn they
-are; worn tyres lose up to about a tenth of their grip, and it says "box soon" when it's time.
+are; worn tyres lose up to about a tenth of their grip, and it says so when it's time.
 
 ## How it looks
 Settings → Graphics: **Low** keeps the web game's look (fastest). **Medium** and **High** add detailed ground (tarmac grain,
 gravel stones, grass, sand, with surface relief, at real size), a sky with haze and soft sun shadows, filmic colour, a little
-bloom, anti-aliasing, glossy paint, carbon fibre with a fine weave, polished rims and brake discs that glow when hot, sharper
+bloom, anti-aliasing, satin paint, carbon fibre with a fine weave, polished rims and brake discs that glow when hot, sharper
 crowds in the grandstands, and tufts of real grass by the track. High adds reflections in the paint, ambient occlusion (the
 soft shadow where things meet; it's added to your project's URP renderer the first time you build a circuit) and optional
 motion blur. The trees are grown by the game on every setting: firs, broad-leaved trees, bushes and palms with real leaves,
-nearer ones in more detail. At night the circuits keep the floodlit ground from the model. **Sharpness** sets the resolution
+nearer ones in more detail. At night the circuits keep the floodlit ground from the model. **Drawn at** sets the resolution
 the picture is drawn at (Auto follows the quality; 125% is crisper than the screen, and slower). On a laptop's built-in
 graphics, Medium is the one to try first; with 20 cars, try 10 if it's slow.
 
@@ -113,7 +121,7 @@ Retired). The three menu songs take turns; there is no music while driving. With
   menu's list. Nothing generated is saved in the scene: the circuit is built again when the game starts.
 
 ## Controls
-(All keys can be changed in Settings → Controls.) ↑/W throttle · ↓/S brake (hold when stopped to reverse) · ←→/A D steer · E/Q gears (when auto gears are off on the car) ·
+(All keys can be changed in Settings → Controls.) ↑/W throttle · ↓/S brake (keep holding it once you've stopped to reverse) · ←→/A D steer · E/Q gears (when auto gears are off on the car) ·
 Space overtake · [ ] brake bias · 1/2/3 tyres in a pit stop · Left Shift clutch (clutch starts) · C camera · B look back · R back on track · F aero mode · Tab more/less on screen · Esc pause.
 A controller works too (triggers, left stick, bumpers for gears, A overtake, Y camera, d-pad brake bias).
 
@@ -122,7 +130,7 @@ A controller works too (triggers, left stick, bumpers for gears, A overtake, Y c
 |---|---|
 | `Tracks/<circuit>/` | The circuit as the web game builds it (`.glb`: track, kerbs, run-off, barriers, terrain, real buildings) and its centre line, pit lane, boxes and trees (`.track.json`). Exported by `scripts/unity/export-track.mjs`. |
 | `Cars/car_<era>.glb` | One car per era (1998, 2009, 2014, 2017, 2022, 2026): wheels `RL_Wheel_FL/FR/RL/RR`, steering wheel `RL_Steering`, its screen `RL_WheelScreen`, paint materials `rl_livery` / `rl_paint` / `rl_accent`. Exported by `scripts/unity/export-cars.mjs`. `Runtime/Resources/RL_Liveries/` has each team's livery. |
-| `Runtime/` | `RaceCar` (physics), `CarInput`, `ChaseCamera`, `RaceSession` (timing, delta, limiter, resets), `RaceHud` + `HudLayout` (the web game's on-screen display), `TecproBarrier` + `TecproModel` (Tecpro that squashes), `TrackInfo`, `RLSurface`, `RLWall`. |
+| `Runtime/` | `RaceCar` (physics), `CarInput`, `ChaseCamera`, `RaceSession` (timing, delta, limiter, resets), `RaceHud` + `HudLayout` (the on-screen display), `RLMirrors`, `TecproBarrier` + `TecproModel` (Tecpro that squashes), `TrackInfo`, `RLSurface`, `RLWall`. |
 | `Runtime/` (Track Builder) | `TrackLayout` (the pieces, in the scene), `TrackPieces` (what a piece is), `TrackGen` (pieces → meshes, run-off, barriers, pit lane, terrain, track data), `TrackMaterials`. Menus: `MainMenu`, `MenuUi`, `ImguiPainter`, `RaceSettings`, `TrackRegistry`. Also `GameData` (teams, eras, circuit facts, tips), `CarGarage` (era model, livery, steering wheel and its display), `RLKeys` (changeable keys, controller), `RLCore` (music, graphics presets, FPS counter), `RLDayNight`. |
 | `Runtime/` (racing and look) | `RaceLogic` (the race rules, race control and the other drivers; nothing Unity-specific, so `scripts/unity/racelogic` runs whole races of it), `RaceDirector` (puts it on screen), `AiCar`, `RLEngine` + `RLEngineSound` (engine sound), `RLLook` (the Medium/High look, brake glow, ambient occlusion), `RLTrees`, `RLGrass`. `Resources/RL_SafetyCar.glb`, `Resources/RL_HD/` (textures). |
 | `Library/corners.json` | The Track Builder's corner library (`scripts/unity/export-corners.mjs`). |

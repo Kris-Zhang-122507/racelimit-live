@@ -57,8 +57,17 @@ Blender are just scenery like anything else.
 | `RL_Wheel_FL`, `RL_Wheel_FR`, `RL_Wheel_RL`, `RL_Wheel_RR` | the four wheels. **Where they are sets the car's track and wheelbase in the physics**, and the front wheel's height sets the tyre radius (keep it 0.25 to 0.45 m) |
 | `RL_WheelSpin_*` (inside each wheel) | the part that turns as the wheel rolls |
 | `RL_Steering`, `RL_WheelScreen` | the steering wheel (turns with your input) and its display |
-| materials `rl_livery`, `rl_paint`, `rl_accent` | painted in each team's livery, body colour and accent colour (and made glossy on Medium/High) |
+| materials `rl_livery`, `rl_paint`, `rl_accent` | painted in each team's livery, body colour and accent colour (satin on Medium/High) |
+| materials `rl_tyre`, `rl_mirror_l`, `rl_mirror_r` | the tyres (their markings change with the compound) and the glass of the left and right mirror (a flat panel each: the live picture goes where it is) |
 | materials `rl_carbon`, `rl_carbon_matte`, `rl_rim`, `rl_disc` | carbon fibre, the rims, the brake discs (they glow when hot): given the Medium/High detail |
+
+**Liveries** are pictures in `Runtime/Resources/RL_Liveries/<TEAM>.png` (4096 × 2048), the car seen square on from each side: one
+half of the picture is the car's left side, the other its right, 6.3 m long by 1.3 m high. They're stored upside down; turn
+one the right way up in your image editor, paint, then turn it back. The tyres' markings are in `RL_Tyres` (S, M, H), also
+upside down. `scripts/unity/export-cars.mjs` makes them all.
+
+**Further away** (from about 30 m) the other cars use a lighter model, `Runtime/Resources/RL_Far/car_<era>.glb`. If you use your
+own version of a car, that's used at every distance instead, so keep it light if you race 20 cars.
 
 The safety car is `Runtime/Resources/RL_SafetyCar.glb` (made by `scripts/unity/export-safetycar.mjs`): wheels `RL_Wheel_*`
 with `RL_WheelSpin_*` inside, and its light bar's amber lamps in material `rl_sc_light`. Replace it with your own (a

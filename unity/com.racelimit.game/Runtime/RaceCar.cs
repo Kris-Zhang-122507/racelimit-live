@@ -294,7 +294,7 @@ namespace RaceLimit
                 if (w.front) dFront += w.gripX; else { dRear += w.gripX; rearLoad += fz; }
             }
             // The brakes: a full pedal asks for just what the tyres can take. A key is all or nothing, so on the keyboard full
-            // means a touch under locking; only the last twentieth of a trigger goes over it. The split follows the
+            // means a touch under locking; only the last bit of a trigger's travel goes over it. The split follows the
             // load on each axle (as the driver sets it for the big stops), moved by the brake bias: forwards of 62% the
             // fronts lock sooner, backwards the rears do. (Before, 62% of everything went to the front whatever the load
             // on it, so without ABS every firm stop locked the front wheels.)

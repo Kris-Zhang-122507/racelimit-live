@@ -1,6 +1,6 @@
 // Sound effects, made on the fly with the Web Audio API (no sound files to download).
 // Off switch in the header, remembered in this browser.
-import { load, save } from "./common.js?v=my06xs2o";
+import { load, save } from "./common.js?v=my07wmf3";
 
 let ctx = null, master = null;
 let muted = load("muted", false);
