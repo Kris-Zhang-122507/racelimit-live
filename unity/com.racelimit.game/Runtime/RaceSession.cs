@@ -50,6 +50,8 @@ namespace RaceLimit
             // the look: high-detail ground, sky and haze, and the picture (Settings → Graphics)
             { string slug = track.data != null ? track.data.slug : ""; bool night = RLDayNight.IsNight(slug, RaceSettings.TimeOfDay);
               int up = RLLook.UpgradeGround(track.model, slug, night); RLLook.Atmosphere(night); RLLook.Picture(Camera.main); RLLook.Gloss(car.transform); RLLook.CarDetail(car.transform, car, null);
+              // the mirrors, showing what's behind (Settings → Mirrors)
+              if (car.GetComponent<RLMirrors>() == null) car.gameObject.AddComponent<RLMirrors>().Setup(FindAnyObjectByType<ChaseCamera>());
               // the trees (grown here, from the circuit's list) and, on Medium and High, grass by the track
               RLTrees.Build(track, RLLook.IsSandy(slug)); RLGrass.Build(track, RLLook.IsSandy(slug));
               if (up > 0) Debug.Log("RaceLimit: " + up + " ground pieces in the high-detail look"); }

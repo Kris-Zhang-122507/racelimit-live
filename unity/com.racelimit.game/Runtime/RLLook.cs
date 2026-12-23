@@ -98,8 +98,8 @@ namespace RaceLimit
                 var a = Resources.Load<Texture2D>("RL_HD/carbon_a"); var n = Resources.Load<Texture2D>("RL_HD/carbon_n");
                 if (a != null)
                 {
-                    carbonGloss = new Material(lit) { name = "rl_carbon" }; carbonGloss.SetTexture("_BaseMap", a); carbonGloss.SetTexture("_BumpMap", n); carbonGloss.EnableKeyword("_NORMALMAP"); carbonGloss.SetFloat("_BumpScale", 0.6f); carbonGloss.SetFloat("_Smoothness", 0.86f); carbonGloss.SetFloat("_Metallic", 0.15f); carbonGloss.SetFloat("_Cull", 0);
-                    carbonMatte = new Material(carbonGloss) { name = "rl_carbon_matte" }; carbonMatte.SetFloat("_Smoothness", 0.5f); carbonMatte.SetFloat("_BumpScale", 0.45f);
+                    carbonGloss = new Material(lit) { name = "rl_carbon" }; carbonGloss.SetTexture("_BaseMap", a); carbonGloss.SetTexture("_BumpMap", n); carbonGloss.EnableKeyword("_NORMALMAP"); carbonGloss.SetFloat("_BumpScale", 0.6f); carbonGloss.SetFloat("_Smoothness", 0.68f); carbonGloss.SetFloat("_Metallic", 0f); carbonGloss.SetFloat("_Cull", 0);
+                    carbonMatte = new Material(carbonGloss) { name = "rl_carbon_matte" }; carbonMatte.SetFloat("_Smoothness", 0.42f); carbonMatte.SetFloat("_BumpScale", 0.45f);
                 }
             }
             var discs = new System.Collections.Generic.List<Renderer>();
@@ -110,7 +110,7 @@ namespace RaceLimit
                 {
                     if (mats[i] == null) continue; string n = mats[i].name.Replace(" (Instance)", "");
                     if (carbonGloss != null && n.StartsWith("rl_carbon")) { mats[i] = n.StartsWith("rl_carbon_matte") ? carbonMatte : carbonGloss; changed = true; }
-                    else if (n.StartsWith("rl_rim")) { if (mats[i].HasProperty("roughnessFactor")) mats[i].SetFloat("roughnessFactor", 0.18f); if (mats[i].HasProperty("_Smoothness")) mats[i].SetFloat("_Smoothness", 0.82f); }
+                    else if (n.StartsWith("rl_rim")) { if (mats[i].HasProperty("roughnessFactor")) mats[i].SetFloat("roughnessFactor", 0.34f); if (mats[i].HasProperty("_Smoothness")) mats[i].SetFloat("_Smoothness", 0.66f); }
                     else if (n.StartsWith("rl_disc")) discs.Add(r);
                 }
                 if (changed) r.sharedMaterials = mats;
@@ -199,7 +199,7 @@ namespace RaceLimit
             else if (g < 2 && probeGo != null) Object.Destroy(probeGo);
         }
 
-        // The car's paint: glossy, like a lacquered body (the model's own materials are matte).
+        // The car's paint: satin, as most teams' cars are now (it used to shine like a plastic toy).
         public static void Gloss(Transform car)
         {
             if (car == null || RaceSettings.Graphics == 0) return;
@@ -209,10 +209,10 @@ namespace RaceLimit
                     if (m == null) continue; string n = m.name;
                     bool paint = n.StartsWith("rl_paint") || n.StartsWith("rl_livery") || n.StartsWith("rl_accent");
                     if (!paint) continue;
-                    if (m.HasProperty("roughnessFactor")) m.SetFloat("roughnessFactor", 0.16f);
-                    if (m.HasProperty("metallicFactor")) m.SetFloat("metallicFactor", 0.2f);
-                    if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.84f);
-                    if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.2f);
+                    if (m.HasProperty("roughnessFactor")) m.SetFloat("roughnessFactor", 0.34f);
+                    if (m.HasProperty("metallicFactor")) m.SetFloat("metallicFactor", 0f);
+                    if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.66f);
+                    if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
                 }
         }
     }

@@ -16,17 +16,30 @@ namespace RaceLimit
         const float AXLE = 1.65f; float offSmooth, slopeSmooth, leanSmooth; bool placed; float yawOff; static readonly RaycastHit[] hits = new RaycastHit[12];
         AudioSource engine; float gearTop = 1; int gear = 1;
 
-        public void Setup(GameObject[] eraModels, int[] eraYears, int era, TeamInfo t, string driver, int layer)
+        CarGarage garage;
+        public void Setup(GameObject[] eraModels, int[] eraYears, bool[] eraMine, int era, TeamInfo t, string driver, int layer)
         {
             team = t.name; code = driver; colour = t.body;
             gameObject.layer = layer;
             Body(layer);
             var g = gameObject.AddComponent<CarGarage>(); g.applyPerformance = false; g.wheelDisplay = false; g.eraModels = eraModels; g.eraYears = eraYears;
-            g.Build(era, t.name);
+            garage = g; g.Build(era, t.name);
+            var near = GetComponentsInChildren<Renderer>(true); Renderer[] far = null;
+            // from about 30 m on, a lighter model of the same car (a fifth of the triangles): twenty cars are a lot for a
+            // laptop's graphics. Too small on screen to see: not drawn at all.
+            bool mine = false; for (int i = 0; i < eraYears.Length && i < eraMine.Length; i++) if (eraYears[i] == g.era && eraMine[i]) mine = true;
+            var light = mine ? null : Resources.Load<GameObject>("RL_Far/car_" + g.era);
+            if (light != null)
+            {
+                var go = Instantiate(light, transform, false); go.name = "RL_Model (far)"; float zf = 0, zr = 0;
+                foreach (var p in go.GetComponentsInChildren<Transform>(true)) { p.gameObject.layer = layer; if (p.name.StartsWith("RL_Wheel_F")) zf += transform.InverseTransformPoint(p.position).z; else if (p.name.StartsWith("RL_Wheel_R")) zr += transform.InverseTransformPoint(p.position).z; }
+                if (zf < zr) go.transform.localRotation = Quaternion.Euler(0, 180, 0);
+                CarGarage.Paint(go.transform, t); far = go.GetComponentsInChildren<Renderer>(true);
+            }
             FindParts();
             RLLook.Gloss(transform); RLLook.CarDetail(transform, null, this);
-            // (too small on screen to see: not drawn at all — twenty cars are a lot for a laptop's graphics)
-            var lod = gameObject.AddComponent<LODGroup>(); lod.SetLODs(new[] { new LOD(0.012f, GetComponentsInChildren<Renderer>(true)) }); lod.RecalculateBounds();
+            var lod = gameObject.AddComponent<LODGroup>();
+            lod.SetLODs(far == null ? new[] { new LOD(0.012f, near) } : new[] { new LOD(0.16f, near), new LOD(0.012f, far) }); lod.RecalculateBounds();
         }
 
         // the safety car: its own model (or a plain stand-in), no livery
@@ -144,6 +157,7 @@ namespace RaceLimit
 
         void LateUpdate()
         {
+            if (garage != null && rc != null) garage.Tyres(rc.compound);
             if (spins == null) return;
             for (int i = 0; i < spins.Length; i++) if (spins[i] != null) spins[i].localRotation = Quaternion.Euler(spinAngle, 0, 0);
             for (int i = 0; i < steers.Length; i++) if (steers[i] != null && steers[i] != (i < spins.Length ? spins[i] : null)) steers[i].localRotation = steerRest[i] * Quaternion.Euler(0, Mathf.Clamp(yawOff * Mathf.Rad2Deg * 2.5f, -18, 18), 0);

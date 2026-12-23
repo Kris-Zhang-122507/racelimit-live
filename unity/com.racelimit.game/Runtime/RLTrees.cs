@@ -191,14 +191,15 @@ namespace RaceLimit
         }
         static float Rf(float a, float b, System.Random r) { return Rf(r, a, b); }
 
+        public static bool behindToo; // (with the mirrors on: the trees close behind are drawn as well)
         void Update()
         {
             var cam = Camera.main; if (cam == null || kinds == null) return;
             GeometryUtility.CalculateFrustumPlanes(cam, planes); Vector3 cp = cam.transform.position;
             foreach (var c in cells)
             {
-                float d = Mathf.Sqrt(c.b.SqrDistance(cp)); if (d > farDist || !GeometryUtility.TestPlanesAABB(planes, c.b)) continue;
-                bool near = d < nearDist; var shadows = d < shadowDist ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
+                float d = Mathf.Sqrt(c.b.SqrDistance(cp)); if (d > farDist) continue; bool seen = GeometryUtility.TestPlanesAABB(planes, c.b); if (!seen && !(behindToo && d < 170f)) continue;
+                bool near = d < nearDist && seen; var shadows = d < shadowDist ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
                 foreach (var bt in c.batches)
                 {
                     var kd = kinds[bt.kind]; var mesh = near ? kd.near[bt.shape] : kd.far[bt.shape];

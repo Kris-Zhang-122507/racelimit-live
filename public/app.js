@@ -1,24 +1,24 @@
 // RaceLimit Live page: draws the race view, from the RaceLimit server or worked out right here.
-import { LiveState } from "./lib/state.js?v=mxskzybe";
-import { Race, lapSeconds } from "./lib/race.js?v=mxskzybe";
-import { CircleView } from "./circle.js?v=mxskzybe";
-import { renderTyres } from "./tyres.js?v=mxskzybe";
-import { renderStrategy, renderPitTable } from "./strategy.js?v=mxskzybe";
-import { renderCompare } from "./compare.js?v=mxskzybe";
-import { renderRewind } from "./rewind.js?v=mxskzybe";
-import { renderDriver } from "./driver.js?v=mxskzybe";
-import { Player, parseRecording } from "./player.js?v=mxskzybe";
-import { loadSchedule, currentWeekend, renderSchedule, calendarFile } from "./schedule.js?v=mxskzybe";
-import { TrackView, loadTrack, loadTrackInfo, loadGps, circuitSlug } from "./track.js?v=mxskzybe";
-import { Dashboard } from "./dash.js?v=mxskzybe";
-import { CarTelemetry } from "./telemetry.js?v=mxskzybe";
-import { renderStewards, renderPitWindow } from "./racecalls.js?v=mxskzybe";
-import * as tx from "./transcribe.js?v=mxskzybe";
-import { renderKnockout } from "./quali.js?v=mxskzybe";
-import { loadSeason, renderH2H } from "./h2h.js?v=mxskzybe";
-import { loadStandings, renderStandings } from "./standings.js?v=mxskzybe";
-import { loadNews, loadIncidentIndex, loadIncidents, renderNews, renderTechnical } from "./news.js?v=mxskzybe";
-import { loadTechnical, loadCrashCost, renderUpgrades, renderPowerUnits, renderCrashCost } from "./technical.js?v=mxskzybe";
+import { LiveState } from "./lib/state.js?v=my06xs2o";
+import { Race, lapSeconds } from "./lib/race.js?v=my06xs2o";
+import { CircleView } from "./circle.js?v=my06xs2o";
+import { renderTyres } from "./tyres.js?v=my06xs2o";
+import { renderStrategy, renderPitTable } from "./strategy.js?v=my06xs2o";
+import { renderCompare } from "./compare.js?v=my06xs2o";
+import { renderRewind } from "./rewind.js?v=my06xs2o";
+import { renderDriver } from "./driver.js?v=my06xs2o";
+import { Player, parseRecording } from "./player.js?v=my06xs2o";
+import { loadSchedule, currentWeekend, renderSchedule, calendarFile } from "./schedule.js?v=my06xs2o";
+import { TrackView, loadTrack, loadTrackInfo, loadGps, circuitSlug } from "./track.js?v=my06xs2o";
+import { Dashboard } from "./dash.js?v=my06xs2o";
+import { CarTelemetry } from "./telemetry.js?v=my06xs2o";
+import { renderStewards, renderPitWindow } from "./racecalls.js?v=my06xs2o";
+import * as tx from "./transcribe.js?v=my06xs2o";
+import { renderKnockout } from "./quali.js?v=my06xs2o";
+import { loadSeason, renderH2H } from "./h2h.js?v=my06xs2o";
+import { loadStandings, renderStandings } from "./standings.js?v=my06xs2o";
+import { loadNews, loadIncidentIndex, loadIncidents, renderNews, renderTechnical } from "./news.js?v=my06xs2o";
+import { loadTechnical, loadCrashCost, renderUpgrades, renderPowerUnits, renderCrashCost } from "./technical.js?v=my06xs2o";
 
 const $ = (id) => document.getElementById(id);
 // Only touch the page when something actually changed: replacing identical HTML still makes

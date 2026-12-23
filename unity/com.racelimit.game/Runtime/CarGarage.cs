@@ -11,6 +11,7 @@ namespace RaceLimit
     {
         public GameObject[] eraModels = new GameObject[0];
         public int[] eraYears = new int[0];
+        [Tooltip("Which of them are your own versions (Assets/RaceLimit/MyCars): those are used at every distance")] public bool[] eraMine = new bool[0];
         [Tooltip("Off on the menu's turntable: only the look changes there")] public bool applyPerformance = true;
         [Tooltip("Set to -1 if the steering wheel turns the wrong way")] public float steeringSign = 1f;
         [Tooltip("How far the steering wheel turns for the front wheels' angle")] public float steeringRatio = 4.2f;
@@ -50,7 +51,7 @@ namespace RaceLimit
             else if (prefab == null) year = model != null ? (era != 0 ? era : 2026) : wantEra; // (no model for that era in this scene: keep the car that's here)
             built = true; era = year; team = wantTeam;
             if (model == null) return;
-            Paint(GameData.Team(wantTeam));
+            Paint(model, GameData.Team(wantTeam)); tyresOn = -1;
             steering = Find(model, "RL_Steering");
             if (steering != null)
             {
@@ -74,7 +75,7 @@ namespace RaceLimit
 
         // ---- the team's colours: the livery texture on the bodywork, the two colours on the plain painted parts ----
         static readonly string[] TexProps = { "baseColorTexture", "_BaseMap", "_MainTex" }, ColProps = { "baseColorFactor", "_BaseColor", "_Color" };
-        void Paint(TeamInfo t)
+        public static void Paint(Transform model, TeamInfo t)
         {
             var livery = Resources.Load<Texture2D>("RL_Liveries/" + t.name);
             foreach (var r in model.GetComponentsInChildren<Renderer>(true))
@@ -92,6 +93,19 @@ namespace RaceLimit
                 }
             }
             RLLook.Gloss(model);
+        }
+
+        // ---- the tyres' markings: red soft, yellow medium, white hard (Resources/RL_Tyres; the 1998 car's are grooved) ----
+        int tyresOn = -1;
+        public void Tyres(int compound)
+        {
+            compound = Mathf.Clamp(compound, 0, 2); if (compound == tyresOn) return; tyresOn = compound;
+            var tx = Resources.Load<Texture2D>("RL_Tyres/" + "SMH"[compound] + (era == 1998 ? "_grooved" : "")); if (tx == null) return;
+            foreach (var r in GetComponentsInChildren<Renderer>(true))
+            {
+                bool any = false; foreach (var m in r.sharedMaterials) if (m != null && m.name.StartsWith("rl_tyre")) any = true;
+                if (any) foreach (var m in r.materials) if (m != null && m.name.StartsWith("rl_tyre")) foreach (var p in TexProps) if (m.HasProperty(p)) m.SetTexture(p, tx);
+            }
         }
 
         // ---- how each era's car drives, from the 2026 car's numbers ----
@@ -121,6 +135,7 @@ namespace RaceLimit
 
         void LateUpdate()
         {
+            if (car != null && applyPerformance) Tyres(car.compound);
             if (steering != null && car != null) steering.localRotation = steeringRest * Quaternion.Euler(0, 0, steeringSign * steeringDir * car.steerAngle * steeringRatio * Mathf.Rad2Deg);
         }
 

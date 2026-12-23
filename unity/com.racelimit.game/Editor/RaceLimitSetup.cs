@@ -234,9 +234,9 @@ namespace RaceLimit.EditorTools
         static CarGarage AddGarage(GameObject root, bool performance)
         {
             var g = root.AddComponent<CarGarage>(); g.applyPerformance = performance;
-            var models = new List<GameObject>(); var years = new List<int>();
-            foreach (int y in EraYears) { var m = EraAsset(y); if (m != null) { models.Add(m); years.Add(y); } }
-            g.eraModels = models.ToArray(); g.eraYears = years.ToArray();
+            var models = new List<GameObject>(); var years = new List<int>(); var mine = new List<bool>();
+            foreach (int y in EraYears) { var m = EraAsset(y); if (m != null) { models.Add(m); years.Add(y); mine.Add(System.IO.File.Exists(MY_CARS + "car_" + y + ".glb")); } }
+            g.eraModels = models.ToArray(); g.eraYears = years.ToArray(); g.eraMine = mine.ToArray();
             return g;
         }
 

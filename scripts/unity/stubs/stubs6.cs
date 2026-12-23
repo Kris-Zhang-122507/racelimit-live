@@ -24,7 +24,7 @@ namespace UnityEngine.Rendering.Universal
     public class MotionBlur : VolumeComponent { public ClampedFloatParameter intensity, clamp; public MotionBlurQualityParameter quality; }
     public enum AntialiasingMode { None, FastApproximateAntialiasing, SubpixelMorphologicalAntiAliasing, TemporalAntiAliasing }
     public enum AntialiasingQuality { Low, Medium, High }
-    public class UniversalAdditionalCameraData : MonoBehaviour { public bool renderPostProcessing; public AntialiasingMode antialiasing; public AntialiasingQuality antialiasingQuality; }
+    public class UniversalAdditionalCameraData : MonoBehaviour { public bool renderShadows; public CameraOverrideOption requiresColorOption, requiresDepthOption; public bool renderPostProcessing; public AntialiasingMode antialiasing; public AntialiasingQuality antialiasingQuality; }
     public static class CameraExtensions { public static UniversalAdditionalCameraData GetUniversalAdditionalCameraData(this Camera c) { return null; } }
 }
 namespace UnityEditor

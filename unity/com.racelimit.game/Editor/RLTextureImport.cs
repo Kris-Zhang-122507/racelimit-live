@@ -9,7 +9,15 @@ namespace RaceLimit.EditorTools
     {
         void OnPreprocessTexture()
         {
-            if (!assetPath.Replace('\\', '/').Contains("/RL_HD/")) return;
+            string path = assetPath.Replace('\\', '/');
+            if (path.Contains("/RL_Liveries/") || path.Contains("/RL_Tyres/"))
+            {
+                // the cars' paintwork and tyre markings: full size, so the lettering stays sharp close up
+                var li = (TextureImporter)assetImporter; bool tyre = path.Contains("/RL_Tyres/");
+                li.wrapMode = tyre ? TextureWrapMode.Repeat : TextureWrapMode.Clamp; li.anisoLevel = 8; li.mipmapEnabled = true; li.maxTextureSize = tyre ? 2048 : 4096; li.textureCompression = TextureImporterCompression.CompressedHQ;
+                return;
+            }
+            if (!path.Contains("/RL_HD/")) return;
             var ti = (TextureImporter)assetImporter;
             if (assetPath.EndsWith("_n.png")) ti.textureType = TextureImporterType.NormalMap;
             ti.wrapMode = TextureWrapMode.Repeat; ti.anisoLevel = 8; ti.mipmapEnabled = true; ti.maxTextureSize = 2048;

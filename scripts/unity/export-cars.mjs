@@ -7,7 +7,7 @@
 // Needs the local server: (cd public && python3 -m http.server 8791), and THREE_EX as for export-track.mjs.
 // Run: node scripts/unity/export-cars.mjs
 import { chromium } from "playwright";
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs"; import { execFileSync } from "node:child_process";
 const ROOT = new URL("../../", import.meta.url).pathname, OUT = ROOT + "unity/com.racelimit.game/";
 const BASE = process.env.BASE || "http://localhost:8791/", THREE_EX = process.env.THREE_EX;
 const ERAS = (process.argv[2] ? process.argv[2].split(",") : ["1998", "2009", "2014", "2017", "2022", "2026"]);
@@ -37,18 +37,28 @@ for (const era of ERAS) {
     for (const o of drop) o.parent?.remove(o);
     car.name = "RL_Car";
     const toB64 = (buf) => { const u = new Uint8Array(buf); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
-    const glb = await new GLTFExporter().parseAsync(car, { binary: true, onlyVisible: true, maxTextureSize: 1024 });
-    const liveries = {};
+    const glb = await new GLTFExporter().parseAsync(car, { binary: true, onlyVisible: true, maxTextureSize: 2048 });
+    // (Saved upside down, the way the exporter stores the pictures inside the .glb: a picture put on the car in Unity must
+    // be the same way up as the one it replaces.)
+    const flipped = (img) => { const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const x = c.getContext("2d"); x.translate(0, c.height); x.scale(1, -1); x.drawImage(img, 0, 0); return c.toDataURL("image/png").split(",")[1]; };
+    const liveries = {}, tyres = {};
+    { // the tyres of each compound (grooved for 1998)
+      const kit = await import((await (await fetch("car.js")).text()).match(/"(\.\/car-kit\.js[^"]*)"/)[1]);
+      if (wantLiveries) for (const [k, col, name] of [["S", "#E8002D", "SOFT"], ["M", "#FFD23F", "MEDIUM"], ["H", "#F2F2F2", "HARD"]]) for (const gr of [false, true]) tyres[k + (gr ? "_grooved" : "")] = flipped(kit.tyreMap(col, name, gr).image);
+    }
     if (wantLiveries) {
       const src = [...document.querySelectorAll("script")].map((s) => s.textContent).join("") + (await (await fetch("main.js")).text());
       const v = (src.match(/car\.js\?v=([a-z0-9]+)/) || [])[1];
       const { TEAMS } = await import("./car.js" + (v ? "?v=" + v : "")), kit = await import((await (await fetch("car.js")).text()).match(/"(\.\/car-kit\.js[^"]*)"/)[1]);
-      for (const t of TEAMS) { const tx = kit.liveryMap({ body: t.body, accent: t.accent, stripe: t.stripe, style: t.style }); liveries[t.team] = { png: tx.image.toDataURL("image/png").split(",")[1], body: t.body, accent: t.accent, stripe: t.stripe, number: t.number }; }
+      for (const t of TEAMS) { const tx = kit.liveryMap({ body: t.body, accent: t.accent, stripe: t.stripe, style: t.style, team: t.team }); liveries[t.team] = { png: flipped(tx.image), body: t.body, accent: t.accent, stripe: t.stripe, number: t.number }; }
     }
-    return { glb: toB64(glb), info, liveries };
+    return { glb: toB64(glb), info, liveries, tyres };
   }, first);
   writeFileSync(OUT + `Cars/car_${era}.glb`, Buffer.from(res.glb, "base64"));
   for (const [team, l] of Object.entries(res.liveries)) writeFileSync(OUT + `Runtime/Resources/RL_Liveries/${team}.png`, Buffer.from(l.png, "base64"));
+  for (const [k, b64] of Object.entries(res.tyres)) { mkdirSync(OUT + "Runtime/Resources/RL_Tyres", { recursive: true }); writeFileSync(OUT + `Runtime/Resources/RL_Tyres/${k}.png`, Buffer.from(b64, "base64")); }
+  // a lighter copy for the other cars when they're further away (about a fifth of the triangles)
+  if (process.env.GLTFPACK) { mkdirSync(OUT + "Runtime/Resources/RL_Far", { recursive: true }); execFileSync("node", [process.env.GLTFPACK, "-i", OUT + `Cars/car_${era}.glb`, "-o", OUT + `Runtime/Resources/RL_Far/car_${era}.glb`, "-kn", "-km", "-noq", "-si", "0.18"], { stdio: "inherit" }); }
   if (first) console.log("teams", JSON.stringify(Object.fromEntries(Object.entries(res.liveries).map(([k, v]) => [k, [v.body, v.accent, v.stripe, v.number]]))));
   console.log(era, (res.glb.length * 0.75 / 1e6).toFixed(1) + " MB", JSON.stringify(res.info));
   first = false; await p.close();

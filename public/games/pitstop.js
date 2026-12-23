@@ -3,8 +3,8 @@
 //   2. change all four tyres: each wheel = gun off, then gun on with the new tyre fitted
 //   3. release the car when the light goes green (go early and it's an unsafe release)
 // The light only turns green once the jacks are down. The time is the stationary time, from the car stopping to the release, plus any penalties.
-import { load, save, share } from "./common.js?v=mxskzybe";
-import { sfx } from "./sfx.js?v=mxskzybe";
+import { load, save, share } from "./common.js?v=my06xs2o";
+import { sfx } from "./sfx.js?v=my06xs2o";
 
 const W = 900, H = 400;
 const TARGET = 450;            // where the car's middle should stop

@@ -72,7 +72,7 @@ namespace RaceLimit
                 var go = new GameObject("AI " + GameData.Teams[t].name + " " + (nth + 1));
                 var ai = go.AddComponent<AiCar>();
                 string code = Drivers[(t * 2 + (t == myTeam ? 1 : nth)) % Drivers.Length];
-                ai.Setup(models, years, era, GameData.Teams[t], code, player.gameObject.layer);
+                ai.Setup(models, years, garage != null && garage.eraMine != null ? garage.eraMine : new bool[0], era, GameData.Teams[t], code, player.gameObject.layer);
                 var rc = new RaceLogic.Car { code = code, team = GameData.Teams[t].name, teamIdx = t };
                 rc.skill = level * (1f - en.Key) * (0.997f + (float)g.rnd.NextDouble() * 0.006f);
                 rc.launchDelay = 0.16f + (float)g.rnd.NextDouble() * (0.5f - g.level * 0.07f);
