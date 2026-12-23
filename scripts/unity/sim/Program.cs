@@ -90,5 +90,23 @@ public static class Program
             Physics.extra = (x, z) => float.NaN; Physics.ground = (x, z) => 0f;
             Console.WriteLine(string.Format("{0,-8} highest the car went {1:0.000} m, fastest upward {2:0.00} m/s  {3}", kind, maxY, maxVy, State()));
         }
+        // 10. S (brake) held from 60 km/h, on the flat and on 6 % slopes both ways: it must stop, then reverse, then drive off again
+        foreach (var sl in new[] { 0f, 0.06f, -0.06f })
+        {
+            Physics.ground = (x, z) => z * sl; Make(); Step(0.5f); rb.linearVelocity = new Vector3(0, 0, 60 / 3.6f); car.gear = 2; inp.analog = false; inp.throttle = 0; inp.brake = 1; T = 0; float tRev = -1;
+            Step(8f, (t) => { if (tRev < 0 && Kmh < -5f) tRev = t; return false; }); string r = State(); inp.brake = 0; inp.throttle = 1; T = 0; float tFwd = -1; Step(5f, (t) => { if (tFwd < 0 && Kmh > 20) tFwd = t; return false; });
+            Console.WriteLine(string.Format("REVERSE  slope {0:0.00}: backwards after {1:0.00} s, forwards again {2:0.00} s after pressing W  {3}", sl, tRev, tFwd, r));
+            Make(); inp.brake = 1; Step(1f, (t) => { if (inp.brake > 0 && Kmh < -0.5f) inp.brake = 0.2f; return false; }); rb.linearVelocity = Vector3.zero; inp.throttle = 0; inp.brake = 0; Step(0.3f); var q0 = car.transform.position; Step(5f); Console.WriteLine(string.Format("PARKED   slope {0:0.00}: moved {1:0.00} m in 5 s with no pedals", sl, Vector3.Distance(q0, car.transform.position)));
+        }
+        Physics.ground = (x, z) => 0f;
+        // 11. held on the grid with W pressed: revs, doesn't move
+        { Make(); Step(0.5f); car.holdForLaunch = true; var q0 = car.transform.position; inp.throttle = 1; float hi = 0; Step(2f, (t) => { hi = Math.Max(hi, car.rpm); return false; }); Console.WriteLine(string.Format("REVS     held with W: up to {0:0} rpm, moved {1:0.000} m", hi, Vector3.Distance(q0, car.transform.position))); inp.throttle = 0; Step(2f); Console.WriteLine(string.Format("         let go: {0:0} rpm", car.rpm)); }
+        // 12. braking and turning with and without ABS, keyboard and analog: can it still steer, how long does it take
+        foreach (var abs in new[] { true, false }) foreach (var ana in new[] { true, false }) foreach (var v1 in new[] { 300f, 200f, 100f })
+        {
+            Make(); car.abs = abs; rb.linearVelocity = new Vector3(0, 0, v1 / 3.6f); car.gear = v1 > 250 ? 8 : v1 > 150 ? 6 : 3; Step(0.3f); inp.analog = ana; inp.throttle = 0; inp.brake = 1; T = 0; var q0 = car.transform.position; float lockT = 0; int nn = 0;
+            Step(8f, (t) => { nn++; if (car.lockFront || car.lockRear) lockT += Time.fixedDeltaTime; return Kmh < 40; });
+            Console.WriteLine(string.Format("BRAKES   abs {0,-5} {1,-8} {2} -> 40: {3:0.0} m, {4:0.00} s, locked for {5:0.00} s", abs, ana ? "analog" : "keyboard", v1, Vector3.Distance(q0, car.transform.position), T, lockT));
+        }
     }
 }

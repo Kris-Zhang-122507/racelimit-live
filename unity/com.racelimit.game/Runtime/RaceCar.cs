@@ -39,12 +39,13 @@ namespace RaceLimit
         public void FitTyres(int c) { compound = Mathf.Clamp(c, 0, 2); wear = 0; }
         // ---- damage (Settings → race rules): hitting a barrier or another car breaks the front wing (less grip at the
         // front: the car pushes wide) and bends the car (less downforce, more drag). A new nose at a pit stop mends it. ----
-        [System.NonSerialized] public float wingDamage, damage; [System.NonSerialized] public bool damageOn;
+        [System.NonSerialized] public float wingDamage, damage; [System.NonSerialized] public int damageMode; // 0 off, 1 light (slower, never out of the race), 2 full
+        [System.NonSerialized] public float worstHit; float lastHitT = -9f;
         public System.Action<float, bool> onHit;     // (how hard, in m/s; whether it was another car)
-        public void Repair() { wingDamage = 0; damage = 0; }
+        public void Repair() { wingDamage = 0; damage = 0; worstHit = 0; }
         // ---- a race start with the clutch (Settings → race rules): held, the car can't move and the engine revs freely;
         // let go at the right revs for a clean getaway ----
-        [System.NonSerialized] public bool holdForLaunch; float launchT, launchDrive = 1f, launchGrip = 1f;
+        [System.NonSerialized] public bool holdForLaunch; float freeRpm, launchT, launchDrive = 1f, launchGrip = 1f;
         public static int LaunchQuality(float rpm) { return rpm < 7000 ? 0 : rpm < 9500 ? 1 : rpm <= 11500 ? 2 : 3; } // bogged down, slow, clean, wheelspin
         public void Launch(int q) { holdForLaunch = false; launchT = q == 2 ? 0 : q == 3 ? 1.1f : q == 1 ? 0.7f : 1.3f; launchDrive = q == 0 ? 0.45f : q == 1 ? 0.8f : 1f; launchGrip = q == 3 ? 0.62f : 1f; }
         public float muFront = 1.95f;                 // front tyres, any direction
@@ -81,8 +82,8 @@ namespace RaceLimit
             public bool front, left;
             public Vector3 restLocal;   // wheel centre at rest, in the car's frame
             public Quaternion pivotRest;
-            public float compression, lastCompression, load, grip, gripX, spinAngle, fy, staticLoad;
-            public bool grounded;
+            public float compression, lastCompression, load, grip, gripX, spinAngle, fy, staticLoad, overT;
+            public bool grounded, locked;
             public RaycastHit hit;
             public SurfaceKind surface;
         }
@@ -183,8 +184,10 @@ namespace RaceLimit
             throttle += (thrIn - throttle) * Mathf.Clamp01(dt * thrRate);
             brake += (brkIn - brake) * Mathf.Clamp01(dt * 18);
             // reverse: stop, keep holding the brake a moment, then the brake pedal backs up
-            if (!reverse && Mathf.Abs(u) < 0.6f && brkIn > 0.5f && thrIn < 0.05f) { revT += dt; if (revT > 0.35f) { reverse = true; gear = 1; } } else if (!reverse) revT = 0;
-            if (reverse && (thrIn > 0.05f || u > 0.8f)) { reverse = false; revT = 0; }
+            // (it used to need less than 0.6 m/s while the brakes let go at 0.6: on a slope the car crept at just that
+            // speed for ever and never went into reverse; a trigger resting at a few per cent stopped it too)
+            if (!reverse && Mathf.Abs(u) < 1.2f && brkIn > 0.3f && brkIn > thrIn + 0.2f && !holdForLaunch) { revT += dt; if (revT > 0.25f) { reverse = true; gear = 1; } } else if (!reverse) revT = 0;
+            if (reverse && (thrIn > 0.15f && thrIn > brkIn || u > 2.5f)) { reverse = false; revT = 0; }
 
             float dMax = steerLock / (1 + Mathf.Max(0, u - 8) / (analog ? 36 : 27)) + 0.14f * Mathf.Clamp01(1 - Mathf.Abs(u) / 14);
             float target = steerIn * dMax;
@@ -217,7 +220,14 @@ namespace RaceLimit
             wantUp = wantDown = false;
             rpmRaw = 12000f * kmh / gearTops[gear - 1];
             rpm = Mathf.Max(idleRpm + throttle * 3000 * (1 - Smooth(0, 60, kmh)), Mathf.Min(rpmRaw, limiterRpm + 50));
-            if (holdForLaunch) rpm = Mathf.Lerp(rpm, idleRpm + throttle * (limiterRpm - 300 - idleRpm), Mathf.Clamp01(dt * 7f)); // (clutch in: revving freely)
+            // (clutch in: the engine revs freely with the throttle: up fast, down a little slower, bouncing off the limiter)
+            if (holdForLaunch)
+            {
+                float revTo = idleRpm + thrIn * (limiterRpm + 200 - idleRpm); if (freeRpm < idleRpm) freeRpm = idleRpm;
+                freeRpm += (revTo - freeRpm) * Mathf.Clamp01(dt * (revTo > freeRpm ? 6.5f : 3.2f)); if (freeRpm > limiterRpm) freeRpm = limiterRpm - 450f;
+                rpm = freeRpm;
+            }
+            else freeRpm = 0;
             if (launchT > 0) { launchT -= dt; if (launchT <= 0) { launchDrive = 1f; launchGrip = 1f; } }
 
             // ---- aero: straight mode on the straights at full throttle, back to corner mode on the brakes ----
@@ -244,9 +254,9 @@ namespace RaceLimit
             float drive = shiftT > 0.02f ? 0 : efficiency * (iceW + ersW - clipW) / Mathf.Max(u, 4);
             if (throttle < 0.05f && u > 2) drive = -(350 + 1100 * (rpm / 12000f)); // engine braking
             if (pitLimiter && u > 79.5f / 3.6f && drive > 0) drive = 0;
-            if (reverse) drive = u > -9.5f ? -6500 * brake : 0;
+            if (reverse) drive = u > -10f ? -8000 * brake : 0;
             if (holdForLaunch) drive = 0; else if (drive > 0) drive *= launchDrive;
-            float brakeTotal = Mathf.Abs(u) > 0.6f && !reverse ? brake : 0;
+            float brakeTotal = Mathf.Abs(u) > 0.5f && !reverse && !holdForLaunch ? brake : 0;
             // the pit limiter holds 80 km/h: no power above it, and it brings a car that came in too fast down to it
             if (pitLimiter && u > 80.5f / 3.6f) brakeTotal = Mathf.Max(brakeTotal, Mathf.Clamp((u * 3.6f - 80f) / 25f, 0.08f, 0.5f));
 
@@ -283,6 +293,13 @@ namespace RaceLimit
                 w.gripX = (w.front ? muFront : muRearDrive) * sg; // ...and along the car
                 if (w.front) dFront += w.gripX; else { dRear += w.gripX; rearLoad += fz; }
             }
+            // The brakes: a full pedal asks for just what the tyres can take. A key is all or nothing, so on the keyboard full
+            // means a touch under locking; only the last twentieth of a trigger goes over it. The split follows the
+            // load on each axle (as the driver sets it for the big stops), moved by the brake bias: forwards of 62% the
+            // fronts lock sooner, backwards the rears do. (Before, 62% of everything went to the front whatever the load
+            // on it, so without ABS every firm stop locked the front wheels.)
+            float gripAll = dFront + dRear, share = gripAll > 0 ? dFront / gripAll : 0.6f;
+            float biasNow = Mathf.Clamp(share + (brakeBias - 0.62f) * 0.9f, 0.3f, 0.85f), pedal = brakeTotal * (!analog ? 0.93f : brakeTotal < 0.92f ? 1f : 1f + (brakeTotal - 0.92f) * 0.5f);
             // ---- then the tyre forces ----
             float usedDrive = 0; wheelsDown = 0; foreach (var w in wheels) if (w.grounded) wheelsDown++;
             for (int k = 0; k < wheels.Length; k++)
@@ -301,7 +318,8 @@ namespace RaceLimit
                 if (!w.front && rearLoad > 0) fx += drive * (fz / rearLoad);
                 if (!w.front && launchGrip < 1f) { DX *= launchGrip; if (fx > DX) { wheelspin = true; fx = DX; } } // (too many revs off the line: the rears spin up)
                 float axleD = w.front ? dFront : dRear;
-                float fb = brakeTotal * (dFront + dRear) * (w.front ? brakeBias : 1 - brakeBias) * (axleD > 0 ? DX / axleD : 0);
+                float fb = pedal * gripAll * (w.front ? biasNow : 1 - biasNow) * (axleD > 0 ? DX / axleD : 0);
+                if (!w.front && drive < 0 && rearLoad > 0) fb = Mathf.Max(0, fb + drive * (fz / rearLoad)); // (the engine is slowing the rears too: brake-by-wire takes that off their brakes)
                 float dir = vx >= 0 ? 1 : -1;
                 fx -= fb * dir;
                 fx -= (0.012f + RLSurface.Drag(w.surface, Mathf.Abs(vx))) * fz * Mathf.Clamp(vx, -1, 1);
@@ -310,16 +328,25 @@ namespace RaceLimit
                 // traction control and ABS keep back enough grip for cornering: what the tyre is making now plus a
                 // margin, so getting on the power out of a corner can't snap the rear round, nor braking into one
                 // push the front straight on
-                float keep = Mathf.Min(D * 0.97f, Mathf.Max((w.front ? 1.2f : 1.3f) * Mathf.Abs(w.fy) * wLow, (w.front ? 0.4f : 0.5f) * D));
+                float keep = Mathf.Min(D * 0.97f, Mathf.Max((w.front ? 1.2f : 1.3f) * Mathf.Abs(w.fy) * wLow, 0.5f * D));
                 float room = DX * Mathf.Sqrt(Mathf.Max(0, 1 - (keep / D) * (keep / D)));
                 bool locked = false, spun = false;
                 if (fb > 0 && fx * dir < 0)
                 {
                     float hard = w.front ? 0.92f : 0.86f, soft = w.front ? 0.6f : 0.45f;
                     if (abs && -fx * dir > Mathf.Max(room, soft * DX)) { fx = -dir * Mathf.Min(DX * hard, Mathf.Max(room, soft * DX)); absActive = Mathf.Abs(u) > 3; }
-                    else if (!abs && -fx * dir > DX) { fx = -dir * DX * 0.85f; locked = true; if (w.front) lockFront = true; else lockRear = true; }
+                    else if (!abs && -fx * dir > DX && Mathf.Abs(u) > 4f)
+                    {
+                        // (over the limit for a moment is the tyre squirming; for longer than a tenth or so, it locks)
+                        w.overT += dt;
+                        if (w.overT > 0.12f) { fx = -dir * DX * 0.88f; locked = true; if (w.front) lockFront = true; else lockRear = true; }
+                        else fx = -dir * DX * 0.98f;
+                    }
+                    else { w.overT = Mathf.Max(0, w.overT - dt * 3f); if (-fx * dir > DX) fx = -dir * DX; }
                 }
-                else if (fx > 0)
+                else w.overT = 0;
+                w.locked = locked;
+                if (fx > 0 && !(fb > 0 && dir < 0))
                 {
                     float lim = tractionControl ? Mathf.Max(room, 0.25f * DX) : DX;
                     if (stabilityHelp) lim *= Mathf.Clamp(1 - (Mathf.Abs(alpha) * wLow - 0.07f) * 7f, 0.25f, 1f); // (and eases the power while the rear slides)
@@ -330,10 +357,10 @@ namespace RaceLimit
                     }
                 }
                 if (fx > 0) usedDrive += fx;
-                if (Mathf.Abs(u) < 0.4f && (thrIn < 0.05f || holdForLaunch) && !reverse) fx = Mathf.Clamp(-vx * (fz / G) / dt * 0.5f, -DX, DX); // (parked, or the clutch held: hold it)
+                if ((!reverse || brakeTotal <= 0 && brake < 0.05f) && (holdForLaunch || thrIn < 0.05f && Mathf.Abs(u) < (brake > 0.05f ? 1f : 0.4f))) fx = Mathf.Clamp(-vx * (fz / G) / dt * 0.5f, -DX, DX); // (parked, or waiting on the grid: hold it, on a hill too)
 
                 // lateral: the slip-angle curve, limited by what's left after braking or driving (friction ellipse)
-                float dy = w.front ? Mathf.Sqrt(Mathf.Max((locked ? 0.15f : 1f) * D * D - fx * fx, 0.0144f * D * D))
+                float dy = w.front ? Mathf.Sqrt(Mathf.Max((locked ? 0.9f : 1f) * D * D - fx * fx, (locked ? 0.09f : 0.0144f) * D * D))
                                    : D * Mathf.Sqrt(Mathf.Max((locked ? 0.35f : spun ? 0.5f : 1f) - (fx / DX) * (fx / DX), 0.0144f));
                 float fy = -dy * Mathf.Sin((w.front ? cFront : cRear) * Mathf.Atan((w.front ? bFront : bRear) * alpha));
                 // (below ~30 km/h the car moves as if on rails, like the web game: each tyre simply doesn't slide sideways)
@@ -374,11 +401,16 @@ namespace RaceLimit
             float dv = c.impulse.magnitude / Mathf.Max(1f, mass);
             if (dv < 2.5f) return;
             bool other = c.rigidbody != null;
-            if (damageOn)
+            // (the other cars are moved by the game, so they hit like something immovable: half of it counts. Scraping along
+            // a wall or another car is one hit, not dozens: that's how a few brushes used to add up to being out.)
+            if (other) dv *= 0.5f;
+            if (damageMode > 0 && Time.time - lastHitT > 0.7f && dv > 3f)
             {
+                lastHitT = Time.time; worstHit = Mathf.Max(worstHit, dv);
                 bool front = false; foreach (var ct in c.contacts) if (transform.InverseTransformPoint(ct.point).z > 1.3f) front = true;
-                if (front) wingDamage = Mathf.Min(1f, wingDamage + (dv - 2f) / 12f);
-                damage = Mathf.Min(1.2f, damage + Mathf.Max(0, dv - 3f) / 26f);
+                if (front) wingDamage = Mathf.Min(damageMode == 1 ? 0.6f : 1f, wingDamage + (dv - 3f) / 18f);
+                damage = Mathf.Min(damageMode == 1 ? 0.5f : 1f, damage + Mathf.Max(0, dv - 6f) / 45f);
+                if (damageMode == 2 && dv > 26f) damage = 1f;   // (a stop from nearly 100 km/h in one hit)
             }
             if (onHit != null) onHit(dv, other);
         }
@@ -397,7 +429,7 @@ namespace RaceLimit
                 float drop = w.grounded ? w.compression : -0.06f;
                 w.pivot.position = transform.TransformPoint(rest + Vector3.up * drop);
                 w.pivot.localRotation = w.front ? w.pivotRest * Quaternion.Euler(0, steerAngle * Mathf.Rad2Deg, 0) : w.pivotRest;
-                w.spinAngle = (w.spinAngle + u * Time.deltaTime / wheelRadius * Mathf.Rad2Deg) % 360f;
+                if (!w.locked) w.spinAngle = (w.spinAngle + u * Time.deltaTime / wheelRadius * Mathf.Rad2Deg) % 360f;
                 if (w.spin != null && w.spin != w.pivot) w.spin.localRotation = Quaternion.Euler(w.spinAngle, 0, 0);
             }
         }

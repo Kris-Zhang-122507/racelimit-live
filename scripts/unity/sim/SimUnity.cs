@@ -125,6 +125,7 @@ namespace UnityEngine
     public enum PhysicsMaterialCombine { Average, Minimum }
     public class PhysicsMaterial : Object { public PhysicsMaterial(string n) { } public float dynamicFriction, staticFriction, bounciness; public PhysicsMaterialCombine frictionCombine, bounceCombine; }
     public class Collider : Component { public PhysicsMaterial sharedMaterial; }
+    public class Collision { public Rigidbody rigidbody; public Vector3 relativeVelocity, impulse; public Collider collider; public ContactPoint[] contacts; } public struct ContactPoint { public Vector3 point, normal; }
     public class BoxCollider : Collider { public Vector3 center, size; }
     public static class Time { public static float fixedDeltaTime = 0.02f, deltaTime = 1 / 60f, time; }
     public static class Debug { public static void Log(object o) { Console.WriteLine(o); } public static void LogWarning(object o) { Console.WriteLine("WARN " + o); } public static void LogError(object o) { Console.WriteLine("ERR " + o); } }

@@ -13,7 +13,7 @@ namespace RaceLimit
         [System.NonSerialized] public Color colour = Color.white;
 
         Rigidbody rb; Transform[] spins; Transform[] steers; Quaternion[] steerRest; float spinAngle, wheelR = 0.352f;
-        Vector3 upSmooth = Vector3.up; float ySmooth; bool placed; float yawOff; static readonly RaycastHit[] hits = new RaycastHit[12];
+        const float AXLE = 1.65f; float offSmooth, slopeSmooth, leanSmooth; bool placed; float yawOff; static readonly RaycastHit[] hits = new RaycastHit[12];
         AudioSource engine; float gearTop = 1; int gear = 1;
 
         public void Setup(GameObject[] eraModels, int[] eraYears, int era, TeamInfo t, string driver, int layer)
@@ -103,22 +103,40 @@ namespace RaceLimit
             // (pointing a little across the track while it moves sideways)
             yawOff = Mathf.Lerp(yawOff, rc.v > 3 ? Mathf.Atan2(rc.latRate, Mathf.Max(rc.v, 8f)) : 0, 1f - Mathf.Exp(-dt * 8f));
             Vector3 dir = (fw + lf * Mathf.Tan(yawOff)).normalized;
-            PlaceAt(c + lf * rc.lat, dir, track.centre[i0].y, dt);
+            Vector3 a = track.centre[track.Wrap(i0 - 1)], b = track.centre[track.Wrap(i0 + 2)];
+            PlaceAt(c + lf * rc.lat, dir, (b.y - a.y) / Mathf.Max(0.5f, new Vector2(b.x - a.x, b.z - a.z).magnitude), dt);
+        }
+
+        // the height of the ground here: the surface nearest where the road should be
+        static float Ground(Vector3 p, out Vector3 n)
+        {
+            n = Vector3.up; float gy = p.y, bd = 0.6f;
+            int nh = Physics.RaycastNonAlloc(p + Vector3.up * 2.5f, Vector3.down, hits, 7f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            for (int h = 0; h < nh; h++) { var hit = hits[h]; if (hit.rigidbody != null || hit.normal.y < 0.55f) continue; float dd = Mathf.Abs(hit.point.y - p.y); if (dd < bd) { bd = dd; gy = hit.point.y; n = hit.normal; } }
+            return gy;
         }
 
         // ...or anywhere, given the point and the way it faces (the pit lane), on the ground nearest that height
-        public void PlaceAt(Vector3 p, Vector3 dir, float roadY, float dt)
+        // (roadSlope: how steeply the road climbs there)
+        public void PlaceAt(Vector3 p, Vector3 dir, float roadSlope, float dt)
         {
-            Vector3 up = Vector3.up; float gy = p.y;
-            int nh = Physics.RaycastNonAlloc(p + Vector3.up * 2.5f, Vector3.down, hits, 7f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore); float bd = 0.6f;
-            for (int h = 0; h < nh; h++) { var hit = hits[h]; if (hit.rigidbody != null || hit.normal.y < 0.55f) continue; float dd = Mathf.Abs(hit.point.y - p.y); if (dd < bd) { bd = dd; gy = hit.point.y; up = hit.normal; } }
-            if (!placed) { ySmooth = gy; upSmooth = up; placed = true; }
-            float k = 1f - Mathf.Exp(-dt * 14f);
-            ySmooth = dt <= 0 ? gy : Mathf.Lerp(ySmooth, gy, k); upSmooth = dt <= 0 ? up : Vector3.Slerp(upSmooth, up, k).normalized;
-            p.y = ySmooth;
+            // The ground under the front and the rear axle (the surface nearest the road's own height), and the car standing
+            // on both: its nose follows the hill. What's smoothed is only how far the ground is from the road's own height
+            // (a kerb, a strip of run-off), never the height itself: smoothing that left the cars up to half a metre in the
+            // road, or above it, wherever a fast bit climbs or drops.
+            Vector3 flat = new Vector3(dir.x, 0, dir.z); flat = flat.sqrMagnitude > 1e-6f ? flat.normalized : Vector3.forward;
+            Vector3 nF, nR; float gF = Ground(p + (flat + Vector3.up * roadSlope) * AXLE, out nF), gR = Ground(p - (flat + Vector3.up * roadSlope) * AXLE, out nR);
+            float off = (gF + gR) * 0.5f - p.y, slope = (gF - gR) / (2f * AXLE); Vector3 nn = (nF + nR).normalized;
+            // (which way the ground leans, sideways only: the slope along the car comes from the two axles)
+            Vector3 side = Vector3.Cross(Vector3.up, flat); float lean = -Vector3.Dot(nn, side) / Mathf.Max(0.3f, nn.y);
+            if (!placed || dt <= 0) { offSmooth = off; slopeSmooth = slope; leanSmooth = lean; placed = true; }
+            float k = 1f - Mathf.Exp(-dt * 16f), ks = 1f - Mathf.Exp(-dt * 30f);
+            offSmooth = Mathf.Lerp(offSmooth, off, k); slopeSmooth = Mathf.Lerp(slopeSmooth, slope, ks); leanSmooth = Mathf.Lerp(leanSmooth, lean, k);
+            p.y += offSmooth;
+            dir = (flat + Vector3.up * slopeSmooth).normalized; Vector3 upNow = Vector3.Cross(dir, side + Vector3.up * leanSmooth).normalized; if (upNow.y < 0) upNow = -upNow;
             if (rc != null && Mathf.Abs(rc.yaw) > 0.001f) dir = Quaternion.AngleAxis(rc.yaw * Mathf.Rad2Deg, Vector3.up) * dir; // (spinning)
-            dir = Vector3.ProjectOnPlane(dir, upSmooth).normalized; if (dir.sqrMagnitude < 0.5f) dir = Vector3.forward;
-            var rot = Quaternion.LookRotation(dir, upSmooth);
+            dir = Vector3.ProjectOnPlane(dir, upNow).normalized; if (dir.sqrMagnitude < 0.5f) dir = Vector3.forward;
+            var rot = Quaternion.LookRotation(dir, upNow);
             if (dt <= 0 || rb == null) { transform.SetPositionAndRotation(p, rot); if (rb != null) { rb.position = p; rb.rotation = rot; } }
             else { rb.MovePosition(p); rb.MoveRotation(rot); }
             if (rc != null) spinAngle = (spinAngle + rc.v / wheelR * Mathf.Rad2Deg * dt) % 360f;

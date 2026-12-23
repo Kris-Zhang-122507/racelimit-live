@@ -20,7 +20,12 @@ namespace RaceLimit
         // race rules: a formation lap first; yellow flags, the safety car and the virtual safety car; damage from hits; starting with the clutch
         public static bool FormationLap { get { return I("formation", 1) == 1; } set { I_("formation", value ? 1 : 0); } }
         public static bool SafetyCar { get { return I("safetyCar", 1) == 1; } set { I_("safetyCar", value ? 1 : 0); } }
-        public static bool Damage { get { return I("damage", 1) == 1; } set { I_("damage", value ? 1 : 0); } }
+        // damage: 0 off, 1 light (a hit slows the car, but never puts you out), 2 full (a big crash ends your race)
+        public static readonly string[] DamageNames = { "Off", "Light", "Full" };
+        public static int Damage { get { return Mathf.Clamp(I("damage2", 1), 0, 2); } set { I_("damage2", value); } }
+        // the car's mirrors: 0 off, 1 the ones on the car, 2 also a rear-view strip at the top of the screen
+        public static readonly string[] MirrorNames = { "Off", "On the car", "Car and screen" };
+        public static int Mirrors { get { return Mathf.Clamp(I("mirrors", 1), 0, 2); } set { I_("mirrors", value); } }
         public static bool ClutchStart { get { return I("clutchStart", 0) == 1; } set { I_("clutchStart", value ? 1 : 0); } }
         public static int HudSize { get { return I("hudSize", 0); } set { I_("hudSize", value); } }   // 0 normal, 1 large, 2 extra large
         public static bool AutoGears { get { return I("autoGears", 1) == 1; } set { I_("autoGears", value ? 1 : 0); } }

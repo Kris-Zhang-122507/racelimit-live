@@ -20,7 +20,7 @@ namespace RaceLimit
 
         RaceSession session; TrackInfo track; RaceCar player; RaceHud hud; ImguiPainter painter;
         readonly List<AiCar> cars = new List<AiCar>(); AiCar sc; Renderer[] scLights; bool scLit;
-        Vector3 gridPos; bool jumpChecked, launched, clutchWas, clutchAtGo; float finishedAt = -1, clutchMsgT, lastHitMsg = -99;
+        string outWhy = ""; bool jumpChecked, launched, clutchWas, clutchAtGo; float finishedAt = -1, clutchMsgT, lastHitMsg = -99;
         float[] boxPd; Vector3[] boxPos; float lastTowerSort;
 
         static readonly string[] Drivers = { "KAI", "ROS", "VEL", "MAR", "KES", "TRE", "NOV", "AST", "AXI", "OMR", "HAL", "CYO", "VOR", "TEX", "ORB", "ITA", "MER", "IDA", "BRA", "VOX" };
@@ -35,7 +35,7 @@ namespace RaceLimit
             var g = logic = new RaceLogic
             {
                 L = L, N = N, half = d.half, laps = RaceSettings.LapsFor(RaceSettings.RaceLaps, fact != null ? fact.raceLaps : 20), level = Mathf.Clamp(RaceSettings.AiLevel, 0, 3),
-                formation = RaceSettings.FormationLap, safetyCars = RaceSettings.SafetyCar, damage = RaceSettings.Damage, rnd = new System.Random(System.Environment.TickCount),
+                formation = RaceSettings.FormationLap, safetyCars = RaceSettings.SafetyCar, damage = RaceSettings.Damage > 0, damageFull = RaceSettings.Damage == 2, rnd = new System.Random(System.Environment.TickCount),
             };
             BuildLine(g);
             g.wallL = d.wallL != null && d.wallL.Length == N ? d.wallL : Fill(N, d.half + 8f); g.wallR = d.wallR != null && d.wallR.Length == N ? d.wallR : Fill(N, d.half + 8f);
@@ -88,9 +88,9 @@ namespace RaceLimit
             foreach (var ai in cars) ai.Place(track, 0);
             g.goDelay = 0.7f + (float)g.rnd.NextDouble() * 1.8f;
             // the player: on the grid, with the same tyres as the cars around them; hits counted as damage
-            player.Teleport(SlotPose(g.player)); gridPos = player.transform.position;
-            player.FitTyres(g.StartCompound(g.player)); player.damageOn = g.damage; player.Repair(); player.onHit = Hit;
-            player.holdForLaunch = RaceSettings.ClutchStart && !g.formation;
+            player.Teleport(SlotPose(g.player));
+            player.FitTyres(g.StartCompound(g.player)); player.damageMode = RaceSettings.Damage; player.Repair(); player.onHit = Hit;
+            player.holdForLaunch = true;
             // the safety car (hidden until it's needed)
             var scGo = new GameObject("Safety car"); sc = scGo.AddComponent<AiCar>(); sc.SetupSafetyCar(Resources.Load<GameObject>("RL_SafetyCar"), player.gameObject.layer); sc.rc = g.sc; sc.Sound(loop, loopRpm * 0.7f, player.gearTops, player.rpmShown * 0.55f); scGo.SetActive(false);
             var lights = new List<Renderer>(); foreach (var r in scGo.GetComponentsInChildren<Renderer>(true)) if (r.name.Contains("LightBar") || (r.sharedMaterial != null && r.sharedMaterial.name.StartsWith("rl_sc_light") && !r.sharedMaterial.name.Contains("green"))) lights.Add(r); scLights = lights.ToArray();
@@ -147,12 +147,13 @@ namespace RaceLimit
             }
         }
         // a point along the pit lane, and the way it runs there
+        float pitSlope;
         void PitPose(float pd, out Vector3 p, out Vector3 fwd)
         {
             var dist = track.data.pitDist; int m = track.pit.Length;
             int lo = 0, hi = m - 1; while (hi - lo > 1) { int mid = (lo + hi) / 2; if (dist[mid] <= pd) lo = mid; else hi = mid; }
             float f = Mathf.Clamp01((pd - dist[lo]) / Mathf.Max(0.01f, dist[hi] - dist[lo]));
-            p = Vector3.Lerp(track.pit[lo], track.pit[hi], f); fwd = track.pit[hi] - track.pit[lo]; fwd.y = 0; fwd = fwd.sqrMagnitude > 1e-6f ? fwd.normalized : Vector3.forward;
+            p = Vector3.Lerp(track.pit[lo], track.pit[hi], f); fwd = track.pit[hi] - track.pit[lo]; pitSlope = fwd.y / Mathf.Max(0.2f, new Vector2(fwd.x, fwd.z).magnitude); fwd.y = 0; fwd = fwd.sqrMagnitude > 1e-6f ? fwd.normalized : Vector3.forward;
         }
 
         void FixedUpdate()
@@ -166,11 +167,14 @@ namespace RaceLimit
             me.s = session.lap <= 0 ? (along > L / 2 ? along - L : along) : lapsDone * L + along;
             me.lat = track.Lateral(pp, pi); me.v = Vector3.Dot(player.body.linearVelocity, track.forward[pi]);
             me.inPit = session.onPit || session.inStop; me.compound = player.compound; me.wear = player.wear; me.damage = player.damage;
-            // moving before the lights go out
-            if ((g.phase == RaceLogic.Phase.Grid && !g.formation || g.phase == RaceLogic.Phase.Lights) && !jumpChecked && (pp - gridPos).magnitude > 0.8f) { jumpChecked = true; g.JumpStart(); }
             Clutch();
-            // too much damage: out of the race
-            if (g.damage && player.damage >= 1f && !me.retired && g.phase == RaceLogic.Phase.Racing) { g.PlayerRetired(); session.Say("Too much damage · you're out of the race", 4f); finishedAt = Time.time; }
+            // too much damage: out of the race (only with Damage: Full, and it says why)
+            if (g.damageFull && player.damage >= 1f && !me.retired && g.phase == RaceLogic.Phase.Racing)
+            {
+                g.PlayerRetired(); bool big = player.worstHit > 26f; finishedAt = Time.time;
+                outWhy = big ? "a " + Mathf.RoundToInt(player.worstHit * 3.6f) + " km/h crash" : "too many heavy hits";
+                session.Say("Out of the race: " + outWhy + ". (Damage: Light never puts you out)", 6f);
+            }
 
             g.Step(dt, Time.time);
 
@@ -179,7 +183,7 @@ namespace RaceLimit
             {
                 var c = ai.rc;
                 if (c.retired && c.recovered) { if (ai.gameObject.activeSelf) ai.gameObject.SetActive(false); continue; }
-                if (c.inPit) { Vector3 p, f; PitPose(c.pd, out p, out f); if (boxPos != null && c.boxBlend > 0) { var bp = boxPos[Mathf.Clamp(c.teamIdx, 0, boxPos.Length - 1)]; Vector3 q, qf; PitPose(boxPd[Mathf.Clamp(c.teamIdx, 0, boxPd.Length - 1)], out q, out qf); p += (bp - q) * c.boxBlend; } ai.PlaceAt(p, f, p.y, dt); }
+                if (c.inPit) { Vector3 p, f; PitPose(c.pd, out p, out f); float slope = pitSlope; if (boxPos != null && c.boxBlend > 0) { var bp = boxPos[Mathf.Clamp(c.teamIdx, 0, boxPos.Length - 1)]; Vector3 q, qf; PitPose(boxPd[Mathf.Clamp(c.teamIdx, 0, boxPd.Length - 1)], out q, out qf); p += (bp - q) * c.boxBlend; } ai.PlaceAt(p, f, slope, dt); }
                 else ai.Place(track, dt);
             }
             if (g.sc.active != sc.gameObject.activeSelf) { sc.gameObject.SetActive(g.sc.active); if (g.sc.active) sc.Place(track, 0); }
@@ -191,27 +195,46 @@ namespace RaceLimit
             if ((g.phase == RaceLogic.Phase.Finished || me.retired) && finishedAt > 0 && Time.time - finishedAt > 3f && session.input != null) session.input.locked = true;
         }
 
-        // ---- the start with the clutch: held, the car can't go and the engine revs; let go when the lights go out ----
+        // ---- the start ----
+        // On the grid the car is held and the engine revs freely with the throttle. When the lights go out:
+        //  - normally it just goes, if you're on the throttle: the revs decide how well (with lots of help on, always cleanly);
+        //  - with Clutch start on, it goes when you let go of the clutch: before the lights go out is a jump start.
         void Clutch()
         {
-            var g = logic; if (!RaceSettings.ClutchStart || launched || session.input == null) return;
-            bool waiting = g.phase == RaceLogic.Phase.Lights || g.phase == RaceLogic.Phase.Grid && !g.formation;
+            var g = logic; if (session.input == null) return;
+            bool waiting = g.phase == RaceLogic.Phase.Lights || g.phase == RaceLogic.Phase.Grid, clutchMode = RaceSettings.ClutchStart;
             bool held = session.input.clutch;
+            if (g.phase == RaceLogic.Phase.Formation) { player.holdForLaunch = false; clutchWas = held; return; }
+            if (g.phase == RaceLogic.Phase.Grid) { player.holdForLaunch = true; clutchWas = held; return; }
+            if (launched) { clutchWas = held; return; }
+            int q = RaceCar.LaunchQuality(player.rpm); string zone = q < 2 ? "more revs" : q == 3 ? "too many revs" : "revs good";
             if (waiting)
             {
                 player.holdForLaunch = true;
-                if (held && !clutchWas) clutchAtGo = true;
-                if (!held && clutchWas && clutchAtGo) { player.Launch(2); launched = true; if (!jumpChecked) { jumpChecked = true; g.JumpStart(); } } // (let go before the lights went out)
-                if (Time.time - clutchMsgT > 0.25f)
+                if (clutchMode)
                 {
-                    clutchMsgT = Time.time; int q = RaceCar.LaunchQuality(player.rpm);
-                    session.Say(held ? "Clutch in · revs " + (q < 2 ? "too low" : q == 3 ? "too high" : "good") + " · let go when the lights go out" : "Hold " + RLKeys.Names(RLAction.Clutch) + " (clutch), rev to 9,500–11,500, let go when the lights go out", 0.4f);
+                    if (held && !clutchWas) clutchAtGo = true;
+                    if (!held && clutchWas && clutchAtGo) { player.Launch(2); launched = true; if (!jumpChecked) { jumpChecked = true; g.JumpStart(); } } // (let go before the lights went out)
+                }
+                if (!launched && Time.time - clutchMsgT > 0.25f)
+                {
+                    clutchMsgT = Time.time; bool revving = session.input.throttle > 0.05f;
+                    session.Say(clutchMode ? held ? "Clutch in · " + zone + " · let go when the lights go out" : "Hold " + RLKeys.Names(RLAction.Clutch) + " (clutch) and rev to 9,500–11,500"
+                                           : revving ? zone + " · the car goes when the lights go out" : "Hold " + RLKeys.Names(RLAction.Throttle) + " to rev · the car goes when the lights go out", 0.4f);
                 }
             }
             else if (g.phase == RaceLogic.Phase.Racing)
             {
-                if (clutchWas && !held) { int q = RaceCar.LaunchQuality(player.rpm); player.Launch(q); launched = true; session.Say(q == 2 ? "Good start!" : q == 3 ? "Too many revs: wheelspin" : q == 1 ? "A bit slow away" : "Bogged down", 1.8f); }
-                else if (!held && session.input.throttle > 0.3f) { player.Launch(0); launched = true; session.Say("No clutch: bogged down", 1.8f); }
+                if (clutchMode && (clutchWas || held))
+                {
+                    if (clutchWas && !held) { player.Launch(q); launched = true; session.Say(q == 2 ? "Good start!" : q == 3 ? "Too many revs: wheelspin" : q == 1 ? "A bit slow away" : "Bogged down", 1.8f); }
+                }
+                else if (session.input.throttle > 0.2f)
+                {
+                    if (clutchMode) { player.Launch(0); session.Say("No clutch: bogged down", 1.8f); }
+                    else { if (RaceSettings.Assists == 0 || player.rpm < 5500f && g.raceT > 0.6f) q = 2; player.Launch(q); session.Say(q == 2 ? "Good start!" : q == 3 ? "Too many revs: wheelspin" : "Not enough revs: slow away", 1.6f); }
+                    launched = true;
+                }
             }
             clutchWas = held;
         }
@@ -220,8 +243,8 @@ namespace RaceLimit
         {
             // the formation lap is over: anyone not in their slot is put there; the race's timing starts again from here
             if (!logic.PlayerInSlot()) { player.Teleport(SlotPose(logic.player)); session.Say("Put in your grid slot", 2f); }
-            session.ResetForRace(); gridPos = player.transform.position; jumpChecked = false;
-            player.holdForLaunch = RaceSettings.ClutchStart;
+            session.ResetForRace(); jumpChecked = false;
+            player.holdForLaunch = true; launched = false; clutchAtGo = false;
             RLCore.Get().Music(MusicMood.None);
         }
         void LightsOut() { RLCore.Get().Music(MusicMood.None); }
@@ -234,7 +257,7 @@ namespace RaceLimit
         void Hit(float dv, bool other)
         {
             if (!logic.damage || logic.phase != RaceLogic.Phase.Racing || Time.time - lastHitMsg < 1.5f) return;
-            if (player.wingDamage > 0.15f || player.damage > 0.15f) { lastHitMsg = Time.time; session.Say("Damage · front wing " + Mathf.RoundToInt(player.wingDamage * 100) + "%, car " + Mathf.RoundToInt(Mathf.Min(1f, player.damage) * 100) + "% · pit for a new nose", 2.5f); }
+            if (player.wingDamage > 0.15f || player.damage > 0.15f) { lastHitMsg = Time.time; session.Say("Damage · front wing " + Mathf.RoundToInt(player.wingDamage * 100) + "%, car " + Mathf.RoundToInt(Mathf.Min(1f, player.damage) * 100) + "% · a pit stop repairs it", 2.5f); }
         }
 
         // ---- calls from the rest of the game ----
@@ -365,7 +388,7 @@ namespace RaceLimit
             {
                 p.Fill(new Rect(0, 0, W, H), new Color(0.02f, 0.03f, 0.05f, 0.66f), 0);
                 MenuUi.Panel(p, new Rect(x, y, pw, ph));
-                string head = g.player.retired ? "Retired · out of the race" : playerPos == 1 ? "You win" : "Race result · P" + playerPos + " of " + n;
+                string head = g.player.retired ? "Out of the race · " + outWhy : playerPos == 1 ? "You win" : "Race result · P" + playerPos + " of " + n;
                 p.Text(new Rect(x + 26, y + 18, pw - 52, 40), head, HudFont.BC700, 32, playerPos == 1 && !g.player.retired ? HudLayout.Accent : HudLayout.Text, TextAnchor.MiddleLeft);
                 p.Text(new Rect(x + 26, y + 58, pw - 52, 22), track.data.name + " · " + g.laps + " laps" + (g.player.penalty > 0 ? " · your penalties: " + g.player.penalty.ToString("0") + " s" : ""), HudFont.B500, 14, HudLayout.Soft, TextAnchor.MiddleLeft);
                 float ty = y + 96; string[] heads = { "Pos", "Driver", "Team", "Time / gap", "Best lap", "Stops", "Pen." }; float[] cx = { 26, 80, 170, pw - 380, pw - 240, pw - 130, pw - 70 };

@@ -26,7 +26,7 @@ namespace RaceLimit
         // ---------------- the cars' performance (this era against the 2026 car the line's speeds are for) ----------------
         public float cf = 1f, accP = 662500f, accMass = 800f, accGrip = 1f, dragK = 0.000966f;
         // ---------------- the settings ----------------
-        public int laps = 5, level = 1; public bool formation = true, safetyCars = true, damage = true;
+        public int laps = 5, level = 1; public bool formation = true, safetyCars = true, damage = true, damageFull = false;
         public System.Random rnd = new System.Random(1);
         public System.Action<string, float> say = (t, s) => { };
         public System.Action onLightsOut = () => { }, onGridReady = () => { }, onPlayerFinished = () => { };
@@ -63,7 +63,7 @@ namespace RaceLimit
         public bool raceOver; public float playerPenalty { get { return player.penalty; } }
         public int limitStrikes; public float vscDelta; float vscFast; public bool playerDnf;
         float flagUntil; Flag shortFlag = Flag.None; float formT, linedT, lastBlue = -99, lastContact = -99, lastNoPassMsg = -99;
-        float scClearAt, scLeaderBehindT; Car giveBackTo; float giveBackUntil; string giveBackWhy;
+        float scClearAt, scLeaderBehindT, playerSlowT, comingT; Car giveBackTo; float giveBackUntil; string giveBackWhy;
         float playerStillT; bool playerIncident;
 
         // ---- yellow flags: an incident somewhere, and the marshal sectors (about 400 m each) ----
@@ -112,7 +112,7 @@ namespace RaceLimit
                 if (phaseT > 3.5f)
                 {
                     phaseT = 0;
-                    if (formation) { phase = Phase.Formation; formT = 0; linedT = 0; ShowFlag(Flag.Formation, 3f, now); say("Formation lap · single file, no overtaking · warm your tyres, then stop in your grid slot", 5f); }
+                    if (formation) { phase = Phase.Formation; formT = 0; linedT = 0; comingT = 0; playerSlowT = 0; ShowFlag(Flag.Formation, 3f, now); say(player.startPos == 0 ? "Formation lap · you lead: a steady pace, then stop in your grid slot" : "Formation lap · follow " + cars[player.startPos - 1].code + " · no overtaking, then stop in your grid slot", 5f); }
                     else { phase = Phase.Lights; lightsOn = 0; }
                 }
                 return;
@@ -142,39 +142,66 @@ namespace RaceLimit
             formT += dt; bool allLined = true;
             // (taking far too long — someone stopped in the wrong place: everyone into their slots)
             if (formT > L / 14f + 70f) foreach (var c in cars) if (!c.isPlayer || botPlayer) { c.lined = true; c.s = c.slotS + L; c.lat = c.slotLat; c.v = 0; }
-            foreach (var c in cars)
+            // The field in grid order: everyone at the same brisk pace, each keeping its gap to the car that starts in front of
+            // it (a bigger gap the faster they go, closing up for the grid), quicker for a while if it has dropped back.
+            // A player who is out of place (ahead of cars that start in front, or crawling) is driven round, not queued behind.
+            bool crawling = player.v < 9f && formT > 14f && player.slotS + L - player.s > 60f; playerSlowT = crawling ? playerSlowT + dt : 0;
+            for (int k = 0; k < cars.Count; k++)
             {
+                var c = cars[k];
                 if (c.isPlayer && !botPlayer) continue;
                 if (c.lined) { c.v = 0; c.acc = 0; continue; }
                 allLined = false;
                 float target = c.slotS + L, rem = target - c.s; int i = IndexAt(c.s);
-                float vt = Mathf.Min(vline[i] * cf * 0.6f, 38f);
-                // single file: a gap to whoever's ahead, the player too
-                Car ahead = null; float gap = 999;
-                foreach (var o in cars) { if (o == c) continue; float g = Wrapped(o.s - c.s); if (g > 0 && g < gap) { gap = g; ahead = o; } }
-                float keepGap = rem < 45f || ahead != null && ahead.lined ? 6f : 11f; // (the grid slots are 8 m apart)
-                if (ahead != null && gap < 22f) vt = Mathf.Min(vt, Mathf.Max(0, ahead.v + (gap - keepGap) * 0.9f));
-                vt = Mathf.Min(vt, Mathf.Sqrt(2f * 3.4f * Mathf.Max(0, rem - 0.25f)));
+                float pace = Mathf.Min(vline[i] * cf * 0.72f, 54f), vt = pace;
+                if (k == 0 && cars.Count > 1) { var tail = cars[cars.Count - 1]; if (tail.isPlayer && cars.Count > 2) tail = cars[cars.Count - 2]; float spread = c.s - tail.s; vt *= Mathf.Clamp(1.15f - (spread / cars.Count - 24f) * 0.012f, 0.72f, 1f); } // (the leader waits for a strung-out field)
+                // the car to follow: the one that starts ahead (not the player while they're out of place)
+                Car lead = null; for (int q = k - 1; q >= 0 && lead == null; q--) { var o = cars[q]; if (o.isPlayer && !botPlayer && (playerSlowT > 3f || o.s < c.s - 2f || o.s > c.s + 220f)) continue; lead = o; }
+                if (formT < 0.35f * k) vt = 0;                              // (pulling away one after another)
+                else if (lead != null)
+                {
+                    float gap = lead.s - c.s, keepGap = rem < 160f || lead.lined ? 7.2f : 8.5f + 0.32f * c.v;
+                    if (gap > keepGap + 14f) vt = Mathf.Min(vline[i] * cf * 0.88f, pace * 1.3f);   // (catching up)
+                    vt = Mathf.Min(vt, Mathf.Max(0, lead.v + (gap - keepGap) * 0.7f));
+                }
+                // the player where they shouldn't be, right in front: round them, on the side with more room
+                float round = 0; bool beside = false;
+                if (!botPlayer && player != lead)
+                {
+                    float gp = Wrapped(player.s - c.s), dl = player.lat - c.lat;
+                    if (gp > -6f && gp < 45f)
+                    {
+                        round = player.lat > 0 ? -1 : 1; beside = true;
+                        if (Mathf.Abs(dl) < 2.3f && gp > 0 && gp < 26f) vt = Mathf.Min(vt, Mathf.Max(gp > 7f ? 4f : 0f, Mathf.Max(0, player.v) + (gp - 7f) * 0.9f));
+                    }
+                }
+                vt = Mathf.Min(vt, Mathf.Sqrt(2f * 4.5f * Mathf.Max(0, rem - 0.25f)));
                 if (rem < 0.4f && c.v < 2.5f) { c.lined = true; c.v = 0; c.s = target; c.lat = c.slotLat; continue; }
                 float before = c.v;
-                c.v = c.v < vt ? Mathf.Min(vt, c.v + 6f * dt) : Mathf.Max(vt, c.v - 15f * dt);
+                c.v = c.v < vt ? Mathf.Min(vt, c.v + 9f * dt) : Mathf.Max(vt, c.v - 22f * dt);
+                if (lead != null && lead.s - c.s < 5.4f && !beside) c.v = Mathf.Min(c.v, lead.v * 0.8f); // (never into the car ahead; and never shoved backwards by it)
                 c.acc = (c.v - before) / dt;
-                if (ahead != null && gap < 5f && !ahead.lined) { c.s = ahead.s - 5f; c.v = Mathf.Min(c.v, ahead.v); } // (never into the car ahead)
                 // weaving on the straights to warm the tyres; into the grid slot's side for the last 250 m
                 float want = rem < 250f ? c.slotLat : vline[i] > 60f && c.v > 15f ? Mathf.Sin(formT * 1.25f + c.startPos * 1.7f) * Mathf.Min(2.4f, half - 2f) : Mathf.Clamp(line[i] * 0.6f, -(half - 1.5f), half - 1.5f);
-                c.latRate = Mathf.Clamp((want - c.lat) * 1.6f, -2.2f, 2.2f) * Mathf.Clamp01(c.v / 8f);
+                if (beside) want = Mathf.Clamp(player.lat + round * 2.9f, -(half - 0.9f), half - 0.9f);
+                c.latRate = Mathf.Clamp((want - c.lat) * 1.8f, beside ? -3.4f : -2.2f, beside ? 3.4f : 2.2f) * Mathf.Clamp01(Mathf.Max(c.v, beside ? 4f : 0f) / 8f);
                 c.lat += c.latRate * dt; c.s += c.v * dt;
             }
-            // the player: no overtaking on the formation lap
-            if (now - lastNoPassMsg > 4f) foreach (var c in cars)
-                if (!c.isPlayer && c.startPos < player.startPos && !c.lined && Wrapped(player.s - c.s) > 6f && Wrapped(player.s - c.s) < 60f && player.v > 5f)
-                { lastNoPassMsg = now; say("Formation lap: no overtaking — drop back behind " + c.code, 3f); break; }
+            // the player: no overtaking on the formation lap (slow down and they come back past)
+            if (now - lastNoPassMsg > 5f && !botPlayer)
+            {
+                Car behind = null; foreach (var c in cars) if (!c.isPlayer && c.startPos < player.startPos && !c.lined && player.s - c.s > 4f && player.s - c.s < 120f) { behind = c; break; }
+                if (behind != null && player.v > 3f) { lastNoPassMsg = now; say("You're ahead of " + behind.code + " · ease off, they'll come back past you", 3.5f); }
+                else if (playerSlowT > 3f) { lastNoPassMsg = now; say("Too slow: the cars behind can go past. Get back to P" + (player.startPos + 1) + " before the grid", 3.5f); }
+                else if (player.startPos > 0 && cars[player.startPos - 1].s - player.s > 130f && formT > 12f) { lastNoPassMsg = now; say("Close up to " + cars[player.startPos - 1].code + " · " + Mathf.RoundToInt(cars[player.startPos - 1].s - player.s) + " m ahead", 3f); }
+            }
             if (allLined)
             {
                 linedT += dt;
                 float ps = player.slotS + L;
                 bool inSlot = PlayerInSlot();
-                if ((inSlot && linedT > 1.2f) || linedT > 25f)
+                bool coming = !botPlayer && player.v > 6f && Wrapped(ps - player.s) > 0; if (coming) comingT += dt;
+                if ((inSlot && linedT > 1.2f) || linedT - comingT > 20f || linedT > 100f)
                 {
                     foreach (var c in cars) if (!c.isPlayer || botPlayer) { c.s -= L; c.lined = false; }
                     if (botPlayer) player.lastTrackS = player.s;
@@ -200,6 +227,8 @@ namespace RaceLimit
             if (c.bump > 0) { c.bump -= dt; vt *= 0.9f; }
             int yel = YellowAt(c.s); bool sc_ = control == Control.SafetyCar || control == Control.ScIn;
             bool noPass = yel > 0 || control != Control.Green && !(control == Control.Restart && c.passedRestart);
+            // (the player owes this car the place, or is crawling along: it may go past them whatever the flags say)
+            bool pastPlayer = c == giveBackTo || playerSlowT > 1.5f;
             if (yel == 1) vt *= 0.95f; else if (yel == 2) vt *= 0.8f;
             if (control == Control.Vsc || control == Control.VscEnding && controlT < 4f) vt *= 0.62f;
             if (!c.finished) Mistakes(c, i, now);
@@ -216,7 +245,7 @@ namespace RaceLimit
                 if (gap > -7f && gap < 13f && Mathf.Abs(dl) < 4.6f && Mathf.Abs(dl) > 1.2f) { if (dl > 0) leftBusy = true; else rightBusy = true; }
                 if (Mathf.Abs(gap) < 5.8f && Mathf.Abs(dl) < 2.2f) push += (dl > 0 ? -1f : 1f) * (2.2f - Mathf.Abs(dl));
                 if (gap > 0 && gap < gapA && Mathf.Abs(dl) < 2.15f) { gapA = gap; latA = o.lat; vA = ov; aheadIsPlayer = o.isPlayer; any = true; }
-                if (gap > 0 && gap < qGap && !o.retired && o.trouble == 0) { qGap = gap; queue = o; }
+                if (gap > 0 && gap < qGap && !o.retired && o.trouble == 0 && !(o.isPlayer && pastPlayer)) { qGap = gap; queue = o; }
                 if (gap < 0 && gap > -28f && o.s - c.s > L * 0.5f && ov > c.v - 2) lapping = true;
             }
             if (sc.active) { float gsc = Wrapped(sc.s - c.s); if (gsc > 0 && gsc < qGap) { qGap = gsc; queue = sc; } }
@@ -224,7 +253,7 @@ namespace RaceLimit
             {
                 float closing = c.v - vA, need = 6.3f + Mathf.Max(0, closing) * 0.85f + (aheadIsPlayer ? 2.5f : 0);
                 if (gapA < 34f && !noPass) vt *= 1.012f;                    // the tow
-                if (gapA < need + 8f && c.passSide == 0 && closing > -1.5f && (!noPass || vA < 8f))
+                if (gapA < need + 8f && c.passSide == 0 && closing > -1.5f && (!noPass || vA < 8f || aheadIsPlayer && pastPlayer))
                 {
                     float roomL = lim - (latA + 2.4f), roomR = (latA - 2.4f) + lim;
                     bool canL = roomL >= 0 && !leftBusy, canR = roomR >= 0 && !rightBusy;
@@ -232,7 +261,7 @@ namespace RaceLimit
                 }
                 if (Mathf.Abs(c.lat - latA) < 2.0f && gapA < need) vt = Mathf.Min(vt, Mathf.Max(0, vA + (gapA - 6.3f) * 1.4f));
                 if (c.passSide != 0) want = Mathf.Clamp(latA + c.passSide * 2.5f, -lim, lim);
-                if (Mathf.Abs(c.lat - latA) < 1.9f && gapA < 5.6f) { if (!aheadIsPlayer) c.s -= (5.6f - gapA) * 0.5f; c.v = Mathf.Min(c.v, vA); }
+                if (Mathf.Abs(c.lat - latA) < 1.9f && gapA < 5.6f) { c.v = Mathf.Min(c.v, vA * (gapA < 5f ? 0.7f : 1f)); vt = Mathf.Min(vt, c.v); } // (held back, never pushed backwards)
             }
             else if (c.passSide != 0)
             {
@@ -246,6 +275,7 @@ namespace RaceLimit
             if (noPass && queue != null)
             {
                 bool follow = sc_ || control == Control.Restart || queue.v > 8f;
+                if (c == giveBackTo && any && aheadIsPlayer) follow = false;
                 if (follow)
                 {
                     float keep = queue.isSafetyCar ? 28f : sc_ || control == Control.Restart ? 13f : 9f;
@@ -514,6 +544,9 @@ namespace RaceLimit
             int yel = YellowAt(p.s); bool scOn = control == Control.SafetyCar || control == Control.ScIn || control == Control.Restart && !p.passedRestart;
             bool noPass = yel > 0 || scOn || control == Control.Vsc || control == Control.VscEnding && controlT < 4f;
             // a stopped car on the track is an incident (yellow there); stopped for long, the virtual safety car
+            { int ip = IndexAt(p.s); float clear = 999; foreach (var c in cars) if (c != p && !c.inPit) { float gc = Wrapped(c.s - p.s); if (gc > 0 && gc < clear) clear = gc; }
+              if (sc.active) { float gc = Wrapped(sc.s - p.s); if (gc > 0) clear = Mathf.Min(clear, gc); }
+              bool slowNow = !p.inPit && raceT > 8f && clear > 30f && p.v < Mathf.Min(14f, vline[ip] * cf * 0.45f); /* not when they're only queuing like everyone else */ playerSlowT = slowNow ? playerSlowT + dt : Mathf.Max(0, playerSlowT - dt * 2f); }
             bool still = p.v < 4f && !p.inPit && raceT > 6f;
             playerStillT = still ? playerStillT + dt : 0;
             p.stoppedOnTrack = playerStillT > 1.5f;
@@ -525,17 +558,18 @@ namespace RaceLimit
             {
                 if (c == p) continue;
                 float gap = Wrapped(c.s - p.s);
-                bool fair = c.trouble != 0 || c.retired || c.inPit || c.v < 12f || p.inPit;
+                bool fair = c.trouble != 0 || c.retired || c.inPit || c.v < 12f || p.inPit || Mathf.Abs(c.lat) > half + 0.5f;
                 if (!float.IsNaN(c.prevGapToPlayer) && c.prevGapToPlayer > 0 && gap <= 0 && gap > -40f && noPass && !fair && giveBackTo == null)
                 {
-                    giveBackTo = c; giveBackUntil = now + 12f; giveBackWhy = scOn ? "the safety car" : control == Control.Vsc ? "the virtual safety car" : "yellow flags";
-                    say("You overtook " + c.code + " under " + giveBackWhy + " · give the place back", 4f);
+                    giveBackTo = c; giveBackUntil = now + 15f; giveBackWhy = scOn ? "the safety car" : control == Control.Vsc ? "the virtual safety car" : "yellow flags";
+                    say("You passed " + c.code + " under " + giveBackWhy + " · ease off, they'll come back past you", 4f);
                 }
                 c.prevGapToPlayer = gap;
             }
             if (giveBackTo != null)
             {
                 float g = Wrapped(giveBackTo.s - p.s);
+                if (p.v < giveBackTo.v + 1f || p.v < 0.7f * vline[IndexAt(p.s)] * cf) giveBackUntil += dt * 0.8f; // (you're slowing for them: the clock nearly stops)
                 if (g > 0.5f || giveBackTo.retired || giveBackTo.inPit) { if (g > 0.5f) say("Place given back · thank you", 2f); giveBackTo = null; }
                 else if (now > giveBackUntil) { p.penalty += 5; say("Overtaking under " + giveBackWhy + ": 5 second penalty", 3.5f); giveBackTo = null; }
             }
@@ -568,7 +602,7 @@ namespace RaceLimit
         {
             if (phase != Phase.Racing || player.finished) return;
             if (damage && speed > 4f) { ai.damage = Mathf.Min(1.2f, ai.damage + speed / 45f); ai.bump = 0.8f; }
-            if (damage && ai.damage >= 1f && ai.trouble == 0) { ai.trouble = 3; ai.spinRate = 2f; ai.wideSide = ai.lat > player.lat ? 1 : -1; Incident(ai, true); }
+            if (damageFull && ai.damage >= 1f && ai.trouble == 0) { ai.trouble = 3; ai.spinRate = 2f; ai.wideSide = ai.lat > player.lat ? 1 : -1; Incident(ai, true); }
             else ai.v *= 0.9f;
             float gap = Wrapped(ai.s - player.s);
             if (gap > 0 && speed > 7f && now - lastContact > 12f) { lastContact = now; player.penalty += 5; say("Causing a collision: 5 second penalty", 3.5f); }

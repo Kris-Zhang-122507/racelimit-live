@@ -219,13 +219,13 @@ namespace RaceLimit
                 sy2 += 40;
                 // race rules: each one on or off
                 MenuUi.Label(p, x, sy2, 260, "Race rules · tap to turn on or off"); sy2 += 18;
-                string[] rn = { "Formation lap", "Flags & safety car", "Damage", "Clutch start" }; bool[] ro = { RaceSettings.FormationLap, RaceSettings.SafetyCar, RaceSettings.Damage, RaceSettings.ClutchStart };
+                string[] rn = { "Formation lap", "Flags & safety car", "Damage: " + RaceSettings.DamageNames[RaceSettings.Damage], "Clutch start" }; bool[] ro = { RaceSettings.FormationLap, RaceSettings.SafetyCar, RaceSettings.Damage > 0, RaceSettings.ClutchStart };
                 float rx = x;
                 for (int k = 0; k < 4; k++)
                 {
                     if (k == 2) { rx = x; sy2 += 36; }
                     if (MenuUi.Chips(p, rx, sy2, new[] { rn[k] }, ro[k] ? 0 : -1) >= 0)
-                    { if (k == 0) RaceSettings.FormationLap = !ro[k]; else if (k == 1) RaceSettings.SafetyCar = !ro[k]; else if (k == 2) RaceSettings.Damage = !ro[k]; else RaceSettings.ClutchStart = !ro[k]; }
+                    { if (k == 0) RaceSettings.FormationLap = !ro[k]; else if (k == 1) RaceSettings.SafetyCar = !ro[k]; else if (k == 2) RaceSettings.Damage = (RaceSettings.Damage + 1) % 3; else RaceSettings.ClutchStart = !ro[k]; }
                     rx += MenuUi.ChipWidth(p, rn[k]) + 8;
                 }
                 sy2 += 42;
@@ -237,7 +237,7 @@ namespace RaceLimit
             if (!isRace) { MenuUi.Label(p, x, sy2, 200, "Weather"); sy2 += 18; MenuUi.Chips(p, x, sy2, new[] { "Dry", "Rain · coming" }, 0, new[] { true, false }); sy2 += 48; }
             int s = RaceSettings.Session;
             var fct = e != null ? GameData.Circuit(Slug(e)) : null;
-            string about = s == 3 ? "Race: " + RaceSettings.LapsFor(RaceSettings.RaceLaps, fct != null ? fct.raceLaps : 20) + " laps against " + (RaceSettings.GridSize == 0 ? 9 : 19) + " cars, from " + (RaceSettings.GridStart == 0 ? "pole" : RaceSettings.GridStart == 1 ? "the middle of the grid" : "the back") + "." + (RaceSettings.FormationLap ? " A formation lap first, then" : "") + " five red lights" + (RaceSettings.ClutchStart ? ": hold the clutch (" + RLKeys.Names(RLAction.Clutch) + "), let go when they go out." : ", go when they go out.") + (RaceSettings.SafetyCar ? " Yellow flags and the safety car: no overtaking." : "") + (RaceSettings.Damage ? " Hits break the front wing: pit for a new nose." : "") + " Stop in your box for new tyres. Moving early, running wide four times or ramming a car costs 5 seconds."
+            string about = s == 3 ? "Race: " + RaceSettings.LapsFor(RaceSettings.RaceLaps, fct != null ? fct.raceLaps : 20) + " laps against " + (RaceSettings.GridSize == 0 ? 9 : 19) + " cars, from " + (RaceSettings.GridStart == 0 ? "pole" : RaceSettings.GridStart == 1 ? "the middle of the grid" : "the back") + "." + (RaceSettings.FormationLap ? " A formation lap first, then" : "") + " five red lights" + (RaceSettings.ClutchStart ? ": hold the clutch (" + RLKeys.Names(RLAction.Clutch) + "), let go when they go out." : ", go when they go out.") + (RaceSettings.SafetyCar ? " Yellow flags and the safety car: no overtaking." : "") + (RaceSettings.Damage > 0 ? " Hits break the front wing: pit for a new nose." : "") + " Stop in your box for new tyres. Moving early, running wide four times or ramming a car costs 5 seconds."
                 : s == 2 ? "Time trial: you start rolling, 350 m before the line. Every lap starts with a full battery, and your best lap is saved for this circuit and this car."
                 : s == 1 ? "Hot laps: you start rolling, 350 m before the line at 200 km/h. Every lap is timed."
                 : "Practice: you start on the grid. Laps are timed from the line. The pit lane has an 80 km/h limiter.";
