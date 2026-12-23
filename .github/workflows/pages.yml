@@ -21,16 +21,24 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Pack the site in one job and deploy it in another (GitHub's recommended layout). With both in
+  # one job, the deploy sometimes asked for the package a split second after uploading it, before
+  # GitHub had registered it, and failed with "No artifacts named github-pages were found".
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: public
+
   deploy:
+    needs: build
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: public
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
