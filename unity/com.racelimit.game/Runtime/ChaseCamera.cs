@@ -11,7 +11,7 @@ namespace RaceLimit
         public float eyeZ = 0.15f; // the driver's eyes, forward of the car's origin (from the export)
 
         Camera cam;
-        Vector3 smoothPos, smoothFwd;
+        Vector3 smoothFwd; float lead;
         bool init;
         Renderer[] hideInCockpit, cockpitOnly;
 
@@ -48,25 +48,27 @@ namespace RaceLimit
 
             if (view == View.Cockpit || view == View.TCam)
             {
-                Vector3 eye = view == View.Cockpit ? new Vector3(0, 0.83f, eyeZ - 0.14f) : new Vector3(0, 1.2f, eyeZ - 0.62f);
+                Vector3 eye = view == View.Cockpit ? new Vector3(0, 0.84f, eyeZ - 0.1f) : new Vector3(0, 1.2f, eyeZ - 0.62f);
                 transform.position = t.TransformPoint(eye);
-                Vector3 look = t.TransformPoint(view == View.Cockpit ? new Vector3(0, 0.3f, eyeZ + (back ? -14f : 14f)) : new Vector3(0, 0.75f, eyeZ + (back ? -20f : 20f)));
+                Vector3 look = t.TransformPoint(view == View.Cockpit ? new Vector3(0, back ? 0.5f : 0f, eyeZ + (back ? -14f : 14f)) : new Vector3(0, 0.75f, eyeZ + (back ? -20f : 20f)));
                 transform.rotation = Quaternion.LookRotation(look - transform.position, t.up);
-                cam.fieldOfView = view == View.Cockpit ? 66 : 62; cam.nearClipPlane = 0.02f;
+                cam.fieldOfView = view == View.Cockpit ? 60 : 62; cam.nearClipPlane = 0.02f;
                 init = false;
                 return;
             }
-            // chase: behind the car's direction of travel, smoothed, a little lower and closer as it speeds up
-            float dist = view == View.Far ? 9.5f : 6.2f, height = view == View.Far ? 2.9f : 1.85f;
+            // chase: fixed to the car, so it never trails behind (it used to be up to 7 m late at top speed, which made the
+            // steering feel late too). Only the direction it looks from is eased, and it leans a little into the corner.
+            float dist = view == View.Far ? 9.2f : 5.9f, height = view == View.Far ? 2.8f : 1.75f;
             Vector3 fwd = t.forward; fwd.y *= 0.3f; fwd.Normalize();
             if (back) fwd = -fwd;
             float dt = Time.deltaTime;
-            if (!init) { smoothFwd = fwd; init = true; }
-            smoothFwd = Vector3.Slerp(smoothFwd, fwd, 1 - Mathf.Exp(-dt * 6f));
-            Vector3 target = t.position + Vector3.up * height - smoothFwd * dist;
-            smoothPos = init && (smoothPos - target).sqrMagnitude < 400 ? Vector3.Lerp(smoothPos, target, 1 - Mathf.Exp(-dt * 12f)) : target;
-            transform.position = smoothPos;
-            transform.rotation = Quaternion.LookRotation(t.position + Vector3.up * 0.9f + smoothFwd * 5f - smoothPos, Vector3.up);
+            if (!init) { smoothFwd = fwd; lead = 0; init = true; }
+            smoothFwd = Vector3.Slerp(smoothFwd, fwd, 1 - Mathf.Exp(-dt * 11f)).normalized;
+            lead = Mathf.Lerp(lead, back ? 0 : Mathf.Clamp(car.steerAngle * 18f, -4f, 4f), 1 - Mathf.Exp(-dt * 7f));
+            Vector3 aim = Quaternion.AngleAxis(lead, Vector3.up) * smoothFwd;
+            Vector3 from = t.position + Vector3.up * height - smoothFwd * dist;
+            transform.position = from;
+            transform.rotation = Quaternion.LookRotation(t.position + Vector3.up * 0.9f + aim * 5f - from, Vector3.up);
             cam.fieldOfView = 58 + Mathf.Min(10, car.kmh / 3.6f * 0.09f); cam.nearClipPlane = 0.1f;
         }
     }

@@ -28,7 +28,7 @@ namespace UnityEngine
     public struct Color { public float r, g, b, a; public Color(float r, float g, float b, float a = 1) { this.r = r; this.g = g; this.b = b; this.a = a; } public static Color white = new Color(1, 1, 1, 1); }
     public enum TextAnchor { UpperLeft, UpperCenter, UpperRight, MiddleLeft, MiddleCenter, MiddleRight, LowerLeft, LowerCenter, LowerRight }
     public static class Mathf
-    {
+    { public static float SmoothStep(float a, float b, float t) { t = t < 0 ? 0 : t > 1 ? 1 : t; t = t * t * (3 - 2 * t); return a + (b - a) * t; }
         public const float Rad2Deg = 57.29578f; public const float PI = 3.1415927f, Deg2Rad = 0.0174532925f;
         public static float MoveTowards(float a, float b, float d) { return Math.Abs(b - a) <= d ? b : a + Math.Sign(b - a) * d; } public static float Lerp(float a, float b, float t) { return a + (b - a) * Clamp01(t); } public static float Exp(float a) { return (float)Math.Exp(a); } public static float Sqrt(float a) { return (float)Math.Sqrt(a); } public static float Sin(float a) { return (float)Math.Sin(a); } public static float Cos(float a) { return (float)Math.Cos(a); } public static float Sign(float a) { return a >= 0 ? 1 : -1; } public static float Floor(float a) { return (float)Math.Floor(a); } public static int Abs(int a) { return Math.Abs(a); }
         public static float Clamp01(float v) { return v < 0 ? 0 : v > 1 ? 1 : v; } public static float Clamp(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
@@ -65,14 +65,15 @@ namespace UnityEngine
 namespace UnityEngine.SceneManagement { public static class SceneManager { public static void LoadScene(string s) { } public static UnityEngine.AsyncOperation LoadSceneAsync(string s) { return new UnityEngine.AsyncOperation(); } } }
 namespace RaceLimit
 {
-    public class RaceCar { public static string[] CompoundNames = { "Soft", "Medium", "Hard" }; public bool abs, tractionControl, stabilityHelp, autoGears; }
+    public class RaceCar { public static string[] CompoundNames = { "Soft", "Medium", "Hard" }; public bool abs, tractionControl, stabilityHelp, autoGears, lockUps; }
+    public static class RLStudio { public static void Build(UnityEngine.Camera c) { } public static void Paint(TeamInfo t) { } }
     public class CarGarage : UnityEngine.MonoBehaviour { public void Build(int era, string team) { } }
     public enum MusicMood { None, Menu, Garage, Loading, Grid, Pause, Replay, Podium }
     public class RLCore { static RLCore i = new RLCore(); public static RLCore Get() { return i; } public void Music(MusicMood m) { } public void ApplyGraphics() { } public void ApplySound() { } public bool HasMusic { get { return false; } } public int MusicCount { get { return 0; } } }
     public static class RLDayNight { public static bool IsNight(string slug, int t) { if (t == 1) return false; if (t == 2) return true; var f = GameData.Circuit(slug); return f != null && f.night; } }
     public static class RaceSession { public static string Fmt(float t) { if (t < 0) return "–:––.–––"; int m = (int)(t / 60); float s = t - m * 60; return m + ":" + s.ToString("00.000", System.Globalization.CultureInfo.InvariantCulture); } }
     public class ImguiPainter : IMenuPainter
-    {
+    { public int Step(UnityEngine.Rect r, UnityEngine.Rect l) { return 0; } public bool Picture(UnityEngine.Rect r, string n, float a) { return false; } public void Face(UnityEngine.Rect r, DialArt d, bool c) { } public float PixelScale { get { return 1; } }
         public float scale; public float Opacity { get; set; }
         public ImguiPainter(Func<HudFont, UnityEngine.Font> f) { }
         public UnityEngine.Rect ToScreen(UnityEngine.Rect r) { return r; }
@@ -92,5 +93,13 @@ namespace RaceLimit
             public Corner[] corners; public bool hasPit; public float pitLimitFrom, pitLimitTo; public float[] pitX, pitY, pitZ, pitDist, pitWallL, pitWallR;
             public WallRun[] walls; public float carEyeZ, wheelRadius;
         }
+    }
+}
+namespace UnityEngine
+{
+    public struct Color32
+    {
+        public byte r, g, b, a; public Color32(byte r, byte g, byte b, byte a) { this.r = r; this.g = g; this.b = b; this.a = a; } static byte B(float v) { return (byte)System.Math.Round(255 * System.Math.Max(0, System.Math.Min(1, v))); }
+        public static implicit operator Color32(Color c) { return new Color32(B(c.r), B(c.g), B(c.b), B(c.a)); } public static implicit operator Color(Color32 c) { return new Color(c.r / 255f, c.g / 255f, c.b / 255f, c.a / 255f); }
     }
 }

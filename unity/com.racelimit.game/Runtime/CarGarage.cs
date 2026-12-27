@@ -20,7 +20,7 @@ namespace RaceLimit
         [System.NonSerialized] public int era; [System.NonSerialized] public string team;
         public const string ModelName = "RL_Model";
         Transform model, steering; Quaternion steeringRest; float steeringDir = 1f;
-        Renderer screen; RenderTexture screenTex; float screenAt;
+        Renderer screen; float screenAt;
         RaceCar car; RaceSession session; ChaseCamera chase;
         // the 2026 car's numbers, which the other eras are worked out from
         float baseCl, baseClS, baseCd, baseCdS, baseMuF, baseMuRS, baseMuRD; Vector3 baseInertia; bool gotBase;
@@ -136,53 +136,44 @@ namespace RaceLimit
         void LateUpdate()
         {
             if (car != null && applyPerformance) Tyres(car.compound);
+            Dash();
             if (steering != null && car != null) steering.localRotation = steeringRest * Quaternion.Euler(0, 0, steeringSign * steeringDir * car.steerAngle * steeringRatio * Mathf.Rad2Deg);
         }
 
-        // ---- the steering wheel's display, drawn into a texture a few times a second while you can see it ----
-        GUIStyle big, small;
-        void OnGUI()
+        // ---- the steering wheel's display (WheelScreen draws the picture), a few times a second while you can see it ----
+        // The model's own display is hidden and two panes put in the same place on the wheel: the lights, and the screen under
+        // them. They are laid out here in the wheel's own space (the driver looks along its -Z, so their right is its -X),
+        // which is why the picture can't come out turned round or upside down.
+        WheelScreen dash; Texture2D dashTex; GameObject dashGo;
+        const float DashHalf = 0.048f, DashZ = 0.0123f;
+        void Dash()
         {
-            if (!wheelDisplay || screen == null || car == null || Event.current.type != EventType.Repaint) return;
-            if (chase != null && chase.view != ChaseCamera.View.Cockpit) return;
-            if (Time.unscaledTime - screenAt < 0.08f) return;
-            screenAt = Time.unscaledTime;
-            const int W = 256, H = 144;
-            if (screenTex == null)
+            if (!wheelDisplay || steering == null || car == null) return;
+            bool seen = chase == null || chase.view == ChaseCamera.View.Cockpit || chase.view == ChaseCamera.View.TCam; if (!seen || Time.unscaledTime - screenAt < 0.05f) return; screenAt = Time.unscaledTime;
+            if (dash == null) { var f = Resources.Load<TextAsset>("RL_WheelFont"); dash = new WheelScreen(f != null ? f.bytes : null); dashTex = new Texture2D(WheelScreen.W, WheelScreen.H, TextureFormat.RGBA32, true) { name = "RL_WheelScreenTex", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 8 }; }
+            if (dashGo == null)
             {
-                screenTex = new RenderTexture(W, H, 0) { name = "RL_WheelScreenTex" };
-                foreach (var p in TexProps) if (screen.material.HasProperty(p)) screen.material.SetTexture(p, screenTex);
-                foreach (var p in ColProps) if (screen.material.HasProperty(p)) screen.material.SetColor(p, Color.white);
-                big = new GUIStyle(GUI.skin.label) { fontSize = 84, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
-                small = new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+                if (screen != null) screen.enabled = false;
+                dashGo = new GameObject("Wheel display"); dashGo.transform.SetParent(steering, false); dashGo.layer = gameObject.layer; var m = new Mesh { name = "Wheel display" };
+                // (which way is the driver's right, and which way the wheel faces, worked out from the car itself)
+                Vector3 right = steering.InverseTransformDirection(transform.right), back = steering.InverseTransformDirection(-transform.forward);
+                float r = right.x < 0 ? -DashHalf : DashHalf, l = -r, face = back.z < 0 ? -1 : 1, v = 1 - WheelScreen.LightsShare, y0 = 0.001f, y1 = 0.057f, y2 = 0.063f, y3 = 0.069f, z = DashZ * face;
+                m.vertices = new[] { new Vector3(l, y0, z), new Vector3(r, y0, z), new Vector3(r, y1, z), new Vector3(l, y1, z), new Vector3(l, y2, z), new Vector3(r, y2, z), new Vector3(r, y3, z), new Vector3(l, y3, z) };
+                m.uv = new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, v), new Vector2(0, v), new Vector2(0, v), new Vector2(1, v), new Vector2(1, 1), new Vector2(0, 1) };
+                var N = new Vector3(0, 0, face); m.normals = new[] { N, N, N, N, N, N, N, N };
+                m.triangles = new[] { 0, 2, 1, 0, 3, 2, 4, 6, 5, 4, 7, 6, 0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7 }; // (both sides, so it shows whatever the shader does)
+                dashGo.AddComponent<MeshFilter>().sharedMesh = m; var rd = dashGo.AddComponent<MeshRenderer>(); rd.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; rd.receiveShadows = false;
+                var sh = Shader.Find("Universal Render Pipeline/Unlit"); if (sh == null) sh = Shader.Find("Unlit/Texture"); var mt = new Material(sh) { name = "RL wheel display" };
+                foreach (var p in new[] { "_BaseMap", "_MainTex" }) if (mt.HasProperty(p)) mt.SetTexture(p, dashTex);
+                if (mt.HasProperty("_Cull")) mt.SetFloat("_Cull", 0); rd.sharedMaterial = mt;
             }
-            var prev = RenderTexture.active; RenderTexture.active = screenTex;
-            GL.PushMatrix(); GL.LoadPixelMatrix(0, W, H, 0);
-            GL.Clear(true, true, new Color(0.03f, 0.035f, 0.05f, 1));
-            // rev lights along the top: green, red, then blue at the limiter
-            float rev = Mathf.InverseLerp(9000, 12300, car.rpm);
-            for (int i = 0; i < 12; i++)
-            {
-                bool on = rev > i / 12f; Color c = i < 5 ? new Color(0.2f, 0.9f, 0.4f) : i < 9 ? new Color(1f, 0.25f, 0.2f) : new Color(0.3f, 0.5f, 1f);
-                GUI.DrawTexture(new Rect(8 + i * 20, 6, 16, 10), Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, on ? c : new Color(0.13f, 0.15f, 0.19f), 0, 3);
-            }
-            big.normal.textColor = new Color(1f, 0.71f, 0.28f);
-            GUI.Label(new Rect(78, 18, 100, 96), car.reverse ? "R" : car.gear.ToString(), big);
-            small.normal.textColor = Color.white; small.alignment = TextAnchor.MiddleLeft;
-            GUI.Label(new Rect(10, 30, 80, 28), Mathf.RoundToInt(car.kmh).ToString(), small);
-            small.normal.textColor = new Color(0.55f, 0.6f, 0.68f); small.fontSize = 12; GUI.Label(new Rect(10, 54, 80, 18), "KM/H", small);
-            // the battery
-            float soc = car.batteryJ > 0 ? car.ers / car.batteryJ : 0;
-            small.fontSize = 22; small.alignment = TextAnchor.MiddleRight; small.normal.textColor = new Color(0.25f, 0.85f, 0.45f);
-            GUI.Label(new Rect(166, 30, 80, 28), car.pErsBoost > 1 ? Mathf.RoundToInt(soc * 100) + "%" : "", small);
-            small.normal.textColor = new Color(0.55f, 0.6f, 0.68f); small.fontSize = 12; GUI.Label(new Rect(166, 54, 80, 18), car.pErsBoost > 1 ? "BATT" : "", small);
-            // the delta to your best lap
-            small.fontSize = 22; small.alignment = TextAnchor.MiddleCenter;
-            if (session != null && session.hasDelta) { small.normal.textColor = session.delta <= 0 ? new Color(0.25f, 0.85f, 0.45f) : new Color(1f, 0.36f, 0.36f); GUI.Label(new Rect(0, 110, W, 28), (session.delta <= 0 ? "−" : "+") + Mathf.Abs(session.delta).ToString("0.00"), small); }
-            else if (car.pitLimiter) { small.normal.textColor = new Color(0.4f, 0.65f, 1f); GUI.Label(new Rect(0, 110, W, 28), "PIT LIMITER", small); }
-            GL.PopMatrix(); RenderTexture.active = prev;
+            var d = new WheelScreen.Data { rpm = car.rpm, shiftRpm = car.shiftRpm, kmh = car.kmh, wear = car.wear, compound = car.compound, bias = car.brakeBias * 100, wingsOpen = car.straightMode, limiter = car.pitLimiter,
+                gear = car.reverse ? "R" : car.kmh < 1.8f && car.throttle < 0.05f ? "N" : car.gear.ToString(), hasBattery = car.pErsBoost > 1, battery = car.batteryJ > 0 ? car.ers / car.batteryJ : 0,
+                overtake = car.overtake, clipping = car.clipping, deploying = car.deploying && car.deployW > 1000, charging = car.harvesting && car.harvestW_now > 1000, lapTime = "0:00.000" };
+            if (session != null) { d.lap = session.lap; d.lapTime = RaceSession.Fmt(session.running ? session.lapTime : 0); d.hasDelta = session.hasDelta; d.delta = session.delta; d.pit = session.onPit; }
+            dash.Draw(d); dashTex.SetPixels32(dash.px); dashTex.Apply(true);
         }
 
-        void OnDestroy() { if (screenTex != null) screenTex.Release(); }
+        void OnDestroy() { if (dashTex != null) Destroy(dashTex); }
     }
 }

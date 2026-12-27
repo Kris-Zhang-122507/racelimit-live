@@ -99,6 +99,22 @@ public static class Program
             Make(); inp.brake = 1; Step(1f, (t) => { if (inp.brake > 0 && Kmh < -0.5f) inp.brake = 0.2f; return false; }); rb.linearVelocity = Vector3.zero; inp.throttle = 0; inp.brake = 0; Step(0.3f); var q0 = car.transform.position; Step(5f); Console.WriteLine(string.Format("PARKED   slope {0:0.00}: moved {1:0.00} m in 5 s with no pedals", sl, Vector3.Distance(q0, car.transform.position)));
         }
         Physics.ground = (x, z) => 0f;
+        // 13. how quickly the car answers the steering: time from pressing the key to 63 % and 90 % of the turning it settles at
+        foreach (var ana in new[] { false, true }) foreach (var v1 in new[] { 80f, 150f, 230f, 290f })
+        {
+            Make(); rb.linearVelocity = new Vector3(0, 0, v1 / 3.6f); car.gear = v1 > 250 ? 7 : v1 > 180 ? 5 : 3; Step(0.4f); inp.analog = ana; inp.steer = 1; T = 0; var log = new System.Collections.Generic.List<float>(); float slipMax = 0;
+            Step(1.5f, (t) => { inp.throttle = Mathf.Clamp((v1 - Kmh) * 0.2f, 0, 1); log.Add(car.transform.InverseTransformDirection(rb.angularVelocity).y); var lv = car.transform.InverseTransformDirection(rb.linearVelocity); slipMax = Math.Max(slipMax, (float)Math.Abs(Math.Atan2(lv.x, Math.Max(1, lv.z)))); return false; });
+            float end = 0; for (int i = log.Count - 60; i < log.Count; i++) end += log[i] / 60; float dt = Time.fixedDeltaTime, t63 = log.FindIndex(y => y > 0.63f * end) * dt, t90 = log.FindIndex(y => y > 0.9f * end) * dt; float pk = 0; foreach (var y in log) pk = Math.Max(pk, y);
+            Console.WriteLine(string.Format("RESPONSE {0,-8} {1,3} km/h: 63% in {2:0.00} s, 90% in {3:0.00} s, turning {4:0.00} rad/s (peak {5:0.00}), {6:0.00} g, slide {7:0.0} deg", ana ? "analog" : "keyboard", v1, t63, t90, end, pk, end * Kmh / 3.6f / 9.81f, slipMax * 57.3));
+        }
+        // 14. brakes held AND full steering (what most people do into a corner): how far round does it get in the first second or two?
+        foreach (var ab in new[] { true, false }) foreach (var ana in new[] { false, true }) foreach (var v1 in new[] { 280f, 180f, 110f })
+        {
+            Make(ab); car.abs = ab; rb.linearVelocity = new Vector3(0, 0, v1 / 3.6f); car.gear = v1 > 250 ? 7 : v1 > 150 ? 5 : 3; Step(0.3f); inp.analog = ana; inp.brake = 1; Step(0.25f); inp.steer = 1; T = 0; float yaw0 = (float)Math.Atan2(car.transform.forward.x, car.transform.forward.z), h1 = 0, endV = 0, lk = 0; bool spunB = false;
+            Step(1.0f, (t) => { var lv = car.transform.InverseTransformDirection(rb.linearVelocity); if (Math.Abs(Math.Atan2(lv.x, Math.Max(1, lv.z))) > 0.5) spunB = true; if (car.lockFront || car.lockRear) lk += Time.fixedDeltaTime; return Kmh < 25; });
+            h1 = ((float)Math.Atan2(rb.linearVelocity.x, rb.linearVelocity.z) - yaw0) * 57.3f; endV = Kmh;
+            Console.WriteLine(string.Format("TURN+BRK abs {0,-5} {1,-8} from {2}: path turned {3:0} deg in {4:0.0} s, now {5:0} km/h, locked {6:0.00} s{7}", ab, ana ? "analog" : "keyboard", v1, h1, T, endV, lk, spunB ? "  SPUN" : ""));
+        }
         // 11. held on the grid with W pressed: revs, doesn't move
         { Make(); Step(0.5f); car.holdForLaunch = true; var q0 = car.transform.position; inp.throttle = 1; float hi = 0; Step(2f, (t) => { hi = Math.Max(hi, car.rpm); return false; }); Console.WriteLine(string.Format("REVS     held with W: up to {0:0} rpm, moved {1:0.000} m", hi, Vector3.Distance(q0, car.transform.position))); inp.throttle = 0; Step(2f); Console.WriteLine(string.Format("         let go: {0:0} rpm", car.rpm)); }
         // 12. braking and turning with and without ABS, keyboard and analog: can it still steer, how long does it take

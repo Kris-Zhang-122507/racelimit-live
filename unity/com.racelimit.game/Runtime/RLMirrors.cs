@@ -61,10 +61,14 @@ namespace RaceLimit
             var go = new GameObject(name); go.transform.SetParent(transform, false); go.transform.localPosition = at; go.layer = gameObject.layer;
             float w = size.x / 2, h = size.y / 2; var mesh = new Mesh { name = name };
             // (seen from behind: the camera looks back, so its right is the car's left, which a mirror shows on the left)
-            mesh.vertices = new[] { new Vector3(-w, -h, 0), new Vector3(-w, h, 0), new Vector3(w, h, 0), new Vector3(w, -h, 0) };
-            mesh.uv = new[] { new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1), new Vector2(0, 0) };
-            mesh.normals = new[] { Vector3.back, Vector3.back, Vector3.back, Vector3.back };
-            mesh.triangles = new[] { 0, 1, 2, 0, 2, 3 };
+            // the same rounded outline as the housing round it (car.js, mirrorGlass)
+            const int N = 48; var v = new Vector3[N + 1]; var uv = new Vector2[N + 1]; var nm = new Vector3[N + 1]; var tri = new int[N * 3]; uv[0] = new Vector2(0.5f, 0.5f); nm[0] = Vector3.back;
+            for (int k = 0; k < N; k++)
+            {
+                float a = -k * Mathf.PI * 2 / N, c = Mathf.Cos(a), s = Mathf.Sin(a), x = Mathf.Sign(c) * Mathf.Sqrt(Mathf.Abs(c)), y = Mathf.Sign(s) * Mathf.Sqrt(Mathf.Abs(s));
+                v[k + 1] = new Vector3(x * w, y * h, 0); uv[k + 1] = new Vector2(0.5f - x / 2, 0.5f + y / 2); nm[k + 1] = Vector3.back; tri[k * 3] = 0; tri[k * 3 + 1] = k + 1; tri[k * 3 + 2] = (k + 1) % N + 1;
+            }
+            mesh.vertices = v; mesh.uv = uv; mesh.normals = nm; mesh.triangles = tri;
             go.AddComponent<MeshFilter>().sharedMesh = mesh; var r = go.AddComponent<MeshRenderer>();
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
             var sh = Shader.Find("Universal Render Pipeline/Unlit"); if (sh == null) sh = Shader.Find("Unlit/Texture");

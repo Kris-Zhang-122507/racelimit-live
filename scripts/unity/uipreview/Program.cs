@@ -18,8 +18,8 @@ class Svg : IMenuPainter
             return;
         } sb.AppendFormat(CI, "<rect x='{0}' y='{1}' width='{2}' height='{3}' rx='{4}' fill='{5}' fill-opacity='{6:0.###}'/>\n", F(r.x), F(r.y), F(r.width), F(r.height), F(Math.Min(rad, Math.Min(r.width, r.height) / 2)), C(c), Al(c)); }
     public void Border(Rect r, Color c, float rad, float w) { sb.AppendFormat(CI, "<rect x='{0}' y='{1}' width='{2}' height='{3}' rx='{4}' fill='none' stroke='{5}' stroke-opacity='{6:0.###}' stroke-width='{7}'/>\n", F(r.x + w / 2), F(r.y + w / 2), F(r.width - w), F(r.height - w), F(rad), C(c), Al(c), F(w)); }
-    static string Fam(HudFont f) { return f == HudFont.JB600 ? "JB" : f == HudFont.BC700 ? "BC" : "B"; }
-    static int Wt(HudFont f) { return f == HudFont.B500 ? 500 : f == HudFont.B600 || f == HudFont.JB600 ? 600 : 700; }
+    static string Fam(HudFont f) { return f == HudFont.X800 ? "SX" : f == HudFont.BC700 ? "SC" : "S"; }
+    static int Wt(HudFont f) { return f == HudFont.B500 ? 500 : f == HudFont.B600 ? 600 : f == HudFont.X800 ? 800 : 700; }
     static System.Collections.Generic.Dictionary<string, float> adv; // (metrics.txt, from metrics.py)
     public float Width(string s, HudFont f, float size)
     {
@@ -42,29 +42,44 @@ class Svg : IMenuPainter
         sb.AppendFormat(CI, "<text x='{0}' y='{1}' font-family='{2}' font-weight='{3}' font-size='{4}' fill='{5}' fill-opacity='{6:0.###}' text-anchor='{7}' dominant-baseline='central'>{8}</text>\n", F(x), F(r.y + r.height / 2), Fam(f), Wt(f), F(size), C(c), Al(c), anchor, Esc(s));
     }
     static string Esc(string s) { return s.Replace("&", "&amp;").Replace("<", "&lt;"); }
-    public bool Hover(Rect r) { return false; } public bool Hit(Rect r) { return false; }
+    public bool Hover(Rect r) { return Lit != null && Mathf.Abs(r.x - Lit.Value.x) < 2 && Mathf.Abs(r.y - Lit.Value.y) < 2; } public bool Hit(Rect r) { return false; } public int Step(Rect r, Rect less) { return 0; }
+    public static Rect? Lit; // (the box to show as the one you're on)
+    public static string Pictures; // (the folder of RL_Ui)
+    public bool Picture(Rect r, string name, float alpha) { string f = Path.Combine(Pictures ?? "", name); f = File.Exists(f + ".jpg") ? f + ".jpg" : File.Exists(f + ".png") ? f + ".png" : null; if (f == null) return false; sb.AppendFormat(CI, "<clipPath id='q{0}'><rect x='{1}' y='{2}' width='{3}' height='{4}'/></clipPath><image xlink:href='file://{5}' x='{1}' y='{2}' width='{3}' height='{4}' preserveAspectRatio='xMidYMid slice' opacity='{6:0.###}' clip-path='url(#q{0})'/>\n", clips++, F(r.x), F(r.y), F(r.width), F(r.height), f, alpha * Opacity); return true; }
+    public float PixelScale { get { return 2.5f; } }
+    public void Face(Rect r, DialArt art, bool changed) { sb.AppendFormat(CI, "<image xlink:href='data:image/png;base64,{0}' x='{1}' y='{2}' width='{3}' height='{4}'/>\n", Convert.ToBase64String(Png(art.px, art.n)), F(r.x), F(r.y), F(r.width), F(r.height)); }
+    static byte[] Png(Color32[] px, int n)
+    {
+        var raw = new byte[n * (n * 4 + 1)]; for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) { var c = px[(n - 1 - y) * n + x]; int o = y * (n * 4 + 1) + 1 + x * 4; raw[o] = c.r; raw[o + 1] = c.g; raw[o + 2] = c.b; raw[o + 3] = c.a; }
+        var z = new MemoryStream(); z.WriteByte(0x78); z.WriteByte(1); using (var d = new System.IO.Compression.DeflateStream(z, System.IO.Compression.CompressionMode.Compress, true)) d.Write(raw, 0, raw.Length); uint a = 1, b = 0; foreach (var v in raw) { a = (a + v) % 65521; b = (b + a) % 65521; } Be(z, b << 16 | a);
+        var f = new MemoryStream(); f.Write(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }, 0, 8); var h = new MemoryStream(); Be(h, (uint)n); Be(h, (uint)n); h.Write(new byte[] { 8, 6, 0, 0, 0 }, 0, 5); Chunk(f, "IHDR", h.ToArray()); Chunk(f, "IDAT", z.ToArray()); Chunk(f, "IEND", new byte[0]); return f.ToArray();
+    }
+    static void Be(Stream s, uint v) { s.WriteByte((byte)(v >> 24)); s.WriteByte((byte)(v >> 16)); s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
+    static void Chunk(Stream s, string t, byte[] d) { Be(s, (uint)d.Length); var q = new byte[4 + d.Length]; Encoding.ASCII.GetBytes(t, 0, 4, q, 0); d.CopyTo(q, 4); s.Write(q, 0, q.Length); uint c = 0xFFFFFFFF; foreach (var b in q) { c ^= b; for (int i = 0; i < 8; i++) c = (c & 1) != 0 ? c >> 1 ^ 0xEDB88320 : c >> 1; } Be(s, ~c); }
     public void Map(Rect r, HudMap m)
     {
         float k = r.width / 200f; Func<Vector2, string> P = (v) => F(r.x + v.x * k) + "," + F(r.y + v.y * k);
         Action<Vector2[], string, float> Path = (pts, col, w) => { var d = new StringBuilder(); for (int i = 0; i < pts.Length; i++) d.Append(i == 0 ? "M" : "L").Append(P(pts[i])); sb.AppendFormat(CI, "<path d='{0}' fill='none' stroke='{1}' stroke-width='{2}' stroke-linejoin='round' stroke-linecap='round'/>\n", d, col, F(w * k)); };
+        if (m.plain) { Path(m.lap, C(m.ink), 5.4f); return; }
         if (m.pit != null) Path(m.pit, "#8E8C86", 2); Path(m.lap, "#0E0F11", 8.5f);
         if (m.segs != null) for (int s = 0; s < m.segs.Length; s++) Path(m.segs[s], m.segState[s] == 1 ? "#FF8A1F" : m.segState[s] == 2 ? "#4C9BFF" : "#F4F2EE", 3.4f); else Path(m.lap, "#F4F2EE", 3.4f);
         if (!m.showCar) return;
         for (int i = 0; i < m.others; i++) sb.AppendFormat(CI, "<circle cx='{0}' cy='{1}' r='{2}' fill='{3}' stroke='#0B0D12' stroke-width='{4}'/>\n", F(r.x + m.otherPos[i].x * k), F(r.y + m.otherPos[i].y * k), F(3.6f * k), C(m.otherCol[i]), F(1.2f * k));
-        sb.AppendFormat(CI, "<circle cx='{0}' cy='{1}' r='{2}' fill='#FF7414' stroke='#F4F2EE' stroke-width='{3}'/>\n", F(r.x + m.car.x * k), F(r.y + m.car.y * k), F(5.2f * k), F(1.6f * k));
+        sb.AppendFormat(CI, "<circle cx='{0}' cy='{1}' r='{2}' fill='#FFA51F' stroke='#F4F2EE' stroke-width='{3}'/>\n", F(r.x + m.car.x * k), F(r.y + m.car.y * k), F(5.2f * k), F(1.6f * k));
     }
 }
 
 
 static class Program
 {
+    static string Pic(string f) { return File.Exists(f) ? "data:image/jpeg;base64," + Convert.ToBase64String(File.ReadAllBytes(f)) : null; }
     static float[] Arr(string j, string k) { var m = Regex.Match(j, "\"" + k + "\":\\[([^\\]]*)\\]"); var p = m.Groups[1].Value.Split(','); var a = new float[p.Length]; for (int i = 0; i < p.Length; i++) a[i] = float.Parse(p[i], CultureInfo.InvariantCulture); return a; }
     static string Str(string j, string k) { var m = Regex.Match(j, "\"" + k + "\":\"([^\"]*)\""); return m.Success ? Regex.Unescape(m.Groups[1].Value) : ""; }
     // args: the Tracks folder, the output prefix, [width height]
     static void Main(string[] args)
     {
+        Svg.Pictures = Path.Combine(Path.GetFullPath(args[0]), "../Runtime/Resources/RL_Ui");
         float W = args.Length > 3 ? float.Parse(args[2], CultureInfo.InvariantCulture) : 1440, H = args.Length > 3 ? float.Parse(args[3], CultureInfo.InvariantCulture) : 860;
-        if (File.Exists("car.png")) Svg.CarPicture = "data:image/png;base64," + Convert.ToBase64String(File.ReadAllBytes("car.png"));
         var entries = new System.Collections.Generic.List<TrackEntry>();
         foreach (var dir in Directory.GetDirectories(args[0]))
         {
@@ -80,13 +95,13 @@ static class Program
         entries.Add(mine);
         var list = new TrackList { tracks = entries.ToArray() };
         Array.Sort(list.tracks, (a, b) => { int c = GameData.CircuitOrder(a.kind == "Track Builder" ? "" : a.slug).CompareTo(GameData.CircuitOrder(b.kind == "Track Builder" ? "" : b.slug)); return c != 0 ? c : string.CompareOrdinal(a.name, b.name); });
-        // what's "saved": Spa, a 2017 car in VORTEX colours, a couple of best laps
-        PlayerPrefs.SetInt("RaceLimit.era", 2017); PlayerPrefs.SetString("RaceLimit.team", "VORTEX"); PlayerPrefs.SetInt("RaceLimit.session", 3); PlayerPrefs.SetString("RaceLimit.lastTrack", "RaceLimit Spa");
+        // what's "saved": Spa, a 2026 car (TEAM=VORTEX for another team's colours), a couple of best laps
+        PlayerPrefs.SetInt("RaceLimit.era", 2026); PlayerPrefs.SetString("RaceLimit.team", Environment.GetEnvironmentVariable("TEAM") ?? "RACELIMIT"); MenuUi.Dress(GameData.Team(RaceSettings.Team)); PlayerPrefs.SetInt("RaceLimit.session", 3); PlayerPrefs.SetString("RaceLimit.lastTrack", "RaceLimit Spa");
         PlayerPrefs.SetFloat(RaceSettings.BestKey("spa-francorchamps", 2017, true), 104.812f); PlayerPrefs.SetFloat(RaceSettings.BestKey("spa-francorchamps", 2026, false), 107.433f);
         var menu = new MainMenu(); var t = typeof(MainMenu); var bf = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
         t.GetField("tracks", bf).SetValue(menu, list);
         var maps = new HudMap[list.tracks.Length]; int pick = 0;
-        for (int i = 0; i < maps.Length; i++) { maps[i] = TrackRegistry.MapOf(list.tracks[i]); if (list.tracks[i].slug == "spa-francorchamps") pick = i; }
+        for (int i = 0; i < maps.Length; i++) { maps[i] = TrackRegistry.MapOf(list.tracks[i]); maps[i].plain = true; maps[i].ink = MenuUi.Text; if (list.tracks[i].slug == "spa-francorchamps") pick = i; }
         t.GetField("maps", bf).SetValue(menu, maps); t.GetField("pick", bf).SetValue(menu, pick);
         t.GetField("loadingTrack", bf).SetValue(menu, list.tracks[pick]); t.GetField("loadingMap", bf).SetValue(menu, maps[pick]); t.GetField("tip", bf).SetValue(menu, GameData.Tips[3]);
         t.GetField("loading", bf).SetValue(menu, new AsyncOperation());
@@ -94,21 +109,31 @@ static class Program
         foreach (var sc in screens)
         {
             string name = sc.Split(':')[0]; if (sc.Contains(":")) t.GetField("tab", bf).SetValue(menu, int.Parse(sc.Split(':')[1]));
+            Svg.CarPicture = Pic(name == "Cars" ? "car-mid.jpg" : "car.jpg"); MenuUi.RowH = 42; Svg.Lit = LitFor(sc, W, H);
             var p = new Svg(); t.GetField("p", bf).SetValue(menu, p);
             p.Fill(new Rect(0, 0, W, H), MenuUi.Bg, 0);
             t.GetMethod(name, bf).Invoke(menu, new object[] { W, H });
             File.WriteAllText(args[1] + "-" + sc.Replace(":", "") + ".svg", "<svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='" + W + "' height='" + H + "' viewBox='0 0 " + W + " " + H + "'>\n" + p.sb + "</svg>", new UTF8Encoding(false));
         }
-        Driving(maps[pick], W, H, args[1], "practice"); Driving(maps[pick], W, H, args[1], "race"); Driving(maps[pick], W, H, args[1], "sc"); Driving(maps[pick], W, H, args[1], "lights"); Driving(maps[pick], W, H, args[1], "results"); Driving(maps[pick], W, H, args[1], "simple");
+        Driving(maps[pick], W, H, args[1], "practice"); Driving(maps[pick], W, H, args[1], "race"); Driving(maps[pick], W, H, args[1], "sc"); Driving(maps[pick], W, H, args[1], "lights"); Driving(maps[pick], W, H, args[1], "results"); Driving(maps[pick], W, H, args[1], "simple"); for (int i = 0; i < 4; i++) Dials(args[1], i);
     }
 
     // the display while driving, and the race's own part of it, over a picture (drive.jpg), with a race that's really been run
+    // which box is lit in each picture
+    static Rect? LitFor(string sc, float W, float H) { string v = Environment.GetEnvironmentVariable("LIT_" + sc.Replace(":", "")); if (v == null) return null; var q = v.Split(','); return new Rect(float.Parse(q[0], CultureInfo.InvariantCulture), float.Parse(q[1], CultureInfo.InvariantCulture), 1, 1); }
+    // the four speedometers, each at middling revs and with the shift lights on
+    static void Dials(string prefix, int style)
+    {
+        var p = new Svg(); p.sb.Append("<image xlink:href='drive.jpg' width='960' height='540' preserveAspectRatio='xMidYMid slice'/>");
+        for (int i = 0; i < 2; i++) HudLayout.Speedometer(p, new HudState { rpm = i == 0 ? 9700 : 11900, throttle = i == 0 ? 0.7f : 1, brake = 0, soc = i == 0 ? 0.64f : 0.41f, battPct = i == 0 ? "64%" : "41%", barCls = i == 0 ? 0 : 1, gear = i == 0 ? "5" : "7", speed = i == 0 ? "214" : "301" }, i == 0 ? 440 : 920, 390, style);
+        File.WriteAllText(prefix + "-dial" + style + ".svg", "<svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='1536' height='864' viewBox='0 0 960 540'>\n" + p.sb + "</svg>", new UTF8Encoding(false));
+    }
     static void Driving(HudMap lap, float W, float H, string prefix, string what)
     {
-        var map = new HudMap { lap = lap.lap, pit = lap.pit, start = lap.start }; int n = lap.lap.Length, S = 60; map.segs = new Vector2[S][]; map.segState = new sbyte[S];
+        Svg.Lit = null; MenuUi.RowH = 42; var map = new HudMap { lap = lap.lap, pit = lap.pit, start = lap.start }; int n = lap.lap.Length, S = 60; map.segs = new Vector2[S][]; map.segState = new sbyte[S];
         for (int s = 0; s < S; s++) { var q = new System.Collections.Generic.List<Vector2>(); for (int i = s * (n - 1) / S; i <= (s + 1) * (n - 1) / S; i++) q.Add(lap.lap[i]); map.segs[s] = q.ToArray(); map.segState[s] = (sbyte)(s % 9 < 4 ? 1 : s % 9 < 6 ? 2 : 0); }
         map.car = lap.lap[n * 3 / 10]; bool race = what != "practice" && what != "simple";
-        var st = new HudState { simple = what == "simple", race = race, map = map, circuit = "Spa", lapLabel = "Lap 3", cur = "0:41.207", delta = "−0.21", deltaCls = 1, last = "1:47.912", best = "1:46.530", pred = "1:46.320", progress = 0.3f, nextName = "T5 Les Combes", nextDist = "320 m",
+        int dial; int.TryParse(Environment.GetEnvironmentVariable("DIAL") ?? "0", out dial); var st = new HudState { dial = dial, simple = what == "simple", race = race, map = map, circuit = "Spa", lapLabel = "Lap 3", cur = "0:41.207", delta = "−0.21", deltaCls = 1, last = "1:47.912", best = "1:46.530", pred = "1:46.320", progress = 0.3f, nextName = "T5 Les Combes", nextDist = "320 m",
             rpm = 11000, throttle = 0.9f, brake = 0, soc = 0.64f, battPct = "64%", mode = "Deploy", modeKw = "+260 kW", lapEnergy = "This lap: 1.8 out, 1.2 MJ in", barCls = 1, gear = "7", speed = "301", rpmText = "11,000", delta2 = "−0.214", delta2Cls = 1, bias = "62.0%", top = "318 km/h", overtake = "Ready", overtakeCls = 1, tyreSub = "38% worn", wear = 0.38f, compound = 1,
             hint = "W throttle, S brake\nA D steer, E / Q gears\nSpace overtake, C camera\nR back on the track, Esc pause", hintAlpha = what == "practice" ? 1 : 0 };
         st.secTimes = new[] { "31.884", "––.–––", "––.–––" }; st.secCls = new[] { 1, 0, 0 }; st.tyres = new[] { "TRK", "TRK", "TRK", "KERB" }; st.tyreCls = new[] { 1, 1, 1, 2 }; st.tc = 1; st.sc = 2;
@@ -120,12 +145,12 @@ static class Program
         {
             var g = new RaceLogic { L = 7004, N = 7, half = 7, line = new float[7], vline = new[] { 80f, 80f, 80f, 80f, 80f, 80f, 80f }, wallL = new float[7], wallR = new float[7], laps = 10 }; g.cornerS = new float[0]; g.say = (t, s) => { };
             string[] codes = { "KAI", "ROS", "VEL", "MAR", "KES", "TRE", "NOV", "AST", "AXI", "OMR", "HAL", "CYO", "VOR", "TEX", "ORB", "ITA", "MER", "IDA", "BRA", "VOX" };
-            for (int k = 0; k < 20; k++) { var c = new RaceLogic.Car { code = k == 6 ? "YOU" : codes[k], team = GameData.Teams[k / 2].name, teamIdx = k / 2, isPlayer = k == 6, skill = 0.9f }; g.cars.Add(c); if (c.isPlayer) g.player = c; }
+            for (int k = 0; k < 20; k++) { var c = new RaceLogic.Car { code = k == 6 ? "YOU" : codes[k], team = GameData.Teams[k == 6 ? 0 : k == 0 ? 3 : k / 2].name, teamIdx = k == 6 ? 0 : k == 0 ? 3 : k / 2, isPlayer = k == 6, skill = 0.9f }; g.cars.Add(c); if (c.isPlayer) g.player = c; }
             g.Begin(); g.phase = what == "lights" ? RaceLogic.Phase.Lights : RaceLogic.Phase.Racing; g.lightsOn = 3; g.formation = true;
             for (int k = 0; k < 20; k++) { var c = g.cars[k]; c.s = 7004 * 3.3f - k * 95 - (k % 4) * 22; c.v = 70; c.lapsDone = 3; c.compound = k % 3; c.bestLap = 106.4f + k * 0.13f; c.stops = k % 2; if (k == 9) c.inPit = true; if (k == 19) { c.retired = true; c.s = 7004; } if (k == 12) c.penalty = 5; }
             if (what == "sc") { g.control = RaceLogic.Control.SafetyCar; g.player.penalty = 5; }
             if (what == "results") foreach (var c in g.cars) if (!c.retired) { c.finished = true; c.finishTime = 1068 + (7004 * 3.3f - c.s) / 70f; }
-            g.Order(); v = new DirectorView { logic = g, playerPos = g.PositionOf(g.player), fieldSize = 20 }; v.track.length = 7004; v.track.data = new TrackInfo.Data { name = "Spa-Francorchamps" }; if (what == "results") v.finishedAt = 1;
+            g.Order(); v = new DirectorView { logic = g, playerPos = g.PositionOf(g.player), fieldSize = 20 }; v.track.length = 7004; v.track.data = new TrackInfo.Data { name = "Spa-Francorchamps", slug = "spa-francorchamps" }; if (what == "results") v.finishedAt = 1;
             for (int k = 0; k < 20; k++) { map.otherPos[k] = lap.lap[(n * 3 / 10 + k * 3 + n) % n]; map.otherCol[k] = GameData.Teams[k / 2].body; } map.others = 20;
         }
         HudLayout.Draw(p, st, W, H); if (v != null) { v.Top(p, W, H); v.Tower(p, H); if (what == "results") v.Results(p, W, H); }

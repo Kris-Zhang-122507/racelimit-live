@@ -30,7 +30,7 @@ namespace RaceLimit
             if (car == null) car = FindAnyObjectByType<RaceCar>();
             startT = Time.unscaledTime;
             hudSize = RaceSettings.HudScale; full = RaceSettings.FullHud;
-            painter = new ImguiPainter((f) => FontFor(f));
+            painter = new ImguiPainter((f) => FontFor(f)); MenuUi.Dress(GameData.Team(RaceSettings.Team));
             st.hint = RLKeys.Names(RLAction.Throttle) + " throttle, " + RLKeys.Names(RLAction.Brake) + " brake\n" + RLKeys.Names(RLAction.Left) + " " + RLKeys.Names(RLAction.Right) + " steer, " + RLKeys.Names(RLAction.GearUp) + " / " + RLKeys.Names(RLAction.GearDown) + " gears\n" + RLKeys.Names(RLAction.Boost) + " overtake, " + RLKeys.Names(RLAction.Camera) + " camera\n" + RLKeys.Names(RLAction.Reset) + " back on the track, " + RLKeys.Names(RLAction.Pause) + " pause";
         }
 
@@ -89,7 +89,7 @@ namespace RaceLimit
 
         public Font FontFor(HudFont f)
         {
-            switch (f) { case HudFont.B500: return barlow500; case HudFont.B600: return barlow600; case HudFont.B700: return barlow700; case HudFont.BC700: return barlowCondensed700; default: return jetBrainsMono600; }
+            return RLFonts.For(f, f == HudFont.B500 ? barlow500 : f == HudFont.B600 ? barlow600 : f == HudFont.B700 || f == HudFont.X800 ? barlow700 : f == HudFont.BC700 ? barlowCondensed700 : jetBrainsMono600);
         }
 
         static string Signed(float d, int dp) { return (d >= 0 ? "+" : "−") + Mathf.Abs(d).ToString(dp == 3 ? "0.000" : dp == 2 ? "0.00" : "0.0"); }
@@ -101,7 +101,7 @@ namespace RaceLimit
         void Fill()
         {
             var s = session; var c = car;
-            st.simple = !full; st.paused = s.paused;
+            st.simple = !full; st.dial = RaceSettings.Dial; st.paused = s.paused;
             // timing
             st.lapLabel = s.running ? "Lap " + s.lap : "Out lap"; st.race = s.race != null; st.invalid = s.lapInvalid;
             st.cur = RaceSession.Fmt(s.running ? s.lapTime : 0); st.last = RaceSession.Fmt(s.lastLap); st.best = RaceSession.Fmt(s.bestLap);
@@ -175,18 +175,24 @@ namespace RaceLimit
         void PauseMenu(float W, float H)
         {
             painter.Opacity = 1; var p = painter;
-            if (Event.current.type == EventType.Repaint) { p.Fill(new Rect(0, 0, W, H), new Color(0.02f, 0.02f, 0.025f, 0.45f), 0); p.Shade(new Rect(0, 0, Mathf.Min(W, 900), H), new Color(0.02f, 0.02f, 0.025f, 0.92f), 0); }
-            float x = 72, y = Mathf.Max(40, H / 2 - 240), w = 430;
-            p.Text(new Rect(x, y, w, 24), session.track != null && session.track.data != null ? session.track.data.name + ", " + RaceSettings.SessionName(session.timeTrial ? 2 : RaceSettings.FromMenu ? RaceSettings.Session : 0).ToLower() : "", HudFont.B600, 15, HudLayout.Soft, TextAnchor.MiddleLeft);
-            p.Text(new Rect(x, y + 22, w, 64), "Paused", HudFont.BC700, 58, HudLayout.Text, TextAnchor.MiddleLeft);
-            float by = y + 106;
-            if (MenuUi.Item(p, x, by, w, "Carry on", 32)) session.TogglePause(); by += 46;
-            if (MenuUi.Item(p, x, by, w, "Start again", 32)) session.Restart(); by += 46;
-            if (RaceSettings.MenuAvailable) { if (MenuUi.Item(p, x, by, w, "Main menu", 32)) session.ToMenu(); by += 46; }
-            by += 26;
-            int c = MenuUi.Row(p, x, by, w, "Assists", new[] { "Lots", "Some", "None" }, RaceSettings.Assists); if (c >= 0) { RaceSettings.Assists = c; RaceSettings.Apply(car); } by += MenuUi.RowH;
-            c = MenuUi.Row(p, x, by, w, "Mirrors", RaceSettings.MirrorShort, RaceSettings.Mirrors); if (c >= 0) RaceSettings.Mirrors = c; by += MenuUi.RowH;
-            c = MenuUi.Row(p, x, by, w, "Music", new[] { "Off", "Quiet", "Medium", "Loud" }, RaceSettings.MusicVolume == 0 ? 0 : RaceSettings.MusicVolume <= 4 ? 1 : RaceSettings.MusicVolume <= 7 ? 2 : 3); if (c >= 0) RaceSettings.MusicVolume = c == 0 ? 0 : c == 1 ? 4 : c == 2 ? 7 : 10;
+            const float x = 48, w = 440; MenuUi.RowH = 44; float y = 128;
+            if (Event.current.type == EventType.Repaint)
+            {
+                p.Fill(new Rect(0, 0, W, H), new Color(0.02f, 0.025f, 0.04f, 0.35f), 0); p.Shade(new Rect(0, 0, W * 0.6f, H), new Color(0, 0, 0, 0.75f), 0);
+                MenuUi.Bar(p, W, x, "Paused", GameData.Team(RaceSettings.Team), GameData.Era(RaceSettings.Era).label);
+                p.Text(new Rect(x, 64, w, 24), session.track != null && session.track.data != null ? session.track.data.name + ", " + RaceSettings.SessionName(session.timeTrial ? 2 : RaceSettings.FromMenu ? RaceSettings.Session : 0).ToLower() : "", HudFont.B500, 15, MenuUi.Soft, TextAnchor.MiddleLeft);
+            }
+            if (MenuUi.Item(p, x, y, w, 48, "Carry on")) session.TogglePause(); y += 54;
+            if (MenuUi.Item(p, x, y, w, 48, "Start again")) session.Restart(); y += 54;
+            if (RaceSettings.MenuAvailable) { if (MenuUi.Item(p, x, y, w, 48, "Main menu")) session.ToMenu(); y += 54; }
+            y += 18; p.Fill(new Rect(x, y, w, 4 * MenuUi.RowH), MenuUi.Panel, 0);
+            int c = MenuUi.Row(p, x, y, w, "Assists", new[] { "Lots", "Some", "None" }, RaceSettings.Assists); if (c >= 0) { RaceSettings.Assists = c; RaceSettings.Apply(car); } y += MenuUi.RowH;
+            c = MenuUi.Row(p, x, y, w, "Speedometer", HudLayout.DialNames, RaceSettings.Dial); if (c >= 0) RaceSettings.Dial = c; y += MenuUi.RowH;
+            c = MenuUi.Row(p, x, y, w, "Mirrors", RaceSettings.MirrorShort, RaceSettings.Mirrors); if (c >= 0) RaceSettings.Mirrors = c; y += MenuUi.RowH;
+            c = MenuUi.Row(p, x, y, w, "Music", new[] { "Off", "Quiet", "Medium", "Loud" }, RaceSettings.MusicVolume == 0 ? 0 : RaceSettings.MusicVolume <= 4 ? 1 : RaceSettings.MusicVolume <= 7 ? 2 : 3); if (c >= 0) RaceSettings.MusicVolume = c == 0 ? 0 : c == 1 ? 4 : c == 2 ? 7 : 10;
+            // (the speedometer as it will look)
+            if (Event.current.type == EventType.Repaint) HudLayout.Speedometer(p, st, W - 24, H - 24, Mathf.Clamp(RaceSettings.Dial, 0, 3));
+            MenuUi.Hints(p, W, H, x, "", true);
             painter.EndNav();
         }
 

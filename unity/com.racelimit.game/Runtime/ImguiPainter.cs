@@ -11,13 +11,14 @@ namespace RaceLimit
         readonly System.Func<HudFont, Font> fonts;
         readonly System.Collections.Generic.Dictionary<int, GUIStyle> styles = new System.Collections.Generic.Dictionary<int, GUIStyle>();
         readonly GUIContent content = new GUIContent();
-        class MapTex { public Texture2D tex; public int version = -1; public float drawn; }
+        class MapTex { public Color ink; public Texture2D tex; public int version = -1; public float drawn; }
         readonly System.Collections.Generic.Dictionary<HudMap, MapTex> maps = new System.Collections.Generic.Dictionary<HudMap, MapTex>();
         public ImguiPainter(System.Func<HudFont, Font> fontFor) { fonts = fontFor; Opacity = 1; }
         public Rect ToScreen(Rect r) { return S(r); }
         // ---- choosing with the keyboard or a controller: every box a menu asks about (Hit) can be moved to with the
         // arrows / d-pad / stick; Enter / A "clicks" the one that's lit. The mouse takes over again when it moves. ----
         readonly System.Collections.Generic.List<Rect> seen = new System.Collections.Generic.List<Rect>(), last = new System.Collections.Generic.List<Rect>();
+        readonly System.Collections.Generic.List<Rect> seenSteps = new System.Collections.Generic.List<Rect>(), lastSteps = new System.Collections.Generic.List<Rect>(); int step; // (the ones left and right change instead of leaving)
         Rect focus; bool hasFocus, navOn, submit, haveMouse; Vector2 mouseAt;
         static bool Same(Rect a, Rect b) { return Mathf.Abs(a.x - b.x) < 1.5f && Mathf.Abs(a.y - b.y) < 1.5f && Mathf.Abs(a.width - b.width) < 1.5f && Mathf.Abs(a.height - b.height) < 1.5f; }
         public bool NavActive { get { return navOn; } }
@@ -38,6 +39,7 @@ namespace RaceLimit
                 return;
             }
             if (press) { submit = true; return; }
+            if (dx != 0) foreach (var r in lastSteps) if (Same(r, focus)) { step = dx; return; }
             // the nearest box in that direction, favouring ones in line with this one
             Vector2 c = focus.center; float bestScore = float.MaxValue; Rect pick = focus; bool any = false;
             foreach (var r in last)
@@ -61,7 +63,7 @@ namespace RaceLimit
             if (e.type != EventType.Repaint) return;
             if (haveMouse && (e.mousePosition - mouseAt).sqrMagnitude > 9) navOn = false;
             mouseAt = e.mousePosition; haveMouse = true;
-            last.Clear(); last.AddRange(seen); seen.Clear(); submit = false;
+            last.Clear(); last.AddRange(seen); seen.Clear(); lastSteps.Clear(); lastSteps.AddRange(seenSteps); seenSteps.Clear(); submit = false; step = 0;
         }
         // a click (mouse up) inside r, in the page's pixels, or Enter / A on the lit box; call during OnGUI
         public bool Hit(Rect r)
@@ -70,6 +72,13 @@ namespace RaceLimit
             if (e.type == EventType.Repaint) { seen.Add(r); if (submit && navOn && hasFocus && Same(r, focus)) { submit = false; return true; } }
             return e.type == EventType.MouseUp && e.button == 0 && S(r).Contains(e.mousePosition);
         }
+        // a setting to step through: −1 or 1 when it's been stepped (left / right or Enter on it, or a click: on 'less' to go back), else 0
+        public int Step(Rect r, Rect less)
+        {
+            var e = Event.current; if (e == null) return 0;
+            if (e.type == EventType.Repaint) { seenSteps.Add(r); if (step != 0 && navOn && hasFocus && Same(r, focus)) { int d = step; step = 0; return d; } }
+            return !Hit(r) ? 0 : e.type == EventType.MouseUp && S(less).Contains(e.mousePosition) ? -1 : 1;
+        }
         public bool Hover(Rect r) { var e = Event.current; if (e == null) return false; if (navOn) return hasFocus && Same(r, focus); return S(r).Contains(e.mousePosition); }
 
         Rect S(Rect r) { return new Rect(r.x * scale, r.y * scale, r.width * scale, r.height * scale); }
@@ -77,6 +86,28 @@ namespace RaceLimit
 
         public void Fill(Rect r, Color c, float radius) { GUI.DrawTexture(S(r), Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, A(c), 0, radius * scale); }
         public void Border(Rect r, Color c, float radius, float width) { GUI.DrawTexture(S(r), Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, A(c), Mathf.Max(1, width * scale), radius * scale); }
+
+        // a picture from Resources/RL_Ui, filling the box (cut at the sides or the top and bottom if it has to be)
+        static readonly System.Collections.Generic.Dictionary<string, Texture2D> pictures = new System.Collections.Generic.Dictionary<string, Texture2D>();
+        public bool Picture(Rect r, string name, float alpha)
+        {
+            Texture2D t; if (!pictures.TryGetValue(name, out t)) pictures[name] = t = Resources.Load<Texture2D>("RL_Ui/" + name);
+            if (t == null) return false;
+            float a = r.width / Mathf.Max(1, r.height), b = (float)t.width / t.height; var uv = a > b ? new Rect(0, (1 - b / a) / 2, 1, b / a) : new Rect((1 - a / b) / 2, 0, a / b, 1);
+            var was = GUI.color; GUI.color = new Color(1, 1, 1, alpha * Opacity); GUI.DrawTextureWithTexCoords(S(r), t, uv, true); GUI.color = was; return true;
+        }
+        // a round speedometer's face, copied to the graphics card only when it has changed
+        readonly System.Collections.Generic.Dictionary<DialArt, Texture2D> faces = new System.Collections.Generic.Dictionary<DialArt, Texture2D>();
+        public float PixelScale { get { return scale; } }
+        public void Face(Rect r, DialArt art, bool changed)
+        {
+            Texture2D t; if (!faces.TryGetValue(art, out t))
+            {
+                foreach (var old in new System.Collections.Generic.List<DialArt>(faces.Keys)) if (old.n != art.n) { Object.Destroy(faces[old]); faces.Remove(old); } // (the window's size changed)
+                faces[art] = t = new Texture2D(art.n, art.n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.DontSave }; changed = true;
+            }
+            if (changed) { t.SetPixels32(art.px); t.Apply(false); } GUI.DrawTexture(S(r), t, ScaleMode.StretchToFill, true, 0, A(Color.white), 0, 0);
+        }
 
         static readonly Texture2D[] ramps = new Texture2D[4];
         public void Shade(Rect r, Color c, int edge)
@@ -121,7 +152,7 @@ namespace RaceLimit
             if (Event.current != null && Event.current.type != EventType.Repaint) return;
             const int T = 332;
             MapTex mt; if (!maps.TryGetValue(m, out mt)) { maps[m] = mt = new MapTex { tex = new Texture2D(T, T, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear } }; }
-            if (mt.version < 0 || (mt.version != m.version && Time.unscaledTime - mt.drawn > 0.25f)) { Raster(m, T, mt.tex); mt.version = m.version; mt.drawn = Time.unscaledTime; }
+            if (mt.version < 0 || !mt.ink.Equals(m.ink) || (mt.version != m.version && Time.unscaledTime - mt.drawn > 0.25f)) { Raster(m, T, mt.tex); mt.version = m.version; mt.ink = m.ink; mt.drawn = Time.unscaledTime; }
             GUI.DrawTexture(S(r), mt.tex, ScaleMode.StretchToFill, true, 0, A(Color.white), 0, 0);
             if (!m.showCar) return;
             float k = r.width / 200f;
@@ -138,12 +169,16 @@ namespace RaceLimit
             if (px == null || px.Length != T * T) px = new Color32[T * T];
             for (int i = 0; i < px.Length; i++) px[i] = new Color32(0, 0, 0, 0);
             float k = T / 200f;
+            if (m.plain) Poly(m.lap, m.ink, 5.4f * k, k, T, false);
+            else
+            {
             if (m.pit != null) Poly(m.pit, HudLayout.Hex(0x8E8C86), 2f * k, k, T, false);
             Poly(m.lap, HudLayout.Hex(0x0E0F11), 8.5f * k, k, T, false);
             if (m.segs != null) for (int s = 0; s < m.segs.Length; s++) Poly(m.segs[s], m.segState[s] == 1 ? HudLayout.Deploy : m.segState[s] == 2 ? HudLayout.Harvest : HudLayout.Text, 3.4f * k, k, T, true);
+            }
             // the start line: a short orange bar across the track
             float a = m.startAngle * Mathf.Deg2Rad; Vector2 dir = new Vector2(Mathf.Sin(a), -Mathf.Cos(a)) * 5f; // (the web's rect, rotated: 3 wide, 10 long)
-            Line(m.start - dir, m.start + dir, HudLayout.Accent, 3f * k, k, T, true);
+            Line(m.start - dir, m.start + dir, m.plain ? m.ink : HudLayout.Accent, 3f * k, k, T, true);
             // (y down in the box, but row 0 of a texture is at the bottom)
             var flip = new Color32[T * T]; for (int y = 0; y < T; y++) System.Array.Copy(px, y * T, flip, (T - 1 - y) * T, T);
             mapTex.SetPixels32(flip); mapTex.Apply(false);

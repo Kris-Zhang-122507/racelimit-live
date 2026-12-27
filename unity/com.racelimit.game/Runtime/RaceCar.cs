@@ -5,7 +5,8 @@ namespace RaceLimit
     // The car: a Rigidbody on four ray-cast wheels. Each wheel has a spring and damper, and a tyre whose grip
     // comes from its load (weight + downforce, less sensitive the harder it's pressed), its slip angle (a Pacejka
     // "magic formula" curve) and the surface under it (RLSurface). Drive and braking share the same grip (friction
-    // ellipse), so braking while turning costs cornering grip. Power unit, gears, battery, aero modes, ABS, traction
+    // ellipse), but steering comes first: what a tyre needs to follow the steering is kept back from the brakes, so the
+    // car always turns when you ask it to and simply slows down less while it does. Power unit, gears, battery, aero modes, ABS, traction
     // control and the stability help follow the web game (physics.js). Numbers are a 2026 car, roughly.
     [RequireComponent(typeof(Rigidbody))]
     public class RaceCar : MonoBehaviour
@@ -18,7 +19,7 @@ namespace RaceLimit
 
         [Header("Aero (lift and drag coefficient × area, m²)")]
         public float clCorner = 5.2f, cdCorner = 1.3f, clStraight = 3.4f, cdStraight = 0.72f;
-        public float aeroFront = 0.41f;            // share of the downforce on the front axle
+        public float aeroFront = 0.43f;            // share of the downforce on the front axle
 
         [Header("Power unit")]
         public float pIce = 400e3f, pErs = 260e3f, pErsBoost = 350e3f, batteryJ = 4e6f, harvestW = 350e3f, efficiency = 0.92f;
@@ -48,16 +49,18 @@ namespace RaceLimit
         [System.NonSerialized] public bool holdForLaunch; float freeRpm, launchT, launchDrive = 1f, launchGrip = 1f;
         public static int LaunchQuality(float rpm) { return rpm < 7000 ? 0 : rpm < 9500 ? 1 : rpm <= 11500 ? 2 : 3; } // bogged down, slow, clean, wheelspin
         public void Launch(int q) { holdForLaunch = false; launchT = q == 2 ? 0 : q == 3 ? 1.1f : q == 1 ? 0.7f : 1.3f; launchDrive = q == 0 ? 0.45f : q == 1 ? 0.8f : 1f; launchGrip = q == 3 ? 0.62f : 1f; }
-        public float muFront = 1.95f;                 // front tyres, any direction
-        public float muRearSide = 2.75f;              // rear tyres, sideways
-        public float muRearDrive = 1.95f;             // rear tyres, driving and braking (traction-limited off the line)
+        public float muFront = 2.22f;                 // front tyres, any direction
+        public float muRearSide = 2.72f;              // rear tyres, sideways
+        public float muRearDrive = 2.0f;             // rear tyres, driving and braking (traction-limited off the line)
         public float loadSensitivity = 0.04f;         // grip lost for each extra "static load" pressed on (0.04 = 4 %)
-        public float bFront = 12f, cFront = 1.45f, bRear = 17f, cRear = 1.0f; // slip curve shape
+        public float bFront = 15f, cFront = 1.42f, bRear = 19f, cRear = 1.0f; // slip curve shape
         public float springRate = 110000f, damping = 7000f, bumpStop = 0.065f;
         public float wheelRadius = 0.352f;
         public float steerLock = 0.34f;            // radians at the front wheels, at low speed
 
         [Header("Driver aids")]
+        // (off unless Settings → Brake lock-ups is on: with it off a wheel never locks, whatever the other aids are set to)
+        public bool lockUps = false;
         public bool autoGears = true, abs = true, tractionControl = true, stabilityHelp = true;
         [Range(0.5f, 0.7f)] public float brakeBias = 0.62f;
 
@@ -201,7 +204,7 @@ namespace RaceLimit
                 if (Mathf.Abs(target - t0) > 0.02f) stabilityActive = true;
             }
             bool back = Mathf.Abs(target) < Mathf.Abs(steerAngle) || target * steerAngle < 0;
-            float rate = analog ? 3.5f * steerLock : Mathf.Max(0.3f, 1.3f / (1 + Mathf.Max(0, u) / 25)) * (back ? 2 : 1);
+            float rate = analog ? 5f * steerLock : Mathf.Max(0.55f, 2.3f / (1 + Mathf.Max(0, u) / 30)) * (back ? 1.7f : 1);
             steerAngle = Mathf.MoveTowards(steerAngle, target, rate * dt);
 
             // ---- gears and revs ----
@@ -328,18 +331,21 @@ namespace RaceLimit
                 // traction control and ABS keep back enough grip for cornering: what the tyre is making now plus a
                 // margin, so getting on the power out of a corner can't snap the rear round, nor braking into one
                 // push the front straight on
-                float keep = Mathf.Min(D * 0.97f, Mathf.Max((w.front ? 1.2f : 1.3f) * Mathf.Abs(w.fy) * wLow, 0.5f * D));
+                // (worked out from the slip angle, not from last step's force: that was already cut down by the braking, so a
+                // car on the brakes never got its cornering grip back and ploughed straight on)
+                float want = Mathf.Abs(Mathf.Sin((w.front ? cFront : cRear) * Mathf.Atan((w.front ? bFront : bRear) * alpha))) * wLow;
+                float keep = D * Mathf.Min(w.front ? (abs ? 0.93f : 0.88f) : 0.95f, Mathf.Max((w.front ? 1f : 1.15f) * want, abs ? 0.45f : 0.3f));
                 float room = DX * Mathf.Sqrt(Mathf.Max(0, 1 - (keep / D) * (keep / D)));
                 bool locked = false, spun = false;
                 if (fb > 0 && fx * dir < 0)
                 {
-                    float hard = w.front ? 0.92f : 0.86f, soft = w.front ? 0.6f : 0.45f;
-                    if (abs && -fx * dir > Mathf.Max(room, soft * DX)) { fx = -dir * Mathf.Min(DX * hard, Mathf.Max(room, soft * DX)); absActive = Mathf.Abs(u) > 3; }
-                    else if (!abs && -fx * dir > DX && Mathf.Abs(u) > 4f)
+                    float hard = w.front ? 0.93f : 0.86f, soft = w.front ? 0.3f : 0.25f; bool help = abs || !lockUps;
+                    if (help && -fx * dir > Mathf.Max(room, soft * DX)) { fx = -dir * Mathf.Min(DX * hard, Mathf.Max(room, soft * DX)); absActive = abs && Mathf.Abs(u) > 3; }
+                    else if (!help && -fx * dir > DX && Mathf.Abs(u) > 4f)
                     {
                         // (over the limit for a moment is the tyre squirming; for longer than a tenth or so, it locks)
                         w.overT += dt;
-                        if (w.overT > 0.12f) { fx = -dir * DX * 0.88f; locked = true; if (w.front) lockFront = true; else lockRear = true; }
+                        if (w.overT > 0.25f) { fx = -dir * DX * 0.88f; locked = true; if (w.front) lockFront = true; else lockRear = true; }
                         else fx = -dir * DX * 0.98f;
                     }
                     else { w.overT = Mathf.Max(0, w.overT - dt * 3f); if (-fx * dir > DX) fx = -dir * DX; }
@@ -348,11 +354,11 @@ namespace RaceLimit
                 w.locked = locked;
                 if (fx > 0 && !(fb > 0 && dir < 0))
                 {
-                    float lim = tractionControl ? Mathf.Max(room, 0.25f * DX) : DX;
+                    float lim = tractionControl ? Mathf.Max(room, 0.25f * DX) : analog ? DX : Mathf.Max(room, 0.55f * DX); // (a key can't be squeezed: without traction control it still slides, but doesn't throw the car round)
                     if (stabilityHelp) lim *= Mathf.Clamp(1 - (Mathf.Abs(alpha) * wLow - 0.07f) * 7f, 0.25f, 1f); // (and eases the power while the rear slides)
                     if (fx > lim)
                     {
-                        if (!tractionControl && fx > DX) { spun = true; wheelspin = true; fx = DX * 0.7f; }
+                        if (!tractionControl && analog && fx > DX) { spun = true; wheelspin = true; fx = DX * 0.7f; }
                         else { if (tractionControl && u > 2 && fx > lim * 1.03f) tcActive = true; fx = lim; }
                     }
                 }

@@ -6,7 +6,7 @@ namespace UnityEngine
     public class TerrainLayer : Object { public Texture2D diffuseTexture; public Vector2 tileSize; }
     public class Terrain : Behaviour { public static GameObject CreateTerrainGameObject(TerrainData d) { return null; } public Material materialTemplate; public float heightmapPixelError, basemapDistance; }
     public static class Resources { public static T Load<T>(string p) where T : Object { return null; } public static T[] LoadAll<T>(string p) where T : Object { return null; } }
-    public enum PrimitiveType { Plane, Cube }
+    public enum PrimitiveType { Plane, Cube, Cylinder }
     public enum CameraClearFlags { Skybox, SolidColor }
     public enum Space { World, Self }
     [Flags] public enum HideFlags { None = 0, DontSave = 52 }
@@ -26,3 +26,4 @@ namespace UnityEditor
     public static class Handles { public static void Label(UnityEngine.Vector3 p, string s, UnityEngine.GUIStyle st) { } }
     public static class Undo { public static void RecordObject(UnityEngine.Object o, string n) { } }
 }
+namespace UnityEngine { public static class StaticBatchingUtility { public static void Combine(GameObject g) { } } }

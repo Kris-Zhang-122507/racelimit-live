@@ -19,6 +19,8 @@ namespace RaceLimit
         public static int GridSize { get { return I("gridSize", 0); } set { I_("gridSize", value); } }   // 0: 10 cars, 1: 20
         // race rules: a formation lap first; yellow flags, the safety car and the virtual safety car; damage from hits; starting with the clutch
         public static bool FormationLap { get { return I("formation", 1) == 1; } set { I_("formation", value ? 1 : 0); } }
+        public static int Dial { get { return I("dial", 0); } set { I_("dial", value); } } // (which speedometer: HudLayout.DialNames)
+        public static bool LockUps { get { return I("lockUps", 0) == 1; } set { I_("lockUps", value ? 1 : 0); } } // (whether the front wheels can lock with ABS off)
         public static bool SafetyCar { get { return I("safetyCar", 1) == 1; } set { I_("safetyCar", value ? 1 : 0); } }
         // damage: 0 off, 1 light (a hit slows the car, but never puts you out), 2 full (a big crash ends your race)
         public static readonly string[] DamageNames = { "Off", "Light", "Full" };
@@ -84,7 +86,7 @@ namespace RaceLimit
             if (car == null) return;
             int a = Assists;
             car.abs = a <= 1; car.tractionControl = a <= 1; car.stabilityHelp = a == 0;
-            car.autoGears = AutoGears;
+            car.autoGears = AutoGears; car.lockUps = LockUps;
         }
 
         public static bool MenuAvailable { get { return Application.CanStreamedLevelBeLoaded(MenuScene); } }

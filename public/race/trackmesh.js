@@ -4,10 +4,10 @@
 // start gantry and brake boards. Everything is generated, nothing is downloaded.
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { addProps } from "./trackprops.js?v=my07wmf3";
-import { pitKit, pitBuilding, pitStand, heap } from "./pits.js?v=my07wmf3";
-import { TEAMS } from "./car.js?v=my07wmf3";
-import { prepareMap, settleWater, buildMap } from "./trackworld.js?v=my07wmf3";
+import { addProps } from "./trackprops.js?v=my5b59k4";
+import { pitKit, pitBuilding, pitStand, heap } from "./pits.js?v=my5b59k4";
+import { TEAMS } from "./car.js?v=my5b59k4";
+import { prepareMap, settleWater, buildMap } from "./trackworld.js?v=my5b59k4";
 
 const smoothstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
