@@ -185,6 +185,8 @@ namespace RaceLimit
             if (MenuUi.Item(p, x, y, w, 48, "Carry on")) session.TogglePause(); y += 54;
             if (MenuUi.Item(p, x, y, w, 48, "Start again")) session.Restart(); y += 54;
             if (RaceSettings.MenuAvailable) { if (MenuUi.Item(p, x, y, w, 48, "Main menu")) session.ToMenu(); y += 54; }
+            // (brings it out now: a crash at the back. Only while it can: racing, no flags out, not on the last lap)
+            if (session.race != null && session.race.logic != null && session.race.logic.CanCallSafetyCar()) { if (MenuUi.Item(p, x, y, w, 48, "Bring out the safety car")) { session.race.logic.CallSafetyCar(); session.TogglePause(); } y += 54; }
             y += 18; p.Fill(new Rect(x, y, w, 4 * MenuUi.RowH), MenuUi.Panel, 0);
             int c = MenuUi.Row(p, x, y, w, "Assists", new[] { "Lots", "Some", "None" }, RaceSettings.Assists); if (c >= 0) { RaceSettings.Assists = c; RaceSettings.Apply(car); } y += MenuUi.RowH;
             c = MenuUi.Row(p, x, y, w, "Speedometer", HudLayout.DialNames, RaceSettings.Dial); if (c >= 0) RaceSettings.Dial = c; y += MenuUi.RowH;

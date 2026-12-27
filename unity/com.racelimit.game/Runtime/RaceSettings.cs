@@ -20,6 +20,13 @@ namespace RaceLimit
         // race rules: a formation lap first; yellow flags, the safety car and the virtual safety car; damage from hits; starting with the clutch
         public static bool FormationLap { get { return I("formation", 1) == 1; } set { I_("formation", value ? 1 : 0); } }
         public static int Dial { get { return I("dial", 0); } set { I_("dial", value); } } // (which speedometer: HudLayout.DialNames)
+        // cameras: what C goes through (0 the main five, 1 all of them), whether the view swings back when you let go, how wide it is, how fast it turns
+        public static int CameraKey { get { return I("camKey", 0); } set { I_("camKey", value); } }
+        public static bool LookStays { get { return I("lookStays", 0) == 1; } set { I_("lookStays", value ? 1 : 0); } }
+        public static int CameraAngle { get { return Mathf.Clamp(I("camAngle", 1), 0, 2); } set { I_("camAngle", value); } }
+        public static int LookSpeed { get { return Mathf.Clamp(I("lookSpeed", 1), 0, 2); } set { I_("lookSpeed", value); } }
+        // the safety car's lights: flashing, as on the real one, or steady like every other light in the game
+        public static bool SafetyCarFlash { get { return I("scFlash", 1) == 1; } set { I_("scFlash", value ? 1 : 0); } }
         public static bool LockUps { get { return I("lockUps", 0) == 1; } set { I_("lockUps", value ? 1 : 0); } } // (whether the front wheels can lock with ABS off)
         public static bool SafetyCar { get { return I("safetyCar", 1) == 1; } set { I_("safetyCar", value ? 1 : 0); } }
         // damage: 0 off, 1 light (a hit slows the car, but never puts you out), 2 full (a big crash ends your race)

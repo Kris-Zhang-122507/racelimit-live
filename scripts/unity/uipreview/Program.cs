@@ -105,7 +105,7 @@ static class Program
         t.GetField("maps", bf).SetValue(menu, maps); t.GetField("pick", bf).SetValue(menu, pick);
         t.GetField("loadingTrack", bf).SetValue(menu, list.tracks[pick]); t.GetField("loadingMap", bf).SetValue(menu, maps[pick]); t.GetField("tip", bf).SetValue(menu, GameData.Tips[3]);
         t.GetField("loading", bf).SetValue(menu, new AsyncOperation());
-        string[] screens = { "Main", "Weekend", "Tracks", "Cars", "Settings:0", "Settings:1", "Settings:2", "Settings:3", "Loading" };
+        string[] screens = { "Main", "Weekend", "Tracks", "Cars", "Settings:0", "Settings:1", "Settings:2", "Settings:3", "Settings:4", "Loading" };
         foreach (var sc in screens)
         {
             string name = sc.Split(':')[0]; if (sc.Contains(":")) t.GetField("tab", bf).SetValue(menu, int.Parse(sc.Split(':')[1]));

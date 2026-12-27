@@ -95,7 +95,7 @@ namespace RaceLimit
         void LateUpdate()
         {
             if (rear == null) return;
-            int mode = RaceSettings.Graphics == 0 ? 0 : RaceSettings.Mirrors; bool inside = chase != null && (chase.view == ChaseCamera.View.Cockpit || chase.view == ChaseCamera.View.TCam);
+            int mode = RaceSettings.Graphics == 0 ? 0 : RaceSettings.Mirrors; bool inside = chase != null && chase.SeesWheel;
             bool lookBack = chase != null && chase.car != null && chase.car.input != null && chase.car.input.lookBack;
             glassOn = mode > 0 && inside && !lookBack; stripOn = mode == 2 && !lookBack;
             // whose turn it is: one camera a frame

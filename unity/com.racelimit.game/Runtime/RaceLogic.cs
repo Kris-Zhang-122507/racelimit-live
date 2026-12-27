@@ -40,7 +40,8 @@ namespace RaceLimit
         {
             public string code, team; public int teamIdx, startPos; public bool isPlayer, isSafetyCar;
             public float s, lat, v, acc, skill = 0.93f, launchDelay, bump;
-            public int passSide; public float passHold;
+            public int passSide; public float passHold, tryWait; public Car passCar; public bool lunge; public int lungeAt = -1, defend, defendAt = -1; // racing: which side it's going for, and whom
+            public float aggr = -1, launch = 1f, form, slipT, offWant, offRate, pair;                                    // the driver: how bold, how good a start, how the lap's going
             public bool finished, retired, recovered; public float finishTime = -1, bestLap = -1, lapStartT; public int lapsDone;
             public float penalty;
             public int compound = 1, stops; public float wear, damage, pitAt = 0.68f;
@@ -59,7 +60,7 @@ namespace RaceLimit
         public Phase phase = Phase.Grid; public Control control = Control.Green;
         public float phaseT, raceT, goDelay = 1.2f, controlT; public int lightsOn;
         public readonly List<Car> cars = new List<Car>();    // everyone in the race, the player too
-        public Car player; public Car sc;                     // the safety car (not in `cars`)
+        public Car player; public Car sc, mc;                 // the safety car and the medical car (not in `cars`)
         public bool raceOver; public float playerPenalty { get { return player.penalty; } }
         public int limitStrikes; public float vscDelta; float vscFast; public bool playerDnf;
         float flagUntil; Flag shortFlag = Flag.None; float formT, linedT, lastBlue = -99, lastContact = -99, lastNoPassMsg = -99;
@@ -80,15 +81,16 @@ namespace RaceLimit
 
         public void Begin()
         {
-            sectors = Mathf.Clamp(Mathf.RoundToInt(L / 420f), 8, 24);
+            sectors = Mathf.Clamp(Mathf.RoundToInt(L / 420f), 8, 24); Zones();
             for (int k = 0; k < cars.Count; k++)
             {
                 var c = cars[k]; c.startPos = k; SlotPose(k, out c.slotS, out c.slotLat);
                 if (!c.isPlayer) { c.s = c.slotS; c.lat = c.slotLat; c.v = 0; }
                 c.lastTrackS = c.s; c.nextCorner = NextCornerAfter(Pos(c.s));
-                c.pitAt = 0.6f + R() * 0.16f;
+                c.pitAt = 0.6f + R() * 0.16f; c.launch = 0.95f + R() * 0.07f; if (c.aggr < 0) c.aggr = R(); c.offWant = c.lat - LineAt(c.s);
             }
             sc = new Car { code = "SC", team = "Safety car", isSafetyCar = true, active = false, skill = 1f };
+            MedicalSetup();
             phase = Phase.Grid; phaseT = 0;
         }
         int NextCornerAfter(float pos) { for (int k = 0; k < cornerS.Length; k++) if (cornerS[k] > pos) return k; return 0; }
@@ -129,19 +131,21 @@ namespace RaceLimit
                 }
                 return;
             }
-            raceT += dt; controlT += dt;
+            raceT += dt; controlT += dt; road.Clear(); road.AddRange(cars); if (mc.active && !mc.inPit) road.Add(mc);
             RaceControl(dt, now);
             for (int a = 0; a < cars.Count; a++) { var c = cars[a]; if (!c.isPlayer || botPlayer) Drive(c, dt, now); Laps(c); }
             if (sc.active) DriveSafetyCar(dt);
+            if (mc.active) DriveMedicalCar(dt);
             PlayerRules(dt, now);
         }
 
         // ======================================================================================== formation lap
         void Formation(float dt, float now)
         {
-            formT += dt; bool allLined = true;
+            formT += dt; bool allLined = true; if (mc.active) { MedicalFormation(dt); allLined = mc.lined; }
             // (taking far too long — someone stopped in the wrong place: everyone into their slots)
             if (formT > L / 14f + 70f) foreach (var c in cars) if (!c.isPlayer || botPlayer) { c.lined = true; c.s = c.slotS + L; c.lat = c.slotLat; c.v = 0; }
+            if (formT > L / 14f + 70f && !mc.lined) { mc.lined = true; mc.s = mc.slotS + L; mc.lat = 0; mc.v = 0; }
             // The field in grid order: everyone at the same brisk pace, each keeping its gap to the car that starts in front of
             // it (a bigger gap the faster they go, closing up for the grid), quicker for a while if it has dropped back.
             // A player who is out of place (ahead of cars that start in front, or crawling) is driven round, not queued behind.
@@ -204,6 +208,7 @@ namespace RaceLimit
                 if ((inSlot && linedT > 1.2f) || linedT - comingT > 20f || linedT > 100f)
                 {
                     foreach (var c in cars) if (!c.isPlayer || botPlayer) { c.s -= L; c.lined = false; }
+                    if (mc.lined) { mc.s -= L; mc.lined = false; }
                     if (botPlayer) player.lastTrackS = player.s;
                     phase = Phase.Lights; phaseT = 0; lightsOn = 0;
                     onGridReady();
@@ -212,14 +217,73 @@ namespace RaceLimit
             }
         }
 
+        // ======================================================================================== the road ahead, as a driver sees it
+        // Every braking zone of the lap: where it starts, where the corner is over, which side is the inside, how hard the
+        // stop is. Worked out once from the racing line's speeds.
+        public bool[] inCorner; public float[] toBrake; public int[] insideOf; public float[] stopOf;
+        void Zones()
+        {
+            float ds = L / N; int w = Mathf.Max(2, (int)(18f / ds)), far = (int)(420f / ds);
+            // (the line with its small wobbles taken out: the cars point where it goes)
+            { int r = Mathf.Max(1, (int)(5f / ds)); for (int pass = 0; pass < 2; pass++) { var sm = new float[N]; float sum = 0; for (int k = -r; k <= r; k++) sum += line[(k + N) % N]; for (int i = 0; i < N; i++) { sm[i] = sum / (2 * r + 1); sum += line[(i + r + 1) % N] - line[(i - r + N) % N]; } line = sm; } }
+            inCorner = new bool[N]; toBrake = new float[N]; insideOf = new int[N]; stopOf = new float[N];
+            for (int i = 0; i < N; i++) toBrake[i] = -1;
+            var starts = new List<int>(); var ins = new List<int>(); var stop = new List<float>();
+            for (int i = 0; i < N; i++)
+            {
+                float v = vline[i]; if (v > 74f) continue;
+                bool low = true; for (int k = 1; k <= w && low; k++) if (vline[(i + k) % N] < v || vline[(i - k + N) % N] <= v) low = false;
+                if (!low) continue;
+                // back up the road to the fastest point before it (it stops where the speed starts falling again)
+                float top = v; int q = i; for (int k = 1; k < far; k++) { int j = (i - k + N * 2) % N; if (vline[j] < top - 1.5f) break; top = Mathf.Max(top, vline[j]); }
+                if (top - v < 4f) continue;
+                int back = 0; while (back < far && vline[(q - 1 + N) % N] < top * 0.985f) { q = (q - 1 + N) % N; back++; }
+                int e = i, on = 0; while (on * ds < 30f || on * ds < 160f && vline[(e + 1) % N] < v * 1.15f) { e = (e + 1) % N; on++; }
+                for (int k = 0; k <= back + on; k++) inCorner[(q + k) % N] = true;
+                float bend = Mathf.Abs(line[i]) > 0.6f ? line[i] : line[i] - line[q];
+                int had = starts.IndexOf(q); if (had >= 0) { if (top - v > stop[had]) stop[had] = top - v; continue; } // (one long stop with two apexes)
+                starts.Add(q); ins.Add(bend >= 0 ? 1 : -1); stop.Add(top - v);
+            }
+            { var ord = new int[starts.Count]; for (int k = 0; k < ord.Length; k++) ord[k] = k; System.Array.Sort(ord, (x, y) => starts[x].CompareTo(starts[y])); var a = new List<int>(starts); var b = new List<int>(ins); var c = new List<float>(stop); for (int k = 0; k < ord.Length; k++) { starts[k] = a[ord[k]]; ins[k] = b[ord[k]]; stop[k] = c[ord[k]]; } }
+            if (starts.Count == 0) { for (int i = 0; i < N; i++) { toBrake[i] = 9999; insideOf[i] = 1; } return; }
+            for (int n = 0; n < starts.Count; n++)
+            {
+                int from = starts[(n + starts.Count - 1) % starts.Count], to = starts[n], len = (to - from + N) % N; if (len == 0) len = N;
+                for (int k = 0; k < len; k++) { int j = (to - k + N) % N; toBrake[j] = k * ds; insideOf[j] = ins[n]; stopOf[j] = stop[n]; }
+            }
+            // (inside a corner: that corner's own side, not the next one's)
+            for (int n = 0; n < starts.Count; n++) for (int k = 0, j = starts[n]; k < N && inCorner[j]; k++, j = (j + 1) % N) { if (k > 0 && starts.Contains(j)) break; insideOf[j] = ins[n]; stopOf[j] = stop[n]; }
+        }
+        float LineAt(float s) { float f = Pos(s) / L * N; int i = Mathf.Clamp((int)f, 0, N - 1), j = (i + 1) % N; return line[i] + (line[j] - line[i]) * (f - i); }
+        // the path a car follows: the racing line — or, with someone alongside, the line kept far enough from the edges that two fit
+        float Path(float s, float pair) { float l = LineAt(s); if (pair <= 0) return l; float m = half - 1.2f - WIDE / 2; return l + (Mathf.Clamp(l, -m, m) - l) * pair; }
+        static float Brakes(float v) { return Mathf.Min(54f, 21f + 0.0052f * v * v); }      // what the brakes and the air can do at this speed (m/s²)
+        // the fastest you can go and still never run into a car `gap` m ahead doing vA, if it stops as hard as it can
+        static float Safe(float v, float vA, float gap, float room, float t = 0.1f)
+        {
+            float b = Brakes(Mathf.Min(v, vA + 12f)) * 0.8f;
+            float q = vA * vA + 2f * b * (gap - room) + b * b * t * t;
+            return q <= 0 ? Mathf.Max(0, vA - 6f) : Mathf.Max(0, Mathf.Sqrt(q) - b * t);
+        }
+
         // ======================================================================================== one of the other cars
+        // How they race, in the order a driver thinks about it:
+        //   1 the racing line, at their own pace (tyres, damage, a good or a scruffy lap)
+        //   2 never into the car in front; in its tow on a straight, short of grip behind it in fast corners
+        //   3 a car alongside gets a car's width, always
+        //   4 a corner takes two cars side by side at the most: whoever isn't properly alongside by the braking point, or is
+        //     the third one, lifts and slots in behind
+        //   5 passing is planned: out of the tow on a straight, inside for the next corner, or a late lunge into a big stop
+        //   6 defending: one move to the inside, before braking
+        public float LEN = 5.6f, WIDE = 2.3f;                               // how long this year's cars are, and how far apart two run side by side (m)
         void Drive(Car c, float dt, float now)
         {
             if (c.retired) { c.v = 0; c.acc = 0; return; }
             if (c.inPit) { Pit(c, dt); return; }
             int i = IndexAt(c.s);
-            float lim = half - 1.2f;
-            float want = Mathf.Clamp(line[i], -lim, lim), vt = vline[i] * cf * c.skill;
+            float lim = half - 1.15f, pr = c.pair, l0 = Path(c.s, pr), lp = Mathf.Clamp(Path(c.s + c.v * 0.35f, pr), -lim, lim), off = c.lat - l0;
+            float want = 0, vt = vline[i] * cf * c.skill * (1f + c.form);  // (want: how far off the line to be)
+            bool corner = inCorner[i]; float toB = toBrake[i]; int inside = insideOf[i]; bool lap1 = c.s < L * 0.9f && raceT < 100f;
             // tyres (worn or harder: slower through the corners) and damage
             float g = TyreGrip(c.compound, c.wear); vt *= 1f + (Mathf.Sqrt(g) - 1f) * (vline[i] < 75f ? 1f : 0.35f);
             vt *= 1f - 0.06f * c.damage;
@@ -234,80 +298,192 @@ namespace RaceLimit
             if (!c.finished) Mistakes(c, i, now);
             if (Trouble(c, i, dt)) return;
             if (raceT > c.launchDelay) Strategy(c);
+            if (c.tryWait > 0) c.tryWait -= dt;
 
-            // who's just ahead, and who's alongside
-            float gapA = 70f, latA = 0, vA = 0; bool aheadIsPlayer = false, any = false, lapping = false, leftBusy = false, rightBusy = false; float push = 0;
-            Car queue = null; float qGap = 9999;                           // (under the safety car: the car to follow, in any lane)
-            foreach (var o in cars)
+            // ---- who's where ----
+            Car ahead = null, L1 = null, R1 = null, chaser = null, queue = null; float gapA = 260f, qGap = 9999, gapC = 999, oA = 0; bool lapping = false; float push = 0;
+            Car over1 = null; int abreast = 0; float rearmost = 999;       // (cars alongside whose nose is in front of ours)
+            float wF = LEN + 0.65f + 0.05f * c.v, near2 = WIDE - 0.35f;
+            foreach (var o in road)
             {
                 if (o == c || o.inPit || o.retired && o.recovered) continue;
-                float gap = Wrapped(o.s - c.s), dl = o.lat - c.lat, ov = o.isPlayer ? Mathf.Max(0, o.v) : o.v;
-                if (gap > -7f && gap < 13f && Mathf.Abs(dl) < 4.6f && Mathf.Abs(dl) > 1.2f) { if (dl > 0) leftBusy = true; else rightBusy = true; }
-                if (Mathf.Abs(gap) < 5.8f && Mathf.Abs(dl) < 2.2f) push += (dl > 0 ? -1f : 1f) * (2.2f - Mathf.Abs(dl));
-                if (gap > 0 && gap < gapA && Mathf.Abs(dl) < 2.15f) { gapA = gap; latA = o.lat; vA = ov; aheadIsPlayer = o.isPlayer; any = true; }
-                if (gap > 0 && gap < qGap && !o.retired && o.trouble == 0 && !(o.isPlayer && pastPlayer)) { qGap = gap; queue = o; }
-                if (gap < 0 && gap > -28f && o.s - c.s > L * 0.5f && ov > c.v - 2) lapping = true;
+                float gap = Wrapped(o.s - c.s); if (gap > 260f || gap < -60f) { if (gap > 0 && gap < qGap && o != mc && !o.retired && o.trouble == 0 && !(o.isPlayer && pastPlayer)) { qGap = gap; queue = o; } continue; }
+                float ov = Mathf.Max(0, o.v), oOff = o.lat - Path(o.s, pr), dl = Mathf.Abs(gap) < 9f ? o.lat - c.lat : oOff - off; if (gap >= 9f && gap < 26f && Mathf.Abs(o.lat - c.lat) < Mathf.Abs(dl)) dl = o.lat - c.lat;
+                float ad = Mathf.Abs(dl);
+                if (gap > 0 && gap < qGap && o != mc && !o.retired && o.trouble == 0 && !(o.isPlayer && pastPlayer)) { qGap = gap; queue = o; }
+                if (gap < 0 && o.s - c.s > L * 0.5f && gap > -30f && ov > c.v - 2) lapping = true;
+                if (gap < 0 && -gap < gapC && ad < 3.2f && !o.finished) { gapC = -gap; chaser = o; }
+                // in my way (the strip of road I'm on, or moving to)
+                float lo = Mathf.Min(0, c.offWant - off) - near2, hi = Mathf.Max(0, c.offWant - off) + near2;
+                bool alongside = Mathf.Abs(gap) < LEN && ad > 1.5f;
+                if (gap > 0 && gap < gapA && !alongside && (ad < near2 || gap < 45f && dl > lo && dl < hi)) { gapA = gap; ahead = o; oA = oOff; }
+                // beside me
+                float wB = LEN + 0.65f + Mathf.Clamp((ov - c.v) * 0.6f, 0, 8f);
+                if (gap < wF && gap > -wB && ad > 1.3f && ad < 5.4f)
+                {
+                    if (dl > 0) { if (L1 == null || oOff < L1.lat - Path(L1.s, pr)) L1 = o; } else if (R1 == null || oOff > R1.lat - Path(R1.s, pr)) R1 = o;
+                    if (gap > 0 || gap == 0 && o.startPos < c.startPos) if (gap < LEN + 0.6f) { abreast++; if (gap < rearmost) { rearmost = gap; over1 = o; } }
+                }
+                if (Mathf.Abs(gap) < LEN + 0.3f && ad < WIDE - 0.1f) push += (dl > 0 || dl == 0 && c.startPos < o.startPos ? -1f : 1f) * (WIDE - 0.1f - ad);
             }
             if (sc.active) { float gsc = Wrapped(sc.s - c.s); if (gsc > 0 && gsc < qGap) { qGap = gsc; queue = sc; } }
-            if (any)
+            bool pressed = gapC < 5f + c.v * 0.5f;                          // someone right behind
+            float vA = ahead != null ? Mathf.Max(0, ahead.v) : 0;
+            bool slowOne = ahead != null && (vA < 10f && c.v > vA + 1f || ahead.trouble != 0 || ahead.retired || ahead.finished && !c.finished || ahead == mc || ahead.isPlayer && pastPlayer);
+
+            // ---- the tow, and the dirty air ----
+            float tow = 0;
+            if (ahead != null && raceT > 5f)
             {
-                float closing = c.v - vA, need = 6.3f + Mathf.Max(0, closing) * 0.85f + (aheadIsPlayer ? 2.5f : 0);
-                if (gapA < 34f && !noPass) vt *= 1.012f;                    // the tow
-                if (gapA < need + 8f && c.passSide == 0 && closing > -1.5f && (!noPass || vA < 8f || aheadIsPlayer && pastPlayer))
+                float secs = gapA / Mathf.Max(10f, c.v);
+                if (!corner && c.v > 45f) { tow = Mathf.Clamp01((1.9f - secs) / 1.0f) * (noPass ? 0.3f : 1f); vt *= 1f + 0.07f * tow; }
+                else if (corner && vline[i] > 32f && c.passSide == 0) vt *= 1f - 0.016f * Mathf.Clamp01(1f - secs / 0.8f);
+            }
+
+            if (c.passSide != 0 && !corner && !noPass) { tow = Mathf.Max(tow, 0.6f); if (ahead == null) vt *= 1.03f; } // (alongside: the extra power is still on)
+
+            // ---- going for a pass ----
+            Car tgt = c.passSide != 0 ? c.passCar : null;
+            if (tgt != null)
+            {
+                float gT = Wrapped(tgt.s - c.s); c.passHold -= dt; if (gT < 6f) c.passHold = Mathf.Max(c.passHold, 1.5f);
+                bool done = gT < -LEN - 1.9f, off2 = c.passHold <= 0 || tgt.inPit || tgt.retired && tgt.recovered || gT > 45f || noPass && !(tgt == mc || tgt.trouble != 0 || tgt.retired || tgt.v < 8f || tgt.isPlayer && pastPlayer);
+                // not properly alongside when it's time to brake: no
+                if (!done && corner && !c.lunge && gT > (lap1 ? 4.2f : 3.2f) && tgt.v > 8f && tgt.trouble == 0) off2 = true;
+                if (!done && c.lunge && !corner && toB > 60f) off2 = off2 || gT > 0; // (the lunge is over by the exit)
+                if (done || off2) { c.passSide = 0; c.passCar = null; tgt = null; if (!done) c.tryWait = 0.8f + 1.4f * R(); c.lunge = false; }
+            }
+            if (tgt == null && ahead != null && c.tryWait <= 0 && raceT > c.launchDelay + 1.2f && (!noPass || slowOne) && !(c.wantPit && !slowOne))
+            {
+                float rel = c.v - vA, tB = toB / Mathf.Max(15f, c.v); bool go = false, lunge = false;
+                if (slowOne) go = gapA < 12f + Mathf.Max(0, rel) * 2.2f;
+                else if (!corner && gapA < 8f + c.v * 0.22f)
                 {
-                    float roomL = lim - (latA + 2.4f), roomR = (latA - 2.4f) + lim;
-                    bool canL = roomL >= 0 && !leftBusy, canR = roomR >= 0 && !rightBusy;
-                    if (canL || canR) { c.passSide = canL && (!canR || roomL > roomR) ? 1 : -1; c.passHold = 2.2f; }
+                    // out of the tow, if that gets me alongside before the braking point
+                    float gain = rel + 1.6f * tow; float left = gapA - gain * tB;
+                    go = tB > (lap1 ? 1.4f : 0.8f) && rel > -0.8f && (left < 3f || lap1 && gapA < 10f && rel > 0.8f) && gapA < 9f + Mathf.Max(0, rel) * 1.3f;
                 }
-                if (Mathf.Abs(c.lat - latA) < 2.0f && gapA < need) vt = Mathf.Min(vt, Mathf.Max(0, vA + (gapA - 6.3f) * 1.4f));
-                if (c.passSide != 0) want = Mathf.Clamp(latA + c.passSide * 2.5f, -lim, lim);
-                if (Mathf.Abs(c.lat - latA) < 1.9f && gapA < 5.6f) { c.v = Mathf.Min(c.v, vA * (gapA < 5f ? 0.7f : 1f)); vt = Mathf.Min(vt, c.v); } // (held back, never pushed backwards)
+                else if (!corner && !lap1 && stopOf[i] > 24f && toB < 34f && toB > 6f && gapA < 9.5f + 3f * c.aggr && inside * (oA + lp) < lim - WIDE)
+                { if (c.lungeAt != (int)((c.s + toB) / 40f)) { c.lungeAt = (int)((c.s + toB) / 40f); if (R() < 0.10f + 0.3f * c.aggr) go = lunge = true; } }
+                if (go)
+                {
+                    int side = 0; for (int t = 0; t < 2 && side == 0; t++) { int way = ahead == mc && Mathf.Abs(mc.lat) > 0.8f ? (mc.lat > 0 ? -1 : 1) : inside, sd = t == 0 ? way : -way; if (lunge && t == 1) break; if (t == 1 && !slowOne && toB < 140f) break; if (Clear(c, ahead, sd, lim, gapA, toB)) side = sd; }
+                    if (side != 0) { c.passSide = side; c.passCar = tgt = ahead; c.passHold = slowOne ? 5f : 9f; c.lunge = lunge; }
+                    else c.tryWait = slowOne ? 0.1f : 0.5f;
+                }
             }
-            else if (c.passSide != 0)
+
+            // ---- defending: one move, before the braking point, if someone's coming ----
+            if (c.defend != 0 && (corner && toB > 60f || c.passSide != 0 || !corner && toB > 330f)) c.defend = 0;
+            if (chaser != null && !noPass && !corner && toB > 40f && toB < 260f && c.passSide == 0 && L1 == null && R1 == null)
             {
-                c.passHold -= dt;
-                bool beside = c.passSide > 0 ? rightBusy : leftBusy;
-                if (beside) { c.passHold = Mathf.Max(c.passHold, 0.6f); want = c.lat; }
-                else if (c.passHold <= 0) c.passSide = 0;
-                else want = c.lat;
+                int key = (int)((c.s + toB) / 40f);
+                if (c.defendAt != key && gapC < 7f + 0.14f * c.v && chaser.v > c.v + 0.6f && stopOf[i] > 14f) { c.defendAt = key; if (R() < 0.35f + 0.45f * c.aggr) c.defend = inside; }
             }
+
+            // ---- where on the road ----
+            if (c.passSide != 0 && tgt != null) { float oT = tgt.lat - Path(tgt.s, pr); want = oT + c.passSide * (WIDE + 0.15f); }
+            else if (c.defend != 0) want = Mathf.Clamp(c.defend * (lim * 0.42f), -lim, lim) - lp;
+            if (c.defend != 0 && corner) { vt *= 0.985f; want *= 0.6f; }    // (a tighter way in: slower through it)
+            if (c.slipT > 0) { c.slipT -= dt; want -= inside * 1.5f; vt *= 0.94f; } // (a lock-up: deep, and slow out)
+            // off the grid: straight ahead to begin with, then wherever there's room
+            if (lap1 && raceT < 2.2f + c.launchDelay && c.passSide == 0) want = c.slotLat - lp;
+            if (lapping && control == Control.Green && !corner) { want = (lp > 0 ? -1f : 1f) * 2.6f; vt *= 0.95f; }
+            // side by side: the pair share the line between them, each with a car's width
+            c.pair = Mathf.MoveTowards(pr, L1 != null || R1 != null || c.passSide != 0 && gapA < 14f ? 1f : 0f, dt * 2.2f);
+            if (L1 != null && R1 != null)
+            {
+                float a = L1.lat - Path(L1.s, pr), b = R1.lat - Path(R1.s, pr); want = (a + b) / 2;
+            }
+            else if (L1 != null) { float a = L1.lat - Path(L1.s, pr); want = Mathf.Min(Mathf.Min(want, a - WIDE), Mathf.Max(-WIDE / 2, a - WIDE - 0.5f)); }
+            else if (R1 != null) { float b = R1.lat - Path(R1.s, pr); want = Mathf.Max(Mathf.Max(want, b + WIDE), Mathf.Min(WIDE / 2, b + WIDE + 0.5f)); }
+            if (push != 0) want = off + Mathf.Clamp(push * 5f, -2.4f, 2.4f);
+
+            // ---- how fast: behind the car in front... ----
+            if (ahead != null)
+            {
+                float room = LEN + 0.9f + 0.03f * c.v + (ahead.isPlayer ? 1.2f : 0);
+                bool clearOfIt = Mathf.Abs(ahead.lat - c.lat) > near2 && c.passSide != 0;
+                if (!clearOfIt) {
+                    // (hunting: right up into the tow, ready to pull out)
+                    bool hunt = !corner && !noPass && toB > c.v * 0.7f && c.tryWait <= 0 && !c.wantPit;
+                    vt = Mathf.Min(vt, Safe(c.v, vA, gapA, c.passSide != 0 ? LEN + 0.6f : hunt ? LEN + 1.6f : room, c.passSide != 0 || hunt ? 0.03f : 0.1f));
+                }
+                // (a stopped car dead ahead and no way round: wait, don't nudge it)
+                if (gapA < LEN + 0.4f && Mathf.Abs(ahead.lat - c.lat) < 1.9f) vt = Mathf.Min(vt, vA * 0.9f);
+            }
+            // ...and into a corner no more than two side by side: the one who isn't properly alongside gives way
+            if (over1 != null && !noPass || over1 != null && corner)
+            {
+                bool near = corner || toB < 60f + c.v * 2f; bool third = abreast >= 2 || L1 != null && R1 != null;
+                float must = lap1 ? 4.4f : 3.4f; if (c.passSide != 0 && c.lunge) must = 4.6f; if (over1.isPlayer) must -= 0.4f;
+                if (near && over1.v > 6f && (third || rearmost > must && corner)) { vt = Mathf.Min(vt, Mathf.Max(third ? over1.v - 7f : over1.v - 3f, 8f)); if (c.passSide != 0) { c.passSide = 0; c.passCar = null; c.lunge = false; c.tryWait = 1f; } }
+                else if (corner && rearmost > 0.8f) vt = Mathf.Min(vt, vline[i] * cf * c.skill * 0.985f); // (it sorts itself out by the exit)
+            }
+            if (c.lunge && corner && toB > 60f) vt *= 1.0f; else if (c.lunge) vt *= 1.035f;    // (later on the brakes)
+
             // no overtaking: stay behind whoever's ahead in the queue (slowed or stopped cars may still be passed)
             if (noPass && queue != null)
             {
                 bool follow = sc_ || control == Control.Restart || queue.v > 8f;
-                if (c == giveBackTo && any && aheadIsPlayer) follow = false;
+                if (c == giveBackTo && ahead != null && ahead.isPlayer) follow = false;
                 if (follow)
                 {
                     float keep = queue.isSafetyCar ? 28f : sc_ || control == Control.Restart ? 13f : 9f;
-                    if (qGap < keep + 30f) { vt = Mathf.Min(vt, Mathf.Max(0, queue.v + (qGap - keep) * 0.9f)); if (c.passSide != 0 && qGap < keep + 10f) c.passSide = 0; }
-                    if (sc_) want = Mathf.Lerp(want, queue.lat, 0.5f);
+                    if (qGap < keep + 30f) { vt = Mathf.Min(vt, Mathf.Max(0, queue.v + (qGap - keep) * 0.9f)); if (c.passSide != 0 && qGap < keep + 10f) { c.passSide = 0; c.passCar = null; } }
+                    if (sc_ && L1 == null && R1 == null) want = Mathf.Lerp(want, queue.lat - lp, 0.5f);
                 }
             }
             // under the safety car: close up at a steady pace, no faster than the cars can safely go
             if (sc_) vt = Mathf.Min(vt, vline[i] * cf * 0.82f);
             if (control == Control.Restart && !c.passedRestart && Leader() == c && Pos(c.s) < L - 320f) vt = Mathf.Min(vt, ScPace(i));
-            if (lapping && control == Control.Green) { want = Mathf.Clamp(want + (want > 0 ? -2.6f : 2.6f), -lim, lim); vt *= 0.94f; }
-            if (push > 0) want = Mathf.Max(want, c.lat + Mathf.Min(1.5f, push * 2)); else if (push < 0) want = Mathf.Min(want, c.lat + Mathf.Max(-1.5f, push * 2));
             // to the pit lane: over to its side, and down to the entry speed
             if (c.wantPit && hasPit)
             {
                 float toEntry = Pos(pitEntryS - Pos(c.s));
-                if (toEntry < 220f) { want = pitSide * (half - 1.3f); vt = Mathf.Min(vt, Mathf.Sqrt(26f * 26f + 2f * 15f * toEntry)); }
+                if (toEntry < 220f) { want = pitSide * (half - 1.3f) - lp; vt = Mathf.Min(vt, Mathf.Sqrt(26f * 26f + 2f * 15f * toEntry)); }
             }
-            want = Mathf.Clamp(want, -(half - 1.0f), half - 1.0f);
-            if (vline[i] < 70f) vt *= 1f - 0.05f * Mathf.Clamp01(Mathf.Abs(c.lat - line[i]) / 3f);
+            // the medical car, over at one side: a car's width of road between us
+            if (mc.active && !mc.inPit)
+            {
+                float gm = Wrapped(mc.s - c.s);
+                if (gm > -9f && gm < 25f + Mathf.Max(0, c.v - mc.v) * 3.5f) { int away = mc.lat > 0 ? -1 : 1; float by = mc.lat + away * (WIDE + 0.6f); if ((lp + want - by) * away < 0) want = by - lp; }
+            }
+            // on the road
+            want = Mathf.Clamp(want, -lim - lp, lim - lp); c.offWant = want;
+            if (vline[i] < 70f) vt *= 1f - 0.045f * Mathf.Clamp01(Mathf.Abs(off) / 3f);
             if (raceT < c.launchDelay) vt = 0;
-            float acc = Mathf.Min(12.5f * accGrip, accP / (accMass * Mathf.Max(c.v, 8f))) - dragK * c.v * c.v, before = c.v;
-            c.v = c.v < vt ? Mathf.Min(vt, c.v + acc * dt) : Mathf.Max(vt, c.v - 42f * dt);
+
+            // ---- the pedals ----
+            float drag = dragK * c.v * c.v * (1f - 0.28f * tow), acc = Mathf.Min(12.5f * accGrip, accP * (1f + (c.lapsDone > 0 ? 0.36f : 0.08f) * tow) / (accMass * Mathf.Max(c.v, 8f))) * (raceT < 6f ? c.launch : 1f) - drag, before = c.v;
+            c.v = c.v < vt ? Mathf.Min(vt, c.v + acc * dt) : Mathf.Max(vt, c.v - Brakes(c.v) * dt);
             c.acc = (c.v - before) / dt;
-            c.latRate = Mathf.Clamp((want - c.lat) * 2.4f, -3.4f, 3.4f) * Mathf.Clamp01(Mathf.Max(c.v, c.passSide != 0 || push != 0 ? 5f : 0f) / 14f);
-            c.lat += c.latRate * dt;
-            float pos0 = Pos(c.s);
+            // ---- the wheel: along the line, easing on and off it (never a sideways jump) ----
+            float most = Mathf.Min(push != 0 ? 4.2f : c.passSide != 0 ? 3.2f : 2.6f, 0.16f * c.v), k = corner ? 1.9f : 1.5f;
+            float rate = Mathf.Clamp((want - off) * k, -most, most);
+            c.offRate = Mathf.MoveTowards(c.offRate, rate, (push != 0 ? 22f : 7f) * dt);
+            float pos0 = Pos(c.s), lat0 = c.lat;
             c.s += c.v * dt;
+            c.lat = Path(c.s, pr) + off + c.offRate * dt;
+            float edge = half - 0.85f; if (Mathf.Abs(c.lat) > edge && Mathf.Abs(c.lat) > Mathf.Abs(lat0)) c.lat = Mathf.MoveTowards(lat0, Mathf.Sign(c.lat) * edge, 5f * dt);
+            c.latRate = Mathf.Lerp(c.latRate, (c.lat - lat0) / dt, 1f - Mathf.Exp(-dt * 14f));
             // tyre wear: by distance, a little more when pushing in the corners
             c.wear = Mathf.Min(1f, c.wear + c.v * dt / 1000f * WearPerKm[Mathf.Clamp(c.compound, 0, 2)] * (vline[i] < 70f ? 1.2f : 0.9f));
             // into the pit lane
-            if (c.wantPit && hasPit && Crossed(pos0, Pos(c.s), pitEntryS)) { c.inPit = true; c.pd = 0; c.pitBase = c.s; c.wantPit = false; c.served = false; c.passSide = 0; }
+            if (c.wantPit && hasPit && Crossed(pos0, Pos(c.s), pitEntryS)) { c.inPit = true; c.pd = 0; c.pitBase = c.s; c.wantPit = false; c.served = false; c.passSide = 0; c.passCar = null; }
+        }
+        // is there road, and nobody in it, on that side of the car ahead?
+        bool Clear(Car c, Car a, int side, float lim, float gap, float toB)
+        {
+            float to = a.lat + side * (WIDE + 0.15f); if (Mathf.Abs(to) > lim + 0.25f) return false;
+            foreach (var o in road)
+            {
+                if (o == c || o == a || o.inPit || o.retired && o.recovered) continue;
+                float g = Wrapped(o.s - c.s); if (g < -9f - Mathf.Max(0, o.v - c.v) * 1.2f || g > gap + 9f) continue;
+                if (Mathf.Abs(o.lat - to) < WIDE - 0.2f) return false;
+                if (toB < 380f && Mathf.Abs(g - gap) < 6.5f) return false;  // (there are two of them side by side already, and a corner coming)
+            }
+            return true;
         }
         static bool Crossed(float a, float b, float x) { return a <= b ? a < x && b >= x : a < x || b >= x; } // (along the lap, past x, the line included)
 
@@ -345,6 +521,7 @@ namespace RaceLimit
                 return;
             }
             foreach (var o in cars) if (o != c && o.inPit && !o.inBox) { float gp = o.pd - c.pd; if (gp > 0 && gp < 14f) vt = Mathf.Min(vt, Mathf.Max(0, o.v + (gp - 8f) * 0.8f)); }
+            if (mc.inPit && mc.boxBlend < 0.6f) { float gp = mc.pd - c.pd; if (gp > 0 && gp < 16f) vt = Mathf.Min(vt, Mathf.Max(0, mc.v + (gp - 9f) * 0.8f)); }
             float before = c.v;
             c.v = c.v < vt ? Mathf.Min(vt, c.v + 9f * dt) : Mathf.Max(vt, c.v - 14f * dt);
             c.acc = (c.v - before) / dt;
@@ -364,12 +541,16 @@ namespace RaceLimit
             bool passed = c.nextCorner == 0 ? pos >= apex && pos < apex + 50f : pos >= apex;
             if (!passed) return;
             c.nextCorner = (c.nextCorner + 1) % cornerS.Length;
-            float p = LevelMistake[Mathf.Clamp(level, 0, 3)] * (1f + 1.5f * c.wear * c.wear) * (1f + c.damage) * (c.lapsDone < 1 ? 1.6f : 1f) * (YellowAt(c.s) > 0 || control != Control.Green ? 0.4f : 1f);
-            if (R() >= p) return;
+            c.form = Mathf.Clamp(c.form * 0.8f + (R() - 0.5f) * 0.007f, -0.008f, 0.008f); // (no two laps the same)
+            // someone filling the mirrors: more slips
+            bool pressed = false; foreach (var o in cars) if (o != c && !o.inPit && !o.retired) { float gp = Wrapped(c.s - o.s); if (gp > 0 && gp < 16f) pressed = true; }
+            float p = LevelMistake[Mathf.Clamp(level, 0, 3)] * (1f + 1.5f * c.wear * c.wear) * (1f + c.damage) * (c.lapsDone < 1 ? 1.4f : 1f) * (pressed ? 1.5f : 1f) * (YellowAt(c.s) > 0 || control != Control.Green ? 0.4f : 1f);
+            if (R() >= p * 1.6f) return;
             float r = R();
             c.wideSide = Mathf.Abs(line[i]) > 0.8f ? (line[i] > 0 ? -1 : 1) : R() < 0.5f ? -1 : 1;
-            if (r < 0.68f) { c.trouble = 1; c.troubleT = 1.6f + R(); }
-            else if (r < 0.95f || !damage) { c.trouble = 2; c.troubleT = 2.5f + R() * 2.5f; c.spinRate = (R() < 0.5f ? -1 : 1) * (4f + R() * 3f); Incident(c, true); }
+            if (r < 0.62f) c.slipT = 0.9f + 0.7f * R();                    // a lock-up: a bit deep, a couple of tenths gone
+            else if (r < 0.92f) { c.trouble = 1; c.troubleT = 1.4f + R(); c.passSide = 0; c.passCar = null; }
+            else if (r < 0.985f || !damage) { c.trouble = 2; c.troubleT = 2.5f + R() * 2.5f; c.spinRate = (R() < 0.5f ? -1 : 1) * (4f + R() * 3f); Incident(c, true); }
             else { c.trouble = 3; c.spinRate = (R() < 0.5f ? -1 : 1) * (1.5f + R()); Incident(c, true); }
         }
 
@@ -409,6 +590,7 @@ namespace RaceLimit
                 {
                     c.retired = true; c.v = 0;
                     say(c.code + " has crashed out", 3f);
+                    if (scCalled == c) { scCalled = null; if (control == Control.Green) DeploySafetyCar(); }
                     if (safetyCars && control == Control.Green) { if (Mathf.Abs(c.lat) < half + 3f || R() < 0.6f) DeploySafetyCar(); else DeployVsc(); }
                 }
                 return true;
@@ -484,6 +666,16 @@ namespace RaceLimit
         }
         void Recover() { foreach (var c in cars) if (c.retired && !c.isPlayer) c.recovered = true; }
 
+        // from the pause menu, to see it work: the last car on the road crashes, and that brings the safety car out for certain
+        Car scCalled;
+        public bool CanCallSafetyCar() { var lead = Leader(); return phase == Phase.Racing && raceT > 4f && !raceOver && control == Control.Green && scCalled == null && lead != null && lead.lapsDone < laps - 1; }
+        public void CallSafetyCar()
+        {
+            if (!CanCallSafetyCar()) return;
+            Car last = null; foreach (var c in cars) if (!c.isPlayer && !c.inPit && !c.retired && !c.finished && c.trouble == 0 && c.v > 12f && (last == null || c.s < last.s)) last = c;
+            if (last == null) { DeploySafetyCar(); return; }
+            scCalled = last; last.trouble = 3; last.wideSide = R() < 0.5f ? -1 : 1; last.spinRate = last.wideSide * 2f; Incident(last, true);
+        }
         public void DeploySafetyCar()
         {
             if (phase != Phase.Racing || raceT < 4f || raceOver) return;
@@ -493,7 +685,7 @@ namespace RaceLimit
             float at = ls + 260f;
             if (hasPit) { float toExit = Pos(pitExitS - Pos(ls)); if (toExit > 120f && toExit < L * 0.6f) at = ls + toExit; }
             sc.s = at; sc.lat = 0; sc.v = 28f; sc.active = true; sc.lastTrackS = sc.s;
-            ShowFlag(Flag.SafetyCar, 5f, 0); say("Safety car: no overtaking, close up behind the car ahead", 4f);
+            MedicalCall(); ShowFlag(Flag.SafetyCar, 5f, 0); say("Safety car: no overtaking, close up behind the car ahead", 4f);
         }
         public void DeployVsc()
         {
@@ -512,6 +704,118 @@ namespace RaceLimit
             sc.latRate = Mathf.Clamp((want - sc.lat) * 1.5f, -2.5f, 2.5f); sc.lat += sc.latRate * dt; sc.s += sc.v * dt;
         }
         public Car Leader() { Car best = null; foreach (var c in cars) if (!c.retired && (best == null || c.s > best.s)) best = c; return best; }
+
+        // ======================================================================================== the medical car
+        // As at a real grand prix: it does the formation lap behind the field and waits behind the last row; when the race
+        // starts it chases everyone round the first lap, where most of the trouble happens, stopping beside anyone who has
+        // crashed; then it goes down the pit lane and stands ready past the last garage. If a crash brings out the safety
+        // car later on, it's sent to it. A fast road car: a good deal slower than the field, and it keeps out of its way.
+        public enum Medical { Grid, Chasing, Pits, Parked, Leaving }
+        public Medical medical = Medical.Grid; public bool medicalCar = true, medicalStopped;
+        float[] medV; float medStopT, medFrom, medPark, medSideT; int medSide; Car medFor; readonly List<Car> medSeen = new List<Car>(), road = new List<Car>();
+        void MedicalSetup()
+        {
+            mc = new Car { code = "MC", team = "Medical car", isSafetyCar = true, finished = true, active = medicalCar, skill = 1f };
+            mc.slotS = -(8f + 8f * Mathf.Max(0, cars.Count - 1)) - 22f; mc.s = mc.lastTrackS = mc.slotS; mc.lat = mc.slotLat = 0; medical = Medical.Grid; medSeen.Clear(); medFor = null;
+            for (int b = 0; b < boxPd.Length; b++) if (boxPd[b] > boxPd[mc.teamIdx]) mc.teamIdx = b;
+            medPark = boxPd.Length > 0 ? Mathf.Min(limTo - 6f, boxPd[mc.teamIdx] + 28f) : limTo - 12f;
+            // how fast it can go all round: about 1.3 g in the corners, a tenth harder on the brakes, 240 km/h at the most
+            float ds = L / N; int w = Mathf.Max(1, (int)(40f / ds)); medV = new float[N];
+            for (int i = 0; i < N; i++)
+            {
+                float v = vline[i], low = v; for (int k = 1; k <= w; k++) low = Mathf.Min(low, Mathf.Min(vline[(i + k) % N], vline[(i - k + N * 2) % N]));
+                medV[i] = inCorner[i] && v < low * 1.06f ? v * Mathf.Lerp(0.78f, 0.56f, (v - 18f) / 60f) : 67f;
+            }
+            for (int n = 2 * N; n >= 0; n--) { int i = n % N, j = (i + 1) % N; medV[i] = Mathf.Min(medV[i], Mathf.Sqrt(medV[j] * medV[j] + 2f * 9f * ds)); }
+        }
+        // along and across the road from here, towards a speed and a place on it
+        void MedicalMove(float vt, float want, float dt)
+        {
+            float before = mc.v, acc = Mathf.Min(6.5f, 205f / Mathf.Max(8f, mc.v)) - 0.0003f * mc.v * mc.v, most = Mathf.Min(2.8f, Mathf.Max(0.2f * mc.v, vt > 0.5f ? 0.9f : 0));
+            mc.v = mc.v < vt ? Mathf.Min(vt, mc.v + acc * dt) : Mathf.Max(vt, mc.v - 11f * dt); mc.acc = (mc.v - before) / dt;
+            want = Mathf.Clamp(want, -(half - 1.2f), half - 1.2f); mc.latRate = Mathf.MoveTowards(mc.latRate, mc.v < 0.05f ? 0 : Mathf.Clamp((want - mc.lat) * 1.3f, -most, most), 9f * dt);
+            mc.lastTrackS = mc.s; mc.lat += mc.latRate * dt; mc.s += mc.v * dt;
+        }
+        // whoever's in front: well behind those who are moving, round those who aren't
+        void MedicalRoad(float reach, ref float vt, ref float want)
+        {
+            float keep = 16f + 0.55f * mc.v;
+            foreach (var c in cars)
+            {
+                if (c.inPit || c.retired && c.recovered || c == medFor) continue; float gap = Wrapped(c.s - mc.s); if (gap < -5f || gap > reach) continue;
+                if (c.v > 6f) { if (gap > 0) vt = Mathf.Min(vt, Mathf.Max(0, c.v + (gap - keep) * 0.6f)); continue; }
+                if (gap > 90f) continue;
+                if (Mathf.Abs(c.lat - want) < 3f) want = c.lat + (c.lat > 0 ? -3.2f : 3.2f);
+                if (gap > 0 && Mathf.Abs(c.lat - mc.lat) < 2.5f) vt = Mathf.Min(vt, Mathf.Max(gap > 6.2f ? 2f : 0.6f, Mathf.Sqrt(2f * 7f * Mathf.Max(0, gap - 12f))));
+            }
+        }
+        void MedicalFormation(float dt)
+        {
+            if (mc.lined) { mc.v = 0; mc.acc = 0; mc.latRate = 0; return; }
+            float target = mc.slotS + L, rem = target - mc.s; int i = IndexAt(mc.s); float vt = Mathf.Min(medV[i], 52f), want = rem < 220f ? 0 : line[i] * 0.5f;
+            bool waiting = formT < 0.35f * cars.Count + 1.5f; foreach (var c in cars) if (c.v < 3f && Mathf.Abs(c.s - c.slotS) < 12f && formT < 14f) waiting = true;
+            if (waiting) vt = 0; else MedicalRoad(Mathf.Min(160f, rem - 2f), ref vt, ref want);
+            vt = Mathf.Min(vt, Mathf.Sqrt(2f * 4f * Mathf.Max(0, rem - 0.2f)));
+            if (rem < 0.5f && mc.v < 2.2f) { mc.lined = true; mc.v = 0; mc.s = target; return; }
+            MedicalMove(vt, want, dt);
+        }
+        // a crash brought out the safety car: off it goes from the pit lane, unless it has seen to it already
+        void MedicalCall() { if (medical != Medical.Parked) return; foreach (var c in cars) if (c.retired && !c.recovered && !medSeen.Contains(c)) { medical = Medical.Leaving; break; } }
+        static bool Down(Car c) { return !c.inPit && !c.recovered && (c.retired || c.trouble >= 2 && c.v < 1f); }
+        void DriveMedicalCar(float dt)
+        {
+            medicalStopped = false;
+            if (medical == Medical.Parked) { mc.v = 0; mc.acc = 0; mc.latRate = 0; return; }
+            if (medical == Medical.Pits || medical == Medical.Leaving)
+            {
+                float vp = mc.pd < limFrom ? Mathf.Sqrt(22f * 22f + 2f * 9f * (limFrom - mc.pd)) : mc.pd <= limTo ? 22f : 45f, was = mc.v;
+                if (medical == Medical.Pits)
+                {
+                    vp = Mathf.Min(vp, Mathf.Sqrt(2f * 4f * Mathf.Max(0, medPark - mc.pd))); mc.boxBlend = Smooth(medPark - 34f, medPark - 5f, mc.pd);
+                    if (mc.pd > medPark - 0.4f && mc.v < 1.9f) { medical = Medical.Parked; mc.v = 0; mc.boxBlend = 1; return; }
+                }
+                else
+                {
+                    if (mc.v < 1f) foreach (var c in cars) if (c.inPit && !c.inBox && c.pd > medPark - 45f && c.pd < medPark + 12f) vp = 0;  // (someone coming past: after them)
+                    mc.boxBlend = 1f - Smooth(medPark + 2f, medPark + 26f, mc.pd);
+                }
+                foreach (var c in cars) if (c.inPit && !c.inBox) { float gp = c.pd - mc.pd; if (gp > 0 && gp < 16f) vp = Mathf.Min(vp, Mathf.Max(0, c.v + (gp - 9f) * 0.8f)); }
+                mc.v = mc.v < vp ? Mathf.Min(vp, mc.v + 5.5f * dt) : Mathf.Max(vp, mc.v - 10f * dt); mc.acc = (mc.v - was) / dt; mc.pd += mc.v * dt; mc.latRate = 0;
+                mc.s = mc.pitBase + pitSpan * Mathf.Clamp01(mc.pd / Mathf.Max(1f, pitLen));
+                if (mc.pd >= pitLen) { mc.inPit = false; mc.boxBlend = 0; mc.s = mc.pitBase + pitSpan; mc.lat = pitSide * (half - 1.4f); medFrom = mc.s; medical = Medical.Chasing; }
+                return;
+            }
+            if (medical == Medical.Grid) { if (raceT < 1.8f) { mc.v = 0; return; } medical = Medical.Chasing; medFrom = 0; }
+            int i = IndexAt(mc.s); float vt = medV[i], want = line[i] * 0.75f;
+            if (control == Control.SafetyCar || control == Control.ScIn || control == Control.Vsc) vt *= 0.92f;
+            // someone who has crashed or can't get going, just ahead: stop behind them, off the line, for as long as it takes to look
+            if (medFor == null) foreach (var c in cars) { float g = Wrapped(c.s - mc.s); if (g > 8f && g < 260f && Down(c) && !medSeen.Contains(c)) { medFor = c; medStopT = 0; break; } }
+            if (medFor != null)
+            {
+                float g = Wrapped(medFor.s - mc.s) - 11f;
+                if (!Down(medFor) || g < -20f) medFor = null;
+                else
+                {
+                    if (g < 140f) want = Mathf.Clamp(medFor.lat, -(half - 1.2f), half - 1.2f); vt = Mathf.Min(vt, Mathf.Sqrt(2f * 7f * Mathf.Max(0, g)));
+                    if (mc.v < 0.6f && g < 1.5f) { mc.v = 0; mc.acc = 0; mc.latRate = 0; medicalStopped = true; medStopT += dt; if (medStopT > 12f) { medSeen.Add(medFor); medFor = null; } return; }
+                }
+            }
+            // back to the pit lane after its lap
+            bool home = mc.s - medFrom > 0.45f * L; float toEntry = hasPit ? Pos(pitEntryS - Pos(mc.s)) : 9999f;
+            if (home && medFor == null && toEntry < 220f) { want = pitSide * (half - 1.3f); vt = Mathf.Min(vt, Mathf.Sqrt(24f * 24f + 2f * 8f * toEntry)); }
+            // a racing car coming up behind: over to one side, off the line, and off the throttle until it's gone past
+            else if (medFor == null)
+            {
+                medSideT -= dt; foreach (var c in cars) { float g = Wrapped(mc.s - c.s); if (g > -9f && g < 150f && c.v > mc.v + 1f && !c.inPit) { if (medSide == 0 || medSideT <= 0) medSide = LineAt(mc.s + 60f) > 0 ? -1 : 1; medSideT = 1.5f; break; } }
+                if (medSideT > 0) { want = medSide * (half - 1.3f); vt *= 0.92f; } else medSide = 0;
+            }
+            if (medFrom > 0 && mc.s - medFrom < 220f) { want = pitSide * (half - 1.3f); medSide = pitSide; medSideT = 1.5f; }  // (just out of the pits: along the edge to begin with)
+            MedicalRoad(160f, ref vt, ref want);
+            foreach (var c in cars) { float g = Wrapped(c.s - mc.s), dl = c.lat - mc.lat; if (c.inPit || c.retired && c.recovered || Mathf.Abs(g) > 9f || Mathf.Abs(dl) > 3.6f) continue; float edge = half - 1.2f; want = c.lat + (dl > 0 ? -3.4f : 3.4f); if (Mathf.Abs(want) > edge) { want = Mathf.Sign(want) * edge; vt *= 0.85f; } } // (room for a car alongside)
+            float was0 = Pos(mc.s); MedicalMove(vt, want, dt);
+            if (home && hasPit && Crossed(was0, Pos(mc.s), pitEntryS)) { mc.inPit = true; mc.pd = 0; mc.pitBase = mc.s; medical = Medical.Pits; medFor = null; }
+            if (!hasPit && mc.s - medFrom > 0.95f * L) mc.active = false;
+        }
 
         // ======================================================================================== laps and the finish
         void Laps(Car c)

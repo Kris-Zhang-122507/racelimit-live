@@ -55,8 +55,13 @@ part of the lap and the part before it: slow down, no overtaking. A **virtual sa
 "VSC delta" positive) or the **safety car** (it comes out ahead of the leader; queue up behind, no overtaking, "in this
 lap", then the leader restarts the race at the line) after a crash. Overtake under any of them and you have 15 seconds
 to give the place back, or 5 s; while you're slowing for them the clock nearly stops. Blue flag: a car a lap ahead is behind you. Running wide with all four wheels gets three
-warnings, then 5 s each time; ramming the car in front costs 5 s. All flags are solid colours, nothing flashes, the
-safety car's lights too.
+warnings, then 5 s each time; ramming the car in front costs 5 s. All flags are solid colours. The
+only things that flash are the safety car's and the medical car's lights, as they really do (**Settings > Graphics** can
+make those steady).
+
+**The medical car** does the formation lap behind everyone, waits behind the last row, and follows the first lap. It stops
+by anyone who has crashed, keeps out of the way of cars coming past, then parks in the pit lane past the last garage. If
+a later crash brings out the safety car, it goes to it.
 
 **The other cars** follow each circuit's racing line, pass each other and you, take the tow, and go round a stopped car.
 They wear their tyres (soft, medium, hard, chosen for the race length) and stop for new ones when they're worn, or under a
@@ -122,20 +127,19 @@ Retired). The three menu songs take turns; there is no music while driving. With
 
 ## Controls
 (All keys can be changed in Settings → Controls.) ↑/W throttle · ↓/S brake (keep holding it once you've stopped to reverse) · ←→/A D steer · E/Q gears (when auto gears are off on the car) ·
-Space overtake · [ ] brake bias · 1/2/3 tyres in a pit stop · Left Shift clutch (clutch starts) · C camera · B look back · R back on track · F aero mode · Tab more/less on screen · Esc pause.
-A controller works too (triggers, left stick, bumpers for gears, A overtake, Y camera, d-pad brake bias).
+Space overtake · [ ] brake bias · 1/2/3 tyres in a pit stop · Left Shift clutch (clutch starts) · C camera (1 to 9, 0 and - go straight to one) · drag with the mouse to look around, wheel for nearer / further · B look back · R back on track · F aero mode · Tab more/less on screen · Esc pause.
+A controller works too (triggers, left stick, bumpers for gears, A overtake, Y camera, right stick looks around, d-pad brake bias).
 
 ## What's in here
 | Folder | |
 |---|---|
 | `Tracks/<circuit>/` | The circuit as the web game builds it (`.glb`: track, kerbs, run-off, barriers, terrain, real buildings) and its centre line, pit lane, boxes and trees (`.track.json`). Exported by `scripts/unity/export-track.mjs`. |
 | `Cars/car_<era>.glb` | One car per era (1998, 2009, 2014, 2017, 2022, 2026): wheels `RL_Wheel_FL/FR/RL/RR`, steering wheel `RL_Steering`, its screen `RL_WheelScreen`, paint materials `rl_livery` / `rl_paint` / `rl_accent`. Exported by `scripts/unity/export-cars.mjs`. `Runtime/Resources/RL_Liveries/` has each team's livery. |
-| `Runtime/` | `RaceCar` (physics), `CarInput`, `ChaseCamera`, `RaceSession` (timing, delta, limiter, resets), `RaceHud` + `HudLayout` (the on-screen display), `RLMirrors`, `TecproBarrier` + `TecproModel` (Tecpro that squashes), `TrackInfo`, `RLSurface`, `RLWall`. |
+| `Runtime/` | `RaceCar` (physics), `CarInput`, `ChaseCamera` (eleven views, looking around), `CarShape` (what's solid about a car), `RaceSession` (timing, delta, limiter, resets), `RaceHud` + `HudLayout` (the on-screen display), `RLMirrors`, `TecproBarrier` + `TecproModel` (Tecpro that squashes: grey walls, red blocks between), `SignalLights` (the safety and medical cars' lights), `TrackInfo`, `RLSurface`, `RLWall`. |
 | `Runtime/` (Track Builder) | `TrackLayout` (the pieces, in the scene), `TrackPieces` (what a piece is), `TrackGen` (pieces → meshes, run-off, barriers, pit lane, terrain, track data), `TrackMaterials`. Menus: `MainMenu`, `MenuUi`, `ImguiPainter`, `RaceSettings`, `TrackRegistry`. Also `GameData` (teams, eras, circuit facts, tips), `CarGarage` (era model, livery, steering wheel and its display), `RLKeys` (changeable keys, controller), `RLCore` (music, graphics presets, FPS counter), `RLDayNight`. |
 | `Runtime/` (racing and look) | `RaceLogic` (the race rules, race control and the other drivers; nothing Unity-specific, so `scripts/unity/racelogic` runs whole races of it), `RaceDirector` (puts it on screen), `AiCar`, `RLEngine` + `RLEngineSound` (engine sound), `RLLook` (the Medium/High look, brake glow, ambient occlusion), `RLTrees`, `RLGrass`. `Resources/RL_SafetyCar.glb`, `Resources/RL_HD/` (textures). |
 | `Library/corners.json` | The Track Builder's corner library (`scripts/unity/export-corners.mjs`). |
 | `Fonts/` | Barlow, Barlow Condensed and JetBrains Mono, as on the web (SIL Open Font License, see the `OFL-*.txt` files). |
-| `Textures/` | The Tecpro sponsor banner (made-up sponsors). |
 | `Editor/` | `RaceLimitSetup`: the RaceLimit menu (installs glTFast, builds scenes). |
 
 Ground pieces are found by material name (`rl_ground_track`, `_kerb`, `_grass`, `_gravel`…): they get a Mesh Collider and a surface

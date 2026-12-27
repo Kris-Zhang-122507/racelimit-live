@@ -16,7 +16,7 @@ namespace RaceLimit
         const float AXLE = 1.65f; float offSmooth, slopeSmooth, leanSmooth; bool placed; float yawOff; static readonly RaycastHit[] hits = new RaycastHit[12];
         AudioSource engine; float gearTop = 1; int gear = 1;
 
-        CarGarage garage;
+        CarGarage garage; CarShape shape;
         public void Setup(GameObject[] eraModels, int[] eraYears, bool[] eraMine, int era, TeamInfo t, string driver, int layer)
         {
             team = t.name; code = driver; colour = t.body;
@@ -42,11 +42,13 @@ namespace RaceLimit
             lod.SetLODs(far == null ? new[] { new LOD(0.012f, near) } : new[] { new LOD(0.16f, near), new LOD(0.012f, far) }); lod.RecalculateBounds();
         }
 
-        // the safety car: its own model (or a plain stand-in), no livery
-        public void SetupSafetyCar(GameObject model, int layer)
+        // the safety car or the medical car (a third of a metre longer, and taller): their own models (or a plain stand-in), no livery
+        public SignalLights signals;
+        public void SetupSafetyCar(GameObject model, int layer, bool medical = false)
         {
-            team = "Safety car"; code = "SC"; colour = new Color(0.95f, 0.95f, 0.97f);
+            team = medical ? "Medical car" : "Safety car"; code = medical ? "MC" : "SC"; float ext = medical ? 0.34f : 0, up = medical ? 0.09f : 0; colour = new Color(0.95f, 0.95f, 0.97f);
             gameObject.layer = layer; Body(layer);
+            foreach (var q in new[] { new[] { 0.97f, 0.27f, 0.86f, -2.32f - ext, 2.34f }, new[] { 0.6f, 0.86f, 1.28f + up, -1.2f - ext, 0.55f } }) { var box = gameObject.AddComponent<BoxCollider>(); box.center = new Vector3(0, (q[1] + q[2]) / 2, (q[3] + q[4]) / 2); box.size = new Vector3(q[0] * 2, q[2] - q[1], q[4] - q[3]); } // (body and cabin)
             if (model != null) { var m = Instantiate(model, transform); m.transform.localPosition = Vector3.zero; m.transform.localRotation = Quaternion.identity; m.name = "Model"; }
             else
             {
@@ -54,13 +56,12 @@ namespace RaceLimit
                 var bar = GameObject.CreatePrimitive(PrimitiveType.Cube); Destroy(bar.GetComponent<Collider>()); bar.transform.SetParent(transform, false); bar.transform.localPosition = new Vector3(0, 1.28f, 0); bar.transform.localScale = new Vector3(1.3f, 0.12f, 0.25f); bar.name = "RL_LightBar";
             }
             foreach (var t in GetComponentsInChildren<Transform>(true)) t.gameObject.layer = layer;
-            FindParts();
+            FindParts(); signals = gameObject.AddComponent<SignalLights>(); signals.Build();
         }
 
         void Body(int layer)
         {
             rb = gameObject.AddComponent<Rigidbody>(); rb.isKinematic = true; rb.interpolation = RigidbodyInterpolation.Interpolate; rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
-            var box = gameObject.AddComponent<BoxCollider>(); box.center = new Vector3(0, 0.62f, 0.1f); box.size = new Vector3(1.8f, 0.5f, 5.2f);
         }
 
         void FindParts()
@@ -113,6 +114,7 @@ namespace RaceLimit
             float sm = rc.s % L; if (sm < 0) sm += L;
             float fi = sm / L * n; int i0 = track.Wrap(Mathf.FloorToInt(fi)), i1 = track.Wrap(i0 + 1); float f = fi - Mathf.Floor(fi);
             Vector3 c = Vector3.Lerp(track.centre[i0], track.centre[i1], f), fw = Vector3.Slerp(track.forward[i0], track.forward[i1], f), lf = Vector3.Slerp(track.left[i0], track.left[i1], f);
+            if (rc.trouble == 3 && rc.v > 0.5f && dt > 0) { if (shape == null) shape = GetComponent<CarShape>(); TecproBarrier.Hit(shape, i0); } // (crashing: its nose leaves a mark in the Tecpro)
             // (pointing a little across the track while it moves sideways)
             yawOff = Mathf.Lerp(yawOff, rc.v > 3 ? Mathf.Atan2(rc.latRate, Mathf.Max(rc.v, 8f)) : 0, 1f - Mathf.Exp(-dt * 8f));
             Vector3 dir = (fw + lf * Mathf.Tan(yawOff)).normalized;

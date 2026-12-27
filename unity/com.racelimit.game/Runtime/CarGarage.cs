@@ -61,6 +61,7 @@ namespace RaceLimit
                 steeringDir = transform.InverseTransformDirection(steering.TransformDirection(Vector3.forward)).z <= 0 ? 1f : -1f;
             }
             var sc = Find(model, "RL_WheelScreen"); screen = sc != null ? sc.GetComponent<Renderer>() : null;
+            if (GetComponent<Rigidbody>() != null) CarShape.Build(gameObject, era);  // (solid in the shape of that year's car; not on the menu's turntable)
             if (applyPerformance && car != null) Performance(GameData.Era(era));
         }
         bool built;
@@ -149,7 +150,7 @@ namespace RaceLimit
         void Dash()
         {
             if (!wheelDisplay || steering == null || car == null) return;
-            bool seen = chase == null || chase.view == ChaseCamera.View.Cockpit || chase.view == ChaseCamera.View.TCam; if (!seen || Time.unscaledTime - screenAt < 0.05f) return; screenAt = Time.unscaledTime;
+            bool seen = chase == null || chase.SeesWheel; if (!seen || Time.unscaledTime - screenAt < 0.05f) return; screenAt = Time.unscaledTime;
             if (dash == null) { var f = Resources.Load<TextAsset>("RL_WheelFont"); dash = new WheelScreen(f != null ? f.bytes : null); dashTex = new Texture2D(WheelScreen.W, WheelScreen.H, TextureFormat.RGBA32, true) { name = "RL_WheelScreenTex", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 8 }; }
             if (dashGo == null)
             {

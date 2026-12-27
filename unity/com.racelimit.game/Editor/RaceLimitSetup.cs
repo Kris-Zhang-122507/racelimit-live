@@ -285,10 +285,8 @@ namespace RaceLimit.EditorTools
             session.track = info; session.car = car; session.input = input; car.input = input; hud.session = session; hud.car = car;
             hud.barlow500 = LoadFont("Barlow_500Medium"); hud.barlow600 = LoadFont("Barlow_600SemiBold"); hud.barlow700 = LoadFont("Barlow_700Bold"); hud.barlowCondensed700 = LoadFont("BarlowCondensed_700Bold"); hud.jetBrainsMono600 = LoadFont("JetBrainsMono_600SemiBold");
             var tec = game.AddComponent<TecproBarrier>(); tec.track = info; tec.car = car;
-            tec.bannerTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(PKG + "/Textures/tecpro_banner.png");
-            // (saved as assets, so a build keeps their shader and they can be changed in the editor)
-            tec.blueMaterial = SaveMat(TecproBarrier.Mat(tec.blueColour, 0.4f), "RL_TecproBlue"); tec.whiteMaterial = SaveMat(TecproBarrier.Mat(tec.whiteColour, 0.4f), "RL_TecproWhite");
-            tec.darkMaterial = SaveMat(TecproBarrier.Mat(tec.darkColour, 0.3f), "RL_TecproStrap"); tec.coverMaterial = SaveMat(TecproBarrier.BannerMat(tec.bannerTexture), "RL_TecproCover");
+            // (saved as an asset, so a build keeps its shader and it can be changed in the editor)
+            tec.blockMaterial = SaveMat(TecproBarrier.Textured("blocks", 0.38f, false), "RL_TecproBlocks");
             var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
             var cam = camGo.AddComponent<Camera>(); cam.nearClipPlane = 0.1f; cam.farClipPlane = 6000f; cam.fieldOfView = 58f;
             camGo.AddComponent<AudioListener>();

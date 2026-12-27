@@ -8,7 +8,7 @@ namespace RaceLimit
     // the lights, the flags, the running order and the results. RaceSession adds one of these when the session is a race.
     //
     // Settings → race rules: formation lap, flags and safety car, damage, clutch start (all saved).
-    // Flags are solid colours and nothing flashes, the safety car's light bar included.
+    // Flags are solid colours and nothing flashes except the safety car's and the medical car's own lights, as in real life (Settings can make those steady too).
     public class RaceDirector : MonoBehaviour
     {
         public static RaceDirector Active;
@@ -19,7 +19,7 @@ namespace RaceLimit
         [System.NonSerialized] public RaceLogic logic;
 
         RaceSession session; TrackInfo track; RaceCar player; RaceHud hud; ImguiPainter painter;
-        readonly List<AiCar> cars = new List<AiCar>(); AiCar sc; Renderer[] scLights; bool scLit;
+        readonly List<AiCar> cars = new List<AiCar>(); AiCar sc, mc;
         string outWhy = ""; bool jumpChecked, launched, clutchWas, clutchAtGo; float finishedAt = -1, clutchMsgT, lastHitMsg = -99;
         float[] boxPd; Vector3[] boxPos; float lastTowerSort;
 
@@ -37,6 +37,7 @@ namespace RaceLimit
                 L = L, N = N, half = d.half, laps = RaceSettings.LapsFor(RaceSettings.RaceLaps, fact != null ? fact.raceLaps : 20), level = Mathf.Clamp(RaceSettings.AiLevel, 0, 3),
                 formation = RaceSettings.FormationLap, safetyCars = RaceSettings.SafetyCar, damage = RaceSettings.Damage > 0, damageFull = RaceSettings.Damage == 2, rnd = new System.Random(System.Environment.TickCount),
             };
+            g.LEN = CarShape.Length(era) + 0.15f; g.WIDE = CarShape.Width(era) + 0.4f;
             BuildLine(g);
             g.wallL = d.wallL != null && d.wallL.Length == N ? d.wallL : Fill(N, d.half + 8f); g.wallR = d.wallR != null && d.wallR.Length == N ? d.wallR : Fill(N, d.half + 8f);
             // how this era's car compares with the 2026 one the line's speeds were worked out for
@@ -93,7 +94,8 @@ namespace RaceLimit
             player.holdForLaunch = true;
             // the safety car (hidden until it's needed)
             var scGo = new GameObject("Safety car"); sc = scGo.AddComponent<AiCar>(); sc.SetupSafetyCar(Resources.Load<GameObject>("RL_SafetyCar"), player.gameObject.layer); sc.rc = g.sc; sc.Sound(loop, loopRpm * 0.7f, player.gearTops, player.rpmShown * 0.55f); scGo.SetActive(false);
-            var lights = new List<Renderer>(); foreach (var r in scGo.GetComponentsInChildren<Renderer>(true)) if (r.name.Contains("LightBar") || (r.sharedMaterial != null && r.sharedMaterial.name.StartsWith("rl_sc_light") && !r.sharedMaterial.name.Contains("green"))) lights.Add(r); scLights = lights.ToArray();
+            // the medical car: behind the last row, before the race and at its start
+            var mcGo = new GameObject("Medical car"); mc = mcGo.AddComponent<AiCar>(); mc.SetupSafetyCar(Resources.Load<GameObject>("RL_MedicalCar"), player.gameObject.layer, true); mc.rc = g.mc; mc.Sound(loop, loopRpm * 0.7f, player.gearTops, player.rpmShown * 0.5f); mcGo.SetActive(g.mc.active); if (g.mc.active) mc.Place(track, 0);
             session.Say(g.laps + " laps. You start P" + (playerSlot + 1) + " of " + total + " on " + RaceCar.CompoundNames[player.compound].ToLower() + "s", 4f);
             if (RaceSettings.ClutchStart) clutchMsgT = 0;
         }
@@ -183,16 +185,29 @@ namespace RaceLimit
             {
                 var c = ai.rc;
                 if (c.retired && c.recovered) { if (ai.gameObject.activeSelf) ai.gameObject.SetActive(false); continue; }
-                if (c.inPit) { Vector3 p, f; PitPose(c.pd, out p, out f); float slope = pitSlope; if (boxPos != null && c.boxBlend > 0) { var bp = boxPos[Mathf.Clamp(c.teamIdx, 0, boxPos.Length - 1)]; Vector3 q, qf; PitPose(boxPd[Mathf.Clamp(c.teamIdx, 0, boxPd.Length - 1)], out q, out qf); p += (bp - q) * c.boxBlend; } ai.PlaceAt(p, f, slope, dt); }
+                if (c.inPit) PlaceInPit(ai, dt);
                 else ai.Place(track, dt);
             }
             if (g.sc.active != sc.gameObject.activeSelf) { sc.gameObject.SetActive(g.sc.active); if (g.sc.active) sc.Place(track, 0); }
             if (g.sc.active) sc.Place(track, dt);
-            bool lit = g.control == RaceLogic.Control.SafetyCar;
-            if (lit != scLit) { scLit = lit; foreach (var r in scLights) if (r != null) { var m = r.material; Color col = lit ? new Color(1f, 0.69f, 0.13f) : new Color(0.29f, 0.23f, 0.1f); if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", col); if (m.HasProperty("_Color")) m.SetColor("_Color", col); if (m.HasProperty("baseColorFactor")) m.SetColor("baseColorFactor", col); if (lit) { m.EnableKeyword("_EMISSION"); if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", col * 2f); if (m.HasProperty("emissiveFactor")) m.SetColor("emissiveFactor", col); } else if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", Color.black); } }
+            if (g.sc.active) sc.signals.show = g.control == RaceLogic.Control.SafetyCar ? SignalLights.Show.Leading : SignalLights.Show.ComingIn;
+            if (g.mc.active != mc.gameObject.activeSelf) mc.gameObject.SetActive(g.mc.active);
+            if (g.mc.active)
+            {
+                if (g.mc.inPit) PlaceInPit(mc, dt); else mc.Place(track, dt);
+                mc.signals.show = g.medical == RaceLogic.Medical.Parked ? SignalLights.Show.Off : g.medical == RaceLogic.Medical.Grid && g.mc.v < 1f ? SignalLights.Show.Steady : SignalLights.Show.Leading;
+            }
 
             if (Time.time - lastTowerSort > 0.2f) { lastTowerSort = Time.time; g.Order(); playerPos = g.PositionOf(me); fieldSize = g.order.Count; }
             if ((g.phase == RaceLogic.Phase.Finished || me.retired) && finishedAt > 0 && Time.time - finishedAt > 3f && session.input != null) session.input.locked = true;
+        }
+
+        // a car in the pit lane: along it, and over to its box as it stops there (the medical car: over to where the last box is, further on)
+        void PlaceInPit(AiCar ai, float dt)
+        {
+            var c = ai.rc; Vector3 p, f; PitPose(c.pd, out p, out f); float slope = pitSlope;
+            if (boxPos != null && c.boxBlend > 0) { int b = Mathf.Clamp(c.teamIdx, 0, boxPos.Length - 1); Vector3 q, qf; PitPose(boxPd[b], out q, out qf); p += (boxPos[b] - q) * c.boxBlend; }
+            ai.PlaceAt(p, f, slope, dt);
         }
 
         // ---- the start ----

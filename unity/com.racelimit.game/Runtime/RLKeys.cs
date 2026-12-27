@@ -86,6 +86,30 @@ namespace RaceLimit
         public static bool KeyDown(KeyCode k) { return k != KeyCode.None && Input.GetKeyDown(k); }
 #endif
 
+        // ---- looking around: a drag with the mouse (either button), or the controller's right stick; the wheel zooms ----
+        // dx, dy in degrees; `centre`: the middle button or a click of the stick
+        public static void Look(out float dx, out float dy, out float wheel, out bool drag, out bool centre)
+        {
+            dx = dy = wheel = 0; drag = centre = false; float t = Mathf.Min(0.05f, Time.unscaledDeltaTime);
+#if RL_INPUTSYSTEM && ENABLE_INPUT_SYSTEM
+            var m = Mouse.current;
+            if (m != null)
+            {
+                if (m.leftButton.isPressed || m.rightButton.isPressed) { Vector2 d = m.delta.ReadValue(); dx = d.x * 0.22f; dy = -d.y * 0.22f; drag = true; }
+                float w = m.scroll.ReadValue().y; wheel = Mathf.Abs(w) > 0.01f ? Mathf.Sign(w) : 0; centre = m.middleButton.wasPressedThisFrame;
+            }
+            var g = Gamepad.current;
+            if (g != null)
+            {
+                Vector2 s = g.rightStick.ReadValue(); if (s.sqrMagnitude > 0.03f) { dx += s.x * Mathf.Abs(s.x) * 170f * t; dy -= s.y * Mathf.Abs(s.y) * 110f * t; drag = true; }
+                centre |= g.rightStickButton.wasPressedThisFrame;
+            }
+#else
+            if (Input.GetMouseButton(0) || Input.GetMouseButton(1)) { dx = Input.GetAxisRaw("Mouse X") * 4f; dy = -Input.GetAxisRaw("Mouse Y") * 4f; drag = true; }
+            float w = Input.mouseScrollDelta.y; wheel = Mathf.Abs(w) > 0.01f ? Mathf.Sign(w) : 0; centre = Input.GetMouseButtonDown(2);
+#endif
+        }
+
         // ---- the controller ----
         public struct Pad
         {

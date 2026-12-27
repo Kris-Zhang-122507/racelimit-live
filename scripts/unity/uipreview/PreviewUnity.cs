@@ -55,7 +55,7 @@ namespace UnityEngine
     public static class Random { public static int Range(int a, int b) { return a + 3 < b ? a + 3 : a; } }
     public enum KeyCode { None, Backspace, Delete, Tab, Return, Escape, Space, UpArrow, DownArrow, LeftArrow, RightArrow, KeypadEnter, LeftBracket, RightBracket, RightShift, LeftShift, RightControl, LeftControl, Comma, Period, Slash, Semicolon, Minus, Equals,
         A, B, C, D, E, F, O, P, Q, R, S, W, JoystickButton0, JoystickButton1, JoystickButton2, JoystickButton3, JoystickButton4, JoystickButton5, JoystickButton6, JoystickButton7 }
-    public static class Input { public static bool GetKey(KeyCode k) { return false; } public static bool GetKeyDown(KeyCode k) { return false; } public static string[] GetJoystickNames() { return null; } }
+    public static class Input { public static bool GetMouseButton(int b) { return false; } public static bool GetMouseButtonDown(int b) { return false; } public static float GetAxisRaw(string n) { return 0; } public static Vector2 mouseScrollDelta; public static bool GetKey(KeyCode k) { return false; } public static bool GetKeyDown(KeyCode k) { return false; } public static string[] GetJoystickNames() { return null; } }
     public enum EventType { Repaint, MouseUp, KeyDown }
     public class Event { public static Event current = new Event(); public EventType type; public KeyCode keyCode; public void Use() { } }
     public enum ScaleMode { ScaleAndCrop }

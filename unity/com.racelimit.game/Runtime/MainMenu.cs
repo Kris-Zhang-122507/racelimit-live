@@ -277,12 +277,12 @@ namespace RaceLimit
 
         // ---- settings ----
         readonly HudState demo = new HudState { gear = "6", throttle = 0.8f, soc = 0.64f, battPct = "64%", barCls = 1 };
-        static readonly string[] Tabs = { "Driving", "Graphics", "Sound", "Controls" };
+        static readonly string[] Tabs = { "Driving", "Cameras", "Graphics", "Sound", "Controls" };
         void Settings(float W, float H)
         {
-            Backdrop(W, H, "cockpit", 0.62f); float y = Header(W, H, "Settings", tab < 3), x = X, w = Mathf.Min(760, W * 0.56f), rh = MenuUi.RowH = 46; int c; float tx = X;
+            Backdrop(W, H, "cockpit", 0.62f); float y = Header(W, H, "Settings", tab < 4), x = X, w = Mathf.Min(760, W * 0.56f), rh = MenuUi.RowH = 46; int c; float tx = X;
             for (int i = 0; i < Tabs.Length; i++) { float tw = MenuUi.OptionWidth(p, Tabs[i]) + 30; if (MenuUi.Option(p, new Rect(tx, y, tw, 38), Tabs[i], tab == i)) { tab = i; bindAction = -1; } tx += tw + 6; } y += 54;
-            if (tab < 3) { p.Fill(new Rect(X, y, w, (tab == 0 ? 7 : tab == 1 ? 5 : 2) * rh), MenuUi.Panel, 0); }
+            if (tab < 4) { p.Fill(new Rect(X, y, w, (tab == 0 ? 7 : tab == 1 ? 4 : tab == 2 ? 6 : 2) * rh), MenuUi.Panel, 0); }
             float ny = y;
             if (tab == 0)
             {
@@ -302,6 +302,17 @@ namespace RaceLimit
             }
             else if (tab == 1)
             {
+                c = MenuUi.Row(p, x, y, w, "After looking around", new[] { "Swings back", "Stays there" }, RaceSettings.LookStays ? 1 : 0); if (c >= 0) RaceSettings.LookStays = c == 1; y += rh;
+                Note(x, ref y, w, "Drag with the mouse, or use the controller's right stick, to look around while you drive. In the free look camera the view always stays.");
+                c = MenuUi.Row(p, x, y, w, "Look speed", new[] { "Slow", "Normal", "Fast" }, RaceSettings.LookSpeed); if (c >= 0) RaceSettings.LookSpeed = c; y += rh;
+                Note(x, ref y, w, "How far the view turns for the same drag.");
+                c = MenuUi.Row(p, x, y, w, "View", new[] { "Narrow", "Normal", "Wide" }, RaceSettings.CameraAngle); if (c >= 0) RaceSettings.CameraAngle = c; y += rh;
+                Note(x, ref y, w, "Wide shows more at the sides and feels faster. The mouse wheel moves the outside cameras nearer or further while you drive.");
+                c = MenuUi.Row(p, x, y, w, RLKeys.Names(RLAction.Camera) + " key goes through", new[] { "Main five", "All eleven" }, RaceSettings.CameraKey); if (c >= 0) RaceSettings.CameraKey = c; y += rh;
+                Note(x, ref y, w, "Main five: chase, far chase, free look, TV pod, cockpit. The number keys 1 to 9, 0 and - go straight to any of the eleven.");
+            }
+            else if (tab == 2)
+            {
                 c = MenuUi.Row(p, x, y, w, "Quality", RaceSettings.GraphicsNames, RaceSettings.Graphics); if (c >= 0) { RaceSettings.Graphics = c; RLCore.Get().ApplyGraphics(); } y += rh;
                 Note(x, ref y, w, RaceSettings.GraphicsAbout[Mathf.Clamp(RaceSettings.Graphics, 0, 2)]);
                 c = MenuUi.Row(p, x, y, w, "Drawn at", RaceSettings.RenderScaleNames, RaceSettings.RenderScale); if (c >= 0) { RaceSettings.RenderScale = c; RLCore.Get().ApplyGraphics(); } y += rh;
@@ -309,9 +320,11 @@ namespace RaceLimit
                 c = MenuUi.Row(p, x, y, w, "Frame rate", new[] { "Match the screen", "As fast as it can" }, RaceSettings.VSync ? 0 : 1); if (c >= 0) { RaceSettings.VSync = c == 0; RLCore.Get().ApplyGraphics(); } y += rh;
                 c = MenuUi.Row(p, x, y, w, "Motion blur", OffOn, RaceSettings.MotionBlur ? 1 : 0); if (c >= 0) { RaceSettings.MotionBlur = c == 1; RLCore.Get().ApplyGraphics(); } y += rh;
                 Note(x, ref y, w, "Only with quality on High.");
+                c = MenuUi.Row(p, x, y, w, "Safety and medical car lights", new[] { "Steady", "Flashing" }, RaceSettings.SafetyCarFlash ? 1 : 0); if (c >= 0) RaceSettings.SafetyCarFlash = c == 1; y += rh;
+                Note(x, ref y, w, "Flashing is how the real one does it: about twice a second. Nothing else in the game flashes.");
                 c = MenuUi.Row(p, x, y, w, "Show frames per second", OffOn, RaceSettings.ShowFps ? 1 : 0); if (c >= 0) RaceSettings.ShowFps = c == 1; y += rh;
             }
-            else if (tab == 2)
+            else if (tab == 3)
             {
                 var core = RLCore.Get();
                 int v = MenuUi.Level(p, x, y, w, "Everything", RaceSettings.SoundVolume); if (v != RaceSettings.SoundVolume) { RaceSettings.SoundVolume = v; core.ApplySound(); } y += rh;
@@ -323,7 +336,7 @@ namespace RaceLimit
             }
             else { p.Fill(new Rect(X, y, W - 2 * X, H - MenuUi.HintH - 20 - y), MenuUi.Panel, 0); Controls(new Rect(X + 20, y + 16, W - 2 * X - 40, H - MenuUi.HintH - 40 - y)); }
             // what the setting you're on does, beside the list
-            float qx = X + w + 32, qw = Mathf.Min(420, W - X - qx); if (tab < 3 && qw > 160) { p.Fill(new Rect(qx, ny, qw, 132), MenuUi.Panel, 0); p.Text(new Rect(qx + 18, ny + 14, qw - 36, 108), note != "" ? note : "Move to a setting to see what it does.", HudFont.B500, 16, note != "" ? MenuUi.Text : MenuUi.Soft, TextAnchor.UpperLeft); }
+            float qx = X + w + 32, qw = Mathf.Min(420, W - X - qx); if (tab < 4 && qw > 160) { p.Fill(new Rect(qx, ny, qw, 132), MenuUi.Panel, 0); p.Text(new Rect(qx + 18, ny + 14, qw - 36, 108), note != "" ? note : tab == 1 ? "1 chase, 2 far chase, 3 free look, 4 TV pod, 5 TV pod offset, 6 cockpit, 7 nose, 8 front wheel, 9 rear wing, 0 helicopter, - trackside" : "Move to a setting to see what it does.", HudFont.B500, 16, note != "" ? MenuUi.Text : MenuUi.Soft, TextAnchor.UpperLeft); }
             // ...and the speedometer you've chosen, on a lap
             if (tab == 0 && qw >= 400 && H - ny > 520) { demo.rpm = 9000 + 1900 * Mathf.Sin(Time.unscaledTime * 0.8f); demo.speed = Mathf.RoundToInt(236 + 40 * Mathf.Sin(Time.unscaledTime * 0.8f)).ToString(); HudLayout.Speedometer(p, demo, qx + qw, ny + 132 + 20 + 240, Mathf.Clamp(RaceSettings.Dial, 0, 3)); }
         }
@@ -348,7 +361,7 @@ namespace RaceLimit
             p.Text(new Rect(rx, sy, rw, 100), "Esc cancels, Backspace clears. A key does one thing: giving it to a new action takes it off the old one.", HudFont.B500, 14, MenuUi.Soft, TextAnchor.UpperLeft); sy += 92;
             if (MenuUi.Button(p, new Rect(rx, sy, Mathf.Min(rw, 210), 40), "Usual keys", false)) { RLKeys.ResetAll(); bindAction = -1; }
             sy += 66; MenuUi.Label(p, rx, sy, rw, "With a controller"); sy += 24;
-            string[,] pad = { { "Right trigger", "Throttle" }, { "Left trigger", "Brake, reverse" }, { "Left stick", "Steer" }, { "Bumpers", "Gears" }, { "A", "Overtake" }, { "X", "Clutch" }, { "Y", "Camera" }, { "D-pad", "Brake bias" }, { "Back", "Back on the track" }, { "Start", "Pause" } };
+            string[,] pad = { { "Right trigger", "Throttle" }, { "Left trigger", "Brake, reverse" }, { "Left stick", "Steer" }, { "Right stick", "Look around" }, { "Bumpers", "Gears" }, { "A", "Overtake" }, { "X", "Clutch" }, { "Y", "Camera" }, { "D-pad", "Brake bias" }, { "Back", "Back on the track" }, { "Start", "Pause" } };
             for (int i = 0; i < pad.GetLength(0) && sy + 24 < a.yMax; i++)
             {
                 p.Text(new Rect(rx, sy, 110, 24), pad[i, 0], HudFont.B600, 14, MenuUi.Text, TextAnchor.MiddleLeft); p.Text(new Rect(rx + 112, sy, rw - 112, 24), pad[i, 1], HudFont.B500, 14, MenuUi.Soft, TextAnchor.MiddleLeft); sy += 26;

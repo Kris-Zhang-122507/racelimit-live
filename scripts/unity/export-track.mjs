@@ -200,6 +200,5 @@ writeFileSync(dir + slug + ".glb", Buffer.from(res.glb, "base64"));
 if (process.env.GLTFPACK) { const { execFileSync } = await import("node:child_process"); execFileSync("node", [process.env.GLTFPACK, "-i", dir + slug + ".glb", "-o", dir + slug + ".glb", ...(process.env.GLTFPACK_ARGS ? process.env.GLTFPACK_ARGS.split(" ") : ["-kn", "-km", "-ke", "-noq"])], { stdio: "inherit" }); }
 writeFileSync(dir + slug + ".track.json", res.data);
 writeFileSync(OUT + "Cars/car.glb", Buffer.from(res.car, "base64"));
-if (res.banner) { mkdirSync(OUT + "Textures", { recursive: true }); writeFileSync(OUT + "Textures/tecpro_banner.png", Buffer.from(res.banner, "base64")); }
 console.log(slug, "glb", (Buffer.from(res.glb, "base64").length / 1e6).toFixed(1), "MB", "car", (Buffer.from(res.car, "base64").length / 1e6).toFixed(1), "MB", JSON.stringify(res.info));
 await b.close();

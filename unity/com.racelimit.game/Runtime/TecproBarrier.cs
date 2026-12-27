@@ -4,46 +4,54 @@ using UnityEngine.Rendering;
 
 namespace RaceLimit
 {
-    // Tecpro like the real thing (the approved style A): two or three rows of blue and white blocks (TecproModel), laid
-    // like bricks and strapped together, with a printed sponsor cover over the front row (folded over its top), in front
-    // of a concrete wall. A car going in is slowed hard by the
-    // foam — harder the less room is left — and its sides are gripped; the rows get pushed back and squashed where it
-    // went in, and stay that way. Behind them, as far back as they can be squashed, is the hard wall (the circuit's
-    // rl_col_wall strip). Built from the track data when the game starts; drawn with GPU instancing, in ~120 m sections.
+    // Tecpro like the real thing, laid the way the makers say. In front, a line of strong grey blocks, each locked into the
+    // next by its rounded end and strapped to it, so the line bends at the joints and moves as one. Behind it hollow red
+    // blocks at intervals, which do the crumpling; where it's three deep (fast corners) a second grey line stands behind
+    // those. Then the hard wall. Here and there a printed sponsor sheet is tied over the front line, with long bare
+    // stretches between; a rounded piece ends each line.
+    // A car going in is slowed hard by the foam — harder the less room is left — and its sides are gripped. The line
+    // bows back where it's hit and leans, the red blocks behind are squashed and knocked about, and a hard enough hit pulls
+    // the sheet off its top; it all stays that way. As far back as it can be squashed is the hard wall (the circuit's
+    // rl_col_wall strip). Built from the track data when the game starts; drawn with GPU instancing, in 40 m sections.
     [DefaultExecutionOrder(60)]
     public class TecproBarrier : MonoBehaviour
     {
         public TrackInfo track;
         public RaceCar car;
-        public Texture2D bannerTexture;
-        [Tooltip("Left empty, they're made when the game starts (from the colours below)")]
-        public Material blueMaterial, whiteMaterial, darkMaterial, coverMaterial;
-        public Color blueColour = new Color(0.18f, 0.37f, 0.68f), whiteColour = new Color(0.9f, 0.91f, 0.93f), darkColour = new Color(0.08f, 0.085f, 0.1f);
+        [Tooltip("Left empty, it's made when the game starts")]
+        public Material blockMaterial;
         [Tooltip("Sections further than this from the camera aren't drawn (m)")]
         public float drawDistance = 480f;
 
-        // how deep the barrier has been pushed in, per side (0 = the driver's left) and per metre of track
-        [System.NonSerialized] public float[][] dent;
         [System.NonSerialized] public float lastImpact; // m/s the car was going into the foam at, the last time it went in
         [System.NonSerialized] public bool carInFoam;
 
-        // (blocks end to end with 3 cm between them, rows 3 cm apart; the cover's six sponsors repeat every 20 m)
-        const float ROWD = TecproModel.Depth, GAP = 0.03f, PITCH = ROWD + GAP, MODL = TecproModel.Length, ALONG = MODL + 0.03f, BANNER_LEN = 20f;
+        // (rows of blocks 3 cm apart, joints 1.32 m apart along a line)
+        const float ROWD = TecproModel.Depth, GAP = 0.03f, ROWP = ROWD + GAP, ALONG = TecproModel.Pitch, SHEET_LEN = ALONG * 3f;
         const float CRUSH_ROW = 0.31f, CRUSH_GAP = 0.16f; // how far each row squashes (as the exported hard wall assumes)
+        static readonly string[] Sponsors = { "racelimit", "northwind", "arclight", "tideline", "quillon", "bluefern" };
 
-        class Block { public int i, k, row, rows, chunk, slot; public bool white; public float s, w, yaw, twist, d; public Vector3 dir, extra; }
-        class Chunk { public int k; public List<Block> blocks = new List<Block>(); public Matrix4x4[] blue, white; public int nBlue, nWhite; public Bounds bounds; public bool dirty = true; }
-        class Banner { public int k; public float s; public int[] idx; public Mesh mesh, fold; public List<Vector3> v = new List<Vector3>(), fv = new List<Vector3>(); public bool dirty; }
+        const int GREY = 0, WORN = 1, RED = 2, NOSE = 3, KINDS = 4;
+        class Block { public int row, rows, slot, k, kind; public float at, d, h, knock; public bool back; public Run run; } // (at: how far along its own row; h: its own random number; back: a rounded end that faces back down the line)
+        class Chunk { public int k; public List<Block> blocks = new List<Block>(); public Matrix4x4[][] m = new Matrix4x4[KINDS][]; public int[] count = new int[KINDS]; public Bounds bounds; public bool dirty = true; }
+        // a printed sheet tied over part of a line
+        class Sheet { public Run run; public float a0, a1, torn = -1; public int sponsor, cols; public Mesh mesh; public Bounds bounds; public bool dirty = true; public List<Vector3> v = new List<Vector3>(); }
+        // one unbroken stretch of barrier: its face as a smooth line of its own (not the track's), with the way out from it
+        class Run
+        {
+            public int k; public float s; public int[] idx, rows; public Vector3[] p, n, t; public float[] along; // each metre: the lap's sample there, rows of blocks; its face, the way out from the road, along it, metres from its start
+            public float[] dent, crush;      // how far each metre has been pushed back, and how far it can be
+            public float start; public int blocks;   // the front line: where its first joint is, and how many blocks
+        }
 
-        float[][] crush; int[][] rows; float[][] wallY;
+        int[][] rows; float[][] wallY;
+        int[][] runAt, runPos, runEnd;   // which stretch each metre of the lap belongs to (-1: none), and which of its points (first, last)
+        readonly List<Run> runs = new List<Run>();
         readonly List<Block> blocks = new List<Block>();
-        readonly List<Chunk> chunks = new List<Chunk>();
-        readonly List<Banner> banners = new List<Banner>();
-        Mesh moduleMesh;
-        Material blueMat, whiteMat, darkMat, coverMat, foldMat;
-        BoxCollider carBox;
-        int carIdx = -1;
-        bool ready;
+        readonly List<Chunk> chunks = new List<Chunk>(); readonly List<Sheet> sheets = new List<Sheet>();
+        Mesh[] near, far; Material blockMat; Material[] sheetMats;
+        CarShape shape; int carIdx = -1; float foamT, foamDv, foamAge; bool foamFront, ready;
+        static TecproBarrier active;
 
         void Start()
         {
@@ -54,10 +62,10 @@ namespace RaceLimit
                 Debug.LogWarning("RaceLimit: no Tecpro data in this circuit's .track.json (re-export it), so its Tecpro isn't drawn");
                 return;
             }
-            if (car != null) carBox = car.GetComponent<BoxCollider>();
             Build();
-            ready = true;
+            ready = true; active = this;
         }
+        void OnDestroy() { if (active == this) active = null; }
 
         public static Material Mat(Color c, float smooth)
         {
@@ -67,10 +75,11 @@ namespace RaceLimit
             return m;
         }
 
-        public static Material BannerMat(Texture2D tex)
+        // the blocks' picture, and a sponsor's
+        public static Material Textured(string name, float smooth, bool bothSides)
         {
-            var m = Mat(Color.white, 0.25f); if (tex != null) m.mainTexture = tex;
-            m.SetFloat("_Cull", 0f); m.doubleSidedGI = true; // (seen from either side)
+            var m = Mat(Color.white, smooth); var tex = Resources.Load<Texture2D>("RL_Tecpro/" + name); if (tex != null) { tex.anisoLevel = 8; m.mainTexture = tex; }
+            if (bothSides) { m.SetFloat("_Cull", 0f); m.doubleSidedGI = true; }
             return m;
         }
 
@@ -79,212 +88,355 @@ namespace RaceLimit
             int n = track.N; var d = track.data;
             rows = new[] { d.tecL, d.tecR };
             wallY = new[] { d.wallYL ?? d.y, d.wallYR ?? d.y };
-            dent = new[] { new float[n], new float[n] }; crush = new[] { new float[n], new float[n] };
-            for (int k = 0; k < 2; k++) for (int i = 0; i < n; i++) crush[k][i] = rows[k][i] > 0 ? rows[k][i] * CRUSH_ROW + (rows[k][i] - 1) * CRUSH_GAP : 0;
-            moduleMesh = TecproModel.Module();
-            blueMat = blueMaterial != null ? blueMaterial : Mat(blueColour, 0.4f); whiteMat = whiteMaterial != null ? whiteMaterial : Mat(whiteColour, 0.4f);
-            darkMat = darkMaterial != null ? darkMaterial : Mat(darkColour, 0.3f);
-            coverMat = coverMaterial != null ? coverMaterial : BannerMat(bannerTexture);
-            foreach (var m in new[] { blueMat, whiteMat, darkMat, coverMat }) m.enableInstancing = true;
-            foldMat = new Material(darkMat); foldMat.SetFloat("_Cull", 0f); // (the cover's top, seen from above or below)
-
-            for (int k = 0; k < 2; k++)
+            blockMat = blockMaterial != null ? blockMaterial : Textured("blocks", 0.38f, false); blockMat.enableInstancing = true;
+            sheetMats = new Material[Sponsors.Length]; for (int i = 0; i < Sponsors.Length; i++) sheetMats[i] = Textured("cover_" + Sponsors[i], 0.30f, true);
+            near = new Mesh[KINDS]; far = new Mesh[KINDS];
+            for (int lod = 0; lod < 2; lod++)
             {
-                float s = k == 0 ? 1 : -1;
-                foreach (var run in Runs(k))
-                {
-                    // the modules, evenly along the barrier itself (round the outside of a hairpin it's much longer than the
-                    // centre line), end to end with a small gap
-                    var pts = new List<Vector3>(); var ids = new List<int>();
-                    for (int q = run.x; q <= run.y; q++) { int i = track.Wrap(q); ids.Add(i); pts.Add(Face(k, i, 0)); }
-                    // (each row laid separately, the odd ones half a block along: like bricks)
-                    for (int row = 0; row < 3; row++)
-                    {
-                        int seg = 0, nBlk = 0; float acc = 0;
-                        for (float target = MODL / 2 + (row % 2) * ALONG / 2; ; target += ALONG, nBlk++)
-                        {
-                            while (seg < pts.Count - 1) { float sl = Flat(pts[seg + 1] - pts[seg]).magnitude; if (acc + sl >= target) break; acc += sl; seg++; }
-                            if (seg >= pts.Count - 1) break;
-                            Vector3 p0 = pts[seg], p1 = pts[seg + 1]; float L = Flat(p1 - p0).magnitude; if (L < 1e-4f) L = 1e-4f;
-                            float f = (target - acc) / L; int i = f < 0.5f ? ids[seg] : ids[seg + 1];
-                            int nr = rows[k][i] > 0 ? rows[k][i] : 2; if (row >= nr) continue;
-                            Vector3 at = Vector3.Lerp(p0, p1, f), dir = Flat(p1 - p0).normalized;
-                            float h = Mathf.Abs(Mathf.Sin(track.dist[i] * 12.9898f + row * 78.233f) * 43758.5453f) % 1f;
-                            blocks.Add(new Block { i = i, k = k, s = s, row = row, rows = nr, white = ((nBlk + row) & 1) == 1, w = Wall(k, i), dir = dir, extra = Flat(at - Face(k, i, 0)), d = track.dist[i], twist = 0, yaw = (h - 0.5f) * 0.015f });
-                        }
-                    }
-                    // the cover over the front row, and its top folded over
-                    var bn = new Banner { k = k, s = s, idx = ids.ToArray(), mesh = new Mesh { name = "RL_TecproCover" }, fold = new Mesh { name = "RL_TecproCoverTop" } };
-                    bn.mesh.MarkDynamic(); bn.fold.MarkDynamic();
-                    var uv = new List<Vector2>(); var tri = new List<int>(); float along = 0;
-                    for (int q = 0; q < ids.Count; q++)
-                    {
-                        if (q > 0) along += Flat(pts[q] - pts[q - 1]).magnitude;
-                        float u = (s > 0 ? along : -along) / BANNER_LEN; // (flipped on the right so the words read the right way round)
-                        uv.Add(new Vector2(u, 0.02f)); uv.Add(new Vector2(u, 0.98f));
-                        if (q > 0) { int b = 2 * (q - 1); tri.Add(b); tri.Add(b + 2); tri.Add(b + 1); tri.Add(b + 1); tri.Add(b + 2); tri.Add(b + 3); }
-                    }
-                    BannerVerts(bn);
-                    bn.mesh.SetVertices(bn.v); bn.mesh.SetUVs(0, uv); bn.mesh.SetTriangles(tri, 0); bn.mesh.RecalculateNormals(); bn.mesh.RecalculateBounds();
-                    bn.fold.SetVertices(bn.fv); bn.fold.SetTriangles(tri, 0); bn.fold.RecalculateNormals(); bn.fold.RecalculateBounds();
-                    banners.Add(bn);
-                }
+                var set = lod == 0 ? near : far;
+                set[GREY] = TecproModel.Make(TecproModel.Kind.Wall, TecproModel.Paint.Grey, lod == 0); set[WORN] = TecproModel.Make(TecproModel.Kind.Wall, TecproModel.Paint.Worn, lod == 0);
+                set[RED] = TecproModel.Make(TecproModel.Kind.Absorber, TecproModel.Paint.Red, lod == 0); set[NOSE] = TecproModel.Make(TecproModel.Kind.Nose, TecproModel.Paint.Grey, lod == 0);
             }
-            // sections of ~120 m (and at most 500 modules) per side
-            var byKey = new Dictionary<long, int>();
+
+            runAt = new[] { new int[n], new int[n] }; runPos = new[] { new int[n], new int[n] }; runEnd = new[] { new int[n], new int[n] };
+            for (int k = 0; k < 2; k++) for (int i = 0; i < n; i++) runAt[k][i] = -1;
+            for (int k = 0; k < 2; k++) foreach (var ids in Stretches(k)) Lay(k, ids);
+            // sections of 40 m a side: small, so only the blocks near the camera are drawn in full detail
+            var byKey = new Dictionary<int, Chunk>();
             foreach (var bl in blocks)
             {
-                long key = bl.k * 1000000L + Mathf.FloorToInt(bl.d / 120f) * 10L; int ci;
-                while (byKey.TryGetValue(key, out ci) && chunks[ci].blocks.Count >= 500) key++;
-                if (!byKey.TryGetValue(key, out ci)) { ci = chunks.Count; chunks.Add(new Chunk { k = bl.k }); byKey[key] = ci; }
-                var ch = chunks[ci]; bl.chunk = ci;
-                ch.blocks.Add(bl); bl.slot = bl.white ? ch.nWhite++ : ch.nBlue++;
+                int key = bl.k * 100000 + Mathf.FloorToInt(bl.d / 40f); Chunk ch;
+                if (!byKey.TryGetValue(key, out ch)) { ch = new Chunk { k = bl.k }; chunks.Add(ch); byKey[key] = ch; }
+                ch.blocks.Add(bl); bl.slot = ch.count[bl.kind]++;
             }
-            foreach (var ch in chunks) { ch.blue = new Matrix4x4[Mathf.Max(1, ch.nBlue)]; ch.white = new Matrix4x4[Mathf.Max(1, ch.nWhite)]; }
-            Debug.Log("RaceLimit: " + blocks.Count + " Tecpro blocks in " + chunks.Count + " sections");
+            foreach (var ch in chunks) for (int t = 0; t < KINDS; t++) ch.m[t] = new Matrix4x4[Mathf.Max(1, ch.count[t])];
+            Debug.Log("RaceLimit: " + blocks.Count + " Tecpro blocks in " + chunks.Count + " sections, " + sheets.Count + " sponsor sheets");
         }
 
-        // runs of track (index from..to, may run past the end of the lap) with Tecpro on side k
-        List<Vector2Int> Runs(int k)
+        // The stretches of barrier on a side: unbroken runs of Tecpro.
+        List<List<int>> Stretches(int k)
         {
-            var list = new List<Vector2Int>(); int n = track.N, start = 0;
+            var list = new List<List<int>>(); int n = track.N, start = 0;
             while (start < n && rows[k][start] > 0) start++;
-            if (start >= n) { list.Add(new Vector2Int(0, n)); return list; }
-            int a = -1;
-            for (int q = start; q <= start + n; q++)
+            List<int> cur = null;
+            for (int q = start; q < start + n; q++)
             {
-                bool on = q < start + n && rows[k][track.Wrap(q)] > 0;
-                if (on && a < 0) a = q;
-                if (!on && a >= 0) { if (q - 1 - a >= 2) list.Add(new Vector2Int(a, q - 1)); a = -1; }
+                int i = track.Wrap(q); bool on = rows[k][i] > 0;
+                if (cur != null && !on) { if (cur.Count >= 5) list.Add(cur); cur = null; }
+                if (on) { if (cur == null) cur = new List<int>(); cur.Add(i); }
             }
+            if (cur != null && cur.Count >= 5) list.Add(cur);
             return list;
         }
+        const float JUMP = 1.7f;
 
-        static Vector3 Flat(Vector3 v) { v.y = 0; return v; }
-        float Wall(int k, int i) { return k == 0 ? track.data.wallL[i] : track.data.wallR[i]; }
-        Vector3 Face(int k, int i, float extra) { float s = k == 0 ? 1 : -1; return track.Beside(i, s * (Wall(k, i) + extra), wallY[k][i]); }
-
-        float Squash(int rowsHere, float D) { float T0 = rowsHere * PITCH - GAP; return Mathf.Max(0.25f, (T0 - D) / T0); }
-
-        void BannerVerts(Banner bn)
+        // One stretch: its face, the line of wall blocks, the absorbers behind and the sheets. The face is smoothed (the wall's distance is stored to the nearest 10 cm, which made the blocks zigzag),
+        // and where the wall steps sideways the barrier turns the corner with it, standing clear of the concrete by its own
+        // depth. Before, the blocks there were set square to the road and came through the cover.
+        void Lay(int k, List<int> ids)
         {
-            bn.v.Clear(); bn.fv.Clear(); var dk = dent[bn.k];
-            foreach (int i in bn.idx)
+            int m0 = ids.Count; float s = k == 0 ? 1 : -1; var W = k == 0 ? track.data.wallL : track.data.wallR;
+            var w = new float[m0]; for (int q = 0; q < m0; q++) w[q] = W[ids[q]];
+            for (int pass = 0; pass < 3; pass++)
             {
-                float D = dk[i], sq = Squash(rows[bn.k][i] > 0 ? rows[bn.k][i] : 2, D);
-                Vector3 p = Face(bn.k, i, D - 0.05f), back = Face(bn.k, i, D + 0.24f * sq);
-                bn.v.Add(p + Vector3.up * 0.04f); bn.v.Add(p + Vector3.up * (TecproModel.Height + 0.02f));
-                bn.fv.Add(p + Vector3.up * (TecproModel.Height + 0.02f)); bn.fv.Add(back + Vector3.up * (TecproModel.Height + 0.07f));
+                var o = new float[m0];
+                for (int q = 0; q < m0; q++)
+                {
+                    int r = 0; while (r < 4 && q - r - 1 >= 0 && q + r + 1 < m0 && Mathf.Abs(w[q - r - 1] - w[q - r]) < JUMP && Mathf.Abs(w[q + r + 1] - w[q + r]) < JUMP) r++;
+                    float sum = 0; for (int e = -r; e <= r; e++) sum += w[q + e]; o[q] = sum / (2 * r + 1);
+                }
+                w = o;
+            }
+            var raw = new List<Vector3>(); for (int q = 0; q < m0; q++) raw.Add(track.Beside(ids[q], s * w[q], wallY[k][ids[q]]));
+            // a point every metre along it, the steps included
+            var P = new List<Vector3>(); var I = new List<int>(); float carry = 0;
+            for (int q = 0; q < m0 - 1; q++)
+            {
+                float L = Flat(raw[q + 1] - raw[q]).magnitude; if (L < 1e-3f) continue;
+                float at = carry; for (; at < L; at += 1f) { P.Add(Vector3.Lerp(raw[q], raw[q + 1], at / L)); I.Add(at < L / 2 ? ids[q] : ids[q + 1]); }
+                carry = at - L;
+            }
+            int m = P.Count; if (m < 4) return;
+            bool lapped = m0 >= track.N - 1;                               // (barrier all the way round the lap: no ends)
+            var run = new Run { k = k, s = s, idx = I.ToArray(), rows = new int[m], n = new Vector3[m], t = new Vector3[m], along = new float[m], dent = new float[m], crush = new float[m], };
+            for (int q = 0; q < m; q++) { int nr = run.rows[q] = Mathf.Max(1, rows[k][I[q]]); run.crush[q] = nr * CRUSH_ROW + (nr - 1) * CRUSH_GAP; }
+            var p = P.ToArray(); Turn(run, p, 1);
+            // (where the wall runs across, there's no room behind its line for the blocks: out from it by their depth)
+            for (int q = 0; q < m; q++) p[q] = p[q] - run.n[q] * ((run.rows[q] * ROWP - GAP) * (1f - Mathf.Clamp01(Vector3.Dot(run.n[q], track.left[I[q]] * s))));
+            for (int pass = 0; pass < 4; pass++)
+            {
+                var o = new Vector3[m]; for (int q = 0; q < m; q++) o[q] = q == 0 || q == m - 1 ? p[q] : (p[q - 1] + p[q] * 2f + p[q + 1]) / 4f;
+                p = o;
+            }
+            Turn(run, p, 1); run.p = p;
+            for (int q = 0; q < m; q++)
+            {
+                if (q > 0) run.along[q] = run.along[q - 1] + Flat(p[q] - p[q - 1]).magnitude;
+                int id = I[q]; if (runAt[k][id] != runs.Count) { runAt[k][id] = runs.Count; runPos[k][id] = q; } runEnd[k][id] = q;
+            }
+            runs.Add(run);
+            float end = run.along[m - 1]; int nb = Mathf.FloorToInt((end - 0.04f) / ALONG); if (nb < 1) return;
+            run.blocks = nb; run.start = (end - nb * ALONG) / 2;
+            // the line in front, joint to joint, and a rounded piece at each end of it
+            Line(run, 0, 0, nb, !lapped);
+            // behind it: red blocks, one to every two of the line — or, three deep, one to every three and a second line behind them
+            int from = -1;
+            for (int c = 0; c <= nb; c++)
+            {
+                bool deep = c < nb && run.rows[At(run, run.start + c * ALONG)] > 2 && run.rows[At(run, run.start + (c + 1) * ALONG)] > 2;
+                if (deep && from < 0) from = c;
+                if (!deep && from >= 0) { if (c - from >= 4) { Line(run, 2, from, c, !lapped || from > 0 || c < nb); } else for (int e = from; e < c; e += 2) Add(run, 2, RED, run.start + (e + 0.5f) * ALONG); from = -1; }
+            }
+            for (int c = 0; c < nb;) { float at = run.start + (c + 0.5f) * ALONG; int nr = run.rows[At(run, at)]; if (nr > 1) Add(run, 1, RED, at); c += nr > 2 ? 3 : 2; }
+            // the sheets: 12 to 28 m each, whole panels, on the joints; nine to twenty-four bare blocks between them, so most of the barrier is bare
+            int seed = ids[0] * 7 + k * 31, last = -1, b0 = nb >= 14 ? 3 + Mathf.FloorToInt(Hash(seed + 0.3f) * 5.99f) : 1;
+            while (true)
+            {
+                float h = Hash(seed++); int panels = Mathf.Min(3 + Mathf.FloorToInt(h * 4.99f), (nb - b0 - 1) / 3); if (panels < 2) break;
+                int sp = Mathf.FloorToInt(Hash(seed++ + 0.5f) * (Sponsors.Length - 0.01f)); if (sp == last) sp = (sp + 1) % Sponsors.Length; last = sp;
+                var sh = new Sheet { run = run, a0 = run.start + b0 * ALONG, a1 = run.start + (b0 + panels * 3) * ALONG, sponsor = sp, cols = panels * 18, mesh = new Mesh { name = "RL_TecproSheet" } };
+                Hang(sh); sheets.Add(sh); b0 += panels * 3 + 9 + Mathf.FloorToInt(Hash(seed++) * 15.99f);
             }
         }
+        static float Hash(float x) { float v = Mathf.Sin(x * 12.9898f + 4.1f) * 43758.5453f; return v - Mathf.Floor(v); }
+        // a line of wall blocks, joint to joint, from joint c0 to joint c1 of a stretch, each a shade of its own, with its rounded ends
+        void Line(Run r, int row, int c0, int c1, bool ends)
+        {
+            for (int c = c0; c < c1; c++) Add(r, row, Hash(c * 3.1f + row * 11f + r.idx[0]) < 0.62f ? GREY : WORN, r.start + (c + 0.5f) * ALONG);
+            if (ends) { Add(r, row, NOSE, r.start + c0 * ALONG).back = true; Add(r, row, NOSE, r.start + c1 * ALONG); }
+        }
+        Block Add(Run r, int row, int kind, float at)
+        {
+            int q = At(r, at); var b = new Block { run = r, k = r.k, row = row, rows = r.rows[q], kind = kind, at = at, d = track.dist[r.idx[q]], h = Hash(at * 1.7f + row * 7.3f + r.idx[0]) }; blocks.Add(b); return b;
+        }
 
-        // where a module sits: the rows between the dent and the concrete are squashed evenly, so the front face is exactly
-        // where the barrier now is; hit modules are also knocked a bit crooked
+        // which way it runs at each point, and the way out from it (away from the road)
+        static void Turn(Run r, Vector3[] p, int span)
+        {
+            int m = p.Length;
+            for (int q = 0; q < m; q++) { Vector3 t = Flat(p[Mathf.Min(m - 1, q + span)] - p[Mathf.Max(0, q - span)]).normalized; r.t[q] = t; r.n[q] = Vector3.Cross(Vector3.up, t) * -r.s; }
+        }
+
+        // the metre of a stretch that a distance along it falls in
+        static int At(Run r, float at) { int lo = 0, hi = r.along.Length - 1; while (hi - lo > 1) { int mid = (lo + hi) / 2; if (r.along[mid] <= at) lo = mid; else hi = mid; } return lo; }
+        static Vector3 Flat(Vector3 v) { v.y = 0; return v; }
+
+        // How the thickness left is shared out: the strong line in front keeps most of its own, the hollow rows behind give.
+        // Where the middle of a row is behind the pushed-back face, and how squashed it is.
+        static void Share(int rowsHere, float D, int row, out float mid, out float sq)
+        {
+            float T0 = rowsHere * ROWP - GAP, left = Mathf.Max(0.14f, (T0 - D) / T0), front = rowsHere == 1 ? left : Mathf.Pow(left, 0.75f);
+            if (rowsHere == 3)                                     // (a strong line in front and another at the back: the red between them goes first)
+            {
+                float all = left * (T0 + GAP), red = Mathf.Max(0.07f, all - 2f * front * ROWP), each2 = Mathf.Min(front, (all - red) / (2f * ROWP));
+                sq = row == 1 ? Mathf.Min(1f, red / ROWP) : each2; mid = row == 0 ? ROWD * each2 / 2 : row == 1 ? each2 * ROWP + (red - GAP * sq) / 2 : each2 * ROWP + red + ROWD * each2 / 2; return;
+            }
+            if (row == 0) { sq = front; mid = ROWD * front / 2; return; }
+            float each = Mathf.Max(0.06f, (left * (T0 + GAP) - front * ROWP) / (rowsHere - 1)); sq = Mathf.Min(1f, each / ROWP); mid = front * ROWP + (row - 0.5f) * each - GAP * sq / 2;
+        }
+        static float Lean(float D) { return 0.11f * Mathf.Clamp01(D / 0.8f); }   // the line leans back where it's been hit (its top, per metre up)
+
+        // a point on a stretch: `at` metres along it, in the middle of row `row` (or on its face, row -1), where it is now
+        Vector3 On(Run r, float at, int row, out float D, out float sq, out Vector3 nn)
+        {
+            int q = At(r, at), j = Mathf.Min(q + 1, r.p.Length - 1); float f = j > q ? Mathf.Clamp01((at - r.along[q]) / Mathf.Max(1e-3f, r.along[j] - r.along[q])) : 0, mid = 0; sq = 1;
+            D = Mathf.Lerp(r.dent[q], r.dent[j], f); if (row >= 0) Share(r.rows[q], D, Mathf.Min(row, r.rows[q] - 1), out mid, out sq);
+            nn = Vector3.Lerp(r.n[q], r.n[j], f).normalized; return Vector3.Lerp(r.p[q], r.p[j], f) + nn * (D + mid);
+        }
+
+        // block j of the line in front: its two joints, the way it runs, the way out through it, how squashed it is and how far it leans (radians)
+        void Front(Run r, int row, int j, out Vector3 a, out Vector3 b, out Vector3 dir, out Vector3 n, out float sq, out float lean)
+        {
+            float D, d2, s2; Vector3 x; a = On(r, r.start + j * ALONG, row, out D, out sq, out x); b = On(r, r.start + (j + 1) * ALONG, row, out d2, out s2, out x);
+            dir = Flat(b - a).normalized; n = Vector3.Cross(Vector3.up, dir) * -r.s; sq = (sq + s2) / 2; lean = Lean((D + d2) / 2);
+        }
+
+        // where a block sits
         void Pose(Block bl, Chunk ch)
         {
-            int n = track.N, i = bl.i; var dk = dent[bl.k];
-            float D = Mathf.Max(dk[i], Mathf.Max(dk[(i + n - 1) % n], dk[(i + 1) % n]));
-            float sq = Squash(bl.rows, D);
-            float o = bl.s * (bl.w + D + bl.row * PITCH * sq + ROWD * sq / 2);
-            Vector3 p = track.Beside(i, o, wallY[bl.k][i]) + bl.extra;
-            Quaternion q = Quaternion.LookRotation(bl.dir, Vector3.up) * Quaternion.Euler(0, (bl.yaw + bl.twist * Mathf.Min(1, D / 0.4f)) * Mathf.Rad2Deg, 0);
-            // (squashed blocks also sag a little)
-            var m = Matrix4x4.TRS(p, q, new Vector3(sq, 1 - 0.08f * (1 - sq), 1));
-            if (bl.white) ch.white[bl.slot] = m; else ch.blue[bl.slot] = m;
+            float D, sq; Vector3 n; var r = bl.run; Matrix4x4 m;
+            if (bl.kind == RED)
+            {
+                Vector3 p = On(r, bl.at, bl.row, out D, out sq, out n), dir = Vector3.Cross(Vector3.up, n) * r.s; if (Vector3.Dot(dir, r.t[At(r, bl.at)]) < 0) dir = -dir;
+                // knocked about: turned most at the edges of a hit, where there's still room; leaning, some sideways, where it's deep
+                float kn = bl.knock, edge = kn * Mathf.Exp(-(D - 0.2f) * (D - 0.2f) / 0.05f), way = bl.h < 0.5f ? -1 : 1; p += dir * ((bl.h - 0.5f) * 0.35f * kn);
+                m = Matrix4x4.TRS(p, Quaternion.LookRotation(dir, Vector3.up) * Quaternion.Euler(way * bl.h * 5f * kn, (bl.h - 0.5f) * 2.4f + way * 20f * edge, -r.s * Lean(D) * 40f), new Vector3(sq, 1 - 0.10f * (1 - sq), 1 + 0.12f * (1 - sq)));
+            }
+            else if (bl.kind == NOSE)
+            {
+                Vector3 p = On(r, bl.at, bl.row, out D, out sq, out n), dir = r.t[At(r, bl.at)] * (bl.back ? -1f : 1f);
+                m = Matrix4x4.TRS(p, Quaternion.LookRotation(dir, Vector3.up), new Vector3(sq, 1, 1));
+            }
+            else
+            {
+                // from joint to joint, so the line never opens up as it bends; only where a hit has stretched it do the blocks part, held by the straps
+                Vector3 a, b, dir; float lean; Front(r, bl.row, Mathf.RoundToInt((bl.at - r.start) / ALONG - 0.5f), out a, out b, out dir, out n, out sq, out lean);
+                m = Matrix4x4.TRS((a + b) / 2, Quaternion.LookRotation(dir, Vector3.up) * Quaternion.Euler(0, 0, r.s * lean * Mathf.Rad2Deg), new Vector3(sq, 1, Mathf.Clamp((b - a).magnitude / ALONG, 0.9f, 1.05f)));
+            }
+            ch.m[bl.kind][bl.slot] = m;
+        }
+
+        // ---- the sheets: up the face from just off the ground, over the rounded top edge and a little way back ----
+        static readonly float[] Out = { 0.026f, 0.032f, 0.030f, 0.032f, 0.026f, 0.012f, -0.026f, -0.300f }, Up = { 0.05f, 0.33f, 0.62f, 0.90f, 1.12f, 1.197f, 1.224f, 1.227f }, V = { 0f, 0.192f, 0.390f, 0.582f, 0.733f, 0.786f, 0.815f, 1f };
+        void Hang(Sheet sh)
+        {
+            var uv = new List<Vector2>(); var tri = new List<int>(); int R = Out.Length;
+            for (int c = 0; c <= sh.cols; c++)
+            {
+                float u = c / 18f * (sh.run.s > 0 ? 1 : -1);           // (the other way on the right, so the words read the right way round)
+                for (int k = 0; k < R; k++) uv.Add(new Vector2(u, V[k]));
+                if (c > 0) for (int k = 0; k < R - 1; k++) { int b = (c - 1) * R + k; tri.Add(b); tri.Add(b + R); tri.Add(b + 1); tri.Add(b + 1); tri.Add(b + R); tri.Add(b + R + 1); }
+            }
+            Drape(sh); sh.mesh.MarkDynamic(); sh.mesh.SetVertices(sh.v); sh.mesh.SetUVs(0, uv); sh.mesh.SetTriangles(tri, 0); sh.mesh.RecalculateNormals(); sh.mesh.RecalculateBounds(); Around(sh);
+        }
+        void Drape(Sheet sh)
+        {
+            // (it follows the faces of the blocks under it, turned and leaning as they are; over a joint, halfway between the two)
+            var r = sh.run; sh.v.Clear(); int R = Out.Length, first = Mathf.RoundToInt((sh.a0 - r.start) / ALONG), blocks = sh.cols / 6;
+            for (int c = 0; c <= sh.cols * R + R - 1; c++) sh.v.Add(Vector3.zero);
+            for (int j = 0; j < blocks; j++)
+            {
+                Vector3 a, b, dir, n; float sq, lean; Front(r, 0, first + j, out a, out b, out dir, out n, out sq, out lean); float cos = Mathf.Cos(lean), sin = Mathf.Sin(lean);
+                for (int e = 0; e <= 6; e++)
+                {
+                    int c = j * 6 + e; float at = Mathf.Lerp(sh.a0, sh.a1, (float)c / sh.cols), D = 0, x; Vector3 p = Vector3.Lerp(a, b, e / 6f), nn; On(r, at, -1, out D, out x, out nn);
+                    // a little loose between its ties, and hanging in small scallops along the bottom; more so where it's been hit
+                    float loose = 0.005f * Mathf.Sin(at * 2.3f) + 0.003f * Mathf.Sin(at * 5.9f + 1f) + 0.022f * Mathf.Min(1f, D / 0.5f) * (0.6f + Mathf.Sin(at * 7.7f)), tie = Mathf.Abs(Mathf.Sin(at / 0.44f * Mathf.PI));
+                    float off = sh.torn < 0 ? 0 : Mathf.Exp(-(at - sh.torn) * (at - sh.torn) / 2.2f);
+                    for (int k = 0; k < R; k++)
+                    {
+                        float o = Out[k], y = Up[k]; if (k > 0 && k < 5) o += loose * (k == 4 ? 0.4f : 1f); if (k == 0) { y += 0.014f * tie; o += 0.008f * tie; }
+                        // (pulled off its ties along the top: it folds forward and hangs down over the face)
+                        if (off > 0.02f && k >= 4) { y = Mathf.Lerp(y, 1.10f - 0.55f * (k - 4) / 3f, off); o = Mathf.Lerp(o, 0.07f + 0.10f * Mathf.Sin((k - 4) / 3f * 2.2f) + 0.03f * Mathf.Sin(at * 9f), off); }
+                        float w = ROWD * sq / 2 + o; Vector3 q = p - n * (w * cos - y * sin) + Vector3.up * (y * cos + w * sin);
+                        int i = c * R + k; if (e == 0 && j > 0) { Vector3 was = sh.v[i]; q = (q + was) / 2 - n * (Mathf.Abs(Vector3.Dot(q - was, n)) / 2 + 0.004f); } sh.v[i] = q; // (over a joint: halfway between the two blocks, out as far as the one that sticks out more)
+                    }
+                }
+            }
+        }
+        void Around(Sheet sh) { var b = new Bounds(sh.v[0], Vector3.one); foreach (var p in sh.v) b.Encapsulate(p); b.Expand(1f); sh.bounds = b; sh.dirty = false; }
+
+        // How far a point has gone into the barrier near lap sample i (from its face as built; minus: not touching), and where.
+        float Depth(Vector3 p, int i, int k, out Run run, out int q)
+        {
+            run = null; q = -1; float best = 1e9f, depth = -99f;
+            for (int e = -9; e <= 9; e++)
+            {
+                int j = track.Wrap(i + e), ri = runAt[k][j]; if (ri < 0) continue;
+                var r = runs[ri];
+                for (int c = runPos[k][j]; c <= runEnd[k][j]; c++) { Vector3 d = Flat(p - r.p[c]); float al = d.sqrMagnitude; if (al < best) { best = al; run = r; q = c; depth = Vector3.Dot(d, r.n[c]); } }
+            }
+            return best < 9f ? depth : -99f;
         }
 
         void FixedUpdate()
         {
             if (!ready || car == null || car.body == null) return;
-            // ---- the car going into the foam ----
-            var body = car.body; float dt = Time.fixedDeltaTime;
-            Vector3 p = car.transform.position;
-            carIdx = track.Nearest(p, carIdx, carIdx < 0 ? 60 : 12);
-            int i = carIdx; float lat = track.Lateral(p, i); int k = lat >= 0 ? 0 : 1;
-            bool was = carInFoam; carInFoam = false;
-            if (rows[k][i] == 0) return;
-            // how far the car's outline reaches towards the barrier (its body box's corners)
-            Vector3 nOut = track.left[i] * (k == 0 ? 1 : -1);
-            float reach = 1.0f;
-            if (carBox != null)
+            // ---- the car going into the foam: at each point of its edge that's in it ----
+            if (shape == null) { shape = car.GetComponent<CarShape>(); if (shape == null) return; }
+            var body = car.body; float dt = Time.fixedDeltaTime; Vector3 at = car.transform.position;
+            carIdx = track.Nearest(at, carIdx, carIdx < 0 ? 60 : 12);
+            bool was = foamT > 0; carInFoam = false; if (foamT > 0) foamT -= dt;
+            if (!was) foamAge = 0; else foamAge += dt;
+            if (foamDv > 0 && (!was || foamAge > 0.4f)) { car.Knock(foamDv * 0.6f, foamFront, false); foamDv = 0; foamFront = false; } // (the damage: less than concrete does; scraping along it afterwards is free)
+            Vector3 before = body.linearVelocity; int touching = 0; for (int pass = 0; pass < 2; pass++)
             {
-                Vector3 c = carBox.center, h = carBox.size * 0.5f; reach = 0;
-                for (int sx = -1; sx <= 1; sx += 2) for (int sz = -1; sz <= 1; sz += 2)
-                    reach = Mathf.Max(reach, Vector3.Dot(car.transform.TransformPoint(c + new Vector3(sx * h.x, 0, sz * h.z)) - p, nOut));
+                foreach (var c in shape.outline)
+                {
+                    Vector3 p = car.transform.TransformPoint(c + Vector3.up * 0.28f); int i = track.Nearest(p, carIdx, 8), k = track.Lateral(p, i) >= 0 ? 0 : 1;
+                    Run r; int q; float in_ = Depth(p, i, k, out r, out q); if (r == null || in_ <= 0) continue;
+                    if (in_ <= r.dent[q] || in_ > r.crush[q] + 1.6f) continue;
+                    if (pass == 0) { touching++; continue; }
+                    Vector3 n = r.n[q], t = r.t[q], v = body.GetPointVelocity(p); float vn = Vector3.Dot(v, n), vt = Vector3.Dot(v, t);
+                    if (vn > 0.2f)
+                    {
+                        // The foam slows that corner of the car hard, harder the less room is left, and drags on its side: so a
+                        // glancing hit swings the car round, as it does for real, instead of stopping it dead and straight.
+                        float room = Mathf.Max(0.08f, r.crush[q] - in_), A = Mathf.Clamp(vn * vn / (1.5f * room), 160f, 1400f) / Mathf.Max(1, touching);
+                        Vector3 arm = Flat(p - body.worldCenterOfMass); float x = Vector3.Cross(arm, n).y, mEff = 1f / (1f / body.mass + x * x / Mathf.Max(50f, body.inertiaTensor.y));
+                        float J = mEff * Mathf.Min(vn, A * dt), Jt = Mathf.Min(0.45f * J, mEff * Mathf.Abs(vt) * dt * 4f);
+                        Vector3 ap = p; ap.y = body.worldCenterOfMass.y;    // (level with its middle: it turns, it doesn't roll over)
+                        body.AddForceAtPosition(-n * J - t * (Jt * Mathf.Sign(vt)), ap, ForceMode.Impulse);
+                        if (!was) lastImpact = Mathf.Max(carInFoam ? lastImpact : 0, vn);
+                        carInFoam = true; foamT = 0.3f; if (c.z > 1.3f) foamFront = true;
+                    }
+                    Press(r, q, Mathf.Min(in_, r.crush[q]), vt);
+                }
+                if (touching == 0) break;
             }
-            float alat = Mathf.Abs(lat), wb = Wall(k, i), face = wb + dent[k][i] - reach, backW = wb + crush[k][i] - reach;
-            if (alat <= face) return;
-            Vector3 V = body.linearVelocity, nIn = -nOut, t = track.forward[i];
-            float vn = Vector3.Dot(V, nIn), vt = Vector3.Dot(V, t);
-            if (vn >= -0.4f || alat > backW + 0.05f) return;
-            // pushing into the foam: it slows the car hard (more the less room is left) and grips its sides
-            carInFoam = true;
-            float room = Mathf.Max(0.05f, backW - alat), A = Mathf.Clamp(vn * vn / (1.6f * room), 300f, 900f), dv = Mathf.Min(-vn, A * dt);
-            body.AddForce(nIn * dv - t * vt * Mathf.Min(1, dt * 1.0f), ForceMode.VelocityChange);
-            body.angularVelocity *= Mathf.Max(0, 1 - dt * 6);
-            if (!was) lastImpact = -vn;
-            // the barrier's new face is where the car is now; neighbouring modules get dragged back too
-            float dd = Mathf.Min(crush[k][i], alat + reach - wb); int n = track.N; bool moved = false;
-            for (int j = -5; j <= 5; j++) { int q = (i + j + n) % n; float v = dd * Mathf.Exp(-(j / 2.6f) * (j / 2.6f)); if (v > dent[k][q]) { dent[k][q] = v; moved = true; } }
+            if (carInFoam) { body.angularVelocity *= Mathf.Max(0, 1 - dt * 1.6f); if (foamAge < 0.4f) foamDv += (body.linearVelocity - before).magnitude; }
+        }
+
+        // another car (moved by the game, not by the physics) that has gone in: it leaves its shape in the barrier too
+        public static void Hit(CarShape other, int near)
+        {
+            var b = active; if (b == null || !b.ready || other == null) return;
+            foreach (var c in other.outline)
+            {
+                Vector3 p = other.transform.TransformPoint(c); int i = b.track.Nearest(p, near, 12), k = b.track.Lateral(p, i) >= 0 ? 0 : 1; Run r; int q; float d = b.Depth(p, i, k, out r, out q);
+                if (r != null && d > r.dent[q] + 0.01f && d < r.crush[q] + 2f) b.Press(r, q, Mathf.Min(d, r.crush[q]), 5f);
+            }
+        }
+
+        // the barrier's face pushed back to `depth` at metre q of a stretch, dragging what's either side along with it
+        void Press(Run r, int q, float depth, float vt)
+        {
+            int k = r.k; bool moved = false;
+            for (int j = -5; j <= 5; j++)
+            {
+                int c = q + j; if (c < 0 || c >= r.idx.Length) continue; float v = Mathf.Min(r.crush[c], depth * Mathf.Exp(-(j / 2.1f) * (j / 2.1f)));
+                if (v > r.dent[c] + 0.002f) { r.dent[c] = v; moved = true; }
+            }
             if (!moved) return;
-            float d0 = track.dist[i], len = track.length;
+            float a0 = r.along[q];
+            foreach (var sh in sheets) if (sh.run == r && a0 > sh.a0 - 6f && a0 < sh.a1 + 6f) { sh.dirty = true; if (r.dent[q] > 0.6f && sh.torn < 0 && a0 > sh.a0 && a0 < sh.a1) sh.torn = a0; }
             foreach (var ch in chunks)
             {
-                if (ch.k != k) continue;
-                bool near = false;
+                if (ch.k != k || !ch.dirty && (ch.bounds.ClosestPoint(r.p[q]) - r.p[q]).sqrMagnitude > 150f) continue;
                 foreach (var bl in ch.blocks)
                 {
-                    float e = bl.d - d0; if (e > len / 2) e -= len; if (e < -len / 2) e += len;
-                    if (Mathf.Abs(e) > 8) continue;
-                    near = true;
-                    // (a glancing hit drags the modules round a little in the direction the car was going)
-                    float tw = Mathf.Clamp((0.05f + Mathf.Abs(vt) * 0.005f) * (((bl.d * 7.31f + bl.row * 3.7f) % 2f) < 1 ? 1 : -1), -0.28f, 0.28f);
-                    if (Mathf.Abs(tw) > Mathf.Abs(bl.twist)) bl.twist = tw;
+                    float away = Mathf.Abs(bl.at - a0); if (bl.run != r || away > 7f) continue;
+                    ch.dirty = true; bl.knock = Mathf.Max(bl.knock, Mathf.Clamp01(depth / 0.5f) * Mathf.Exp(-away * away / 9f) * Mathf.Clamp01(0.6f + Mathf.Abs(vt) * 0.03f));
                 }
-                if (near) ch.dirty = true;
             }
-            foreach (var bn in banners) if (bn.k == k) bn.dirty = true;
         }
 
         // the barrier as new again
         public void ResetAll()
         {
             if (!ready) return;
-            for (int k = 0; k < 2; k++) System.Array.Clear(dent[k], 0, dent[k].Length);
-            foreach (var bl in blocks) bl.twist = 0;
+            foreach (var r in runs) System.Array.Clear(r.dent, 0, r.dent.Length);
+            foreach (var bl in blocks) bl.knock = 0;
             foreach (var ch in chunks) ch.dirty = true;
-            foreach (var bn in banners) bn.dirty = true;
+            foreach (var sh in sheets) { sh.torn = -1; sh.dirty = true; }
         }
 
         void Update()
         {
             if (!ready) return;
             var cam = Camera.main; Vector3 cp = cam != null ? cam.transform.position : car != null ? car.transform.position : Vector3.zero;
+            float reach = drawDistance * drawDistance;
             foreach (var ch in chunks)
             {
                 if (ch.dirty)
                 {
                     foreach (var bl in ch.blocks) Pose(bl, ch);
-                    var b = new Bounds(ch.blocks[0].white ? ch.white[0].GetColumn(3) : ch.blue[0].GetColumn(3), Vector3.one);
-                    for (int q = 0; q < ch.nBlue; q++) b.Encapsulate(ch.blue[q].GetColumn(3));
-                    for (int q = 0; q < ch.nWhite; q++) b.Encapsulate(ch.white[q].GetColumn(3));
+                    var f = ch.blocks[0]; var b = new Bounds(ch.m[f.kind][f.slot].GetColumn(3), Vector3.one);
+                    for (int t = 0; t < KINDS; t++) for (int q = 0; q < ch.count[t]; q++) b.Encapsulate(ch.m[t][q].GetColumn(3));
                     b.Expand(3f); ch.bounds = b; ch.dirty = false;
                 }
-                if ((ch.bounds.ClosestPoint(cp) - cp).sqrMagnitude > drawDistance * drawDistance) continue;
-                var rp = new RenderParams(blueMat) { worldBounds = ch.bounds, shadowCastingMode = ShadowCastingMode.On, receiveShadows = true };
-                if (ch.nBlue > 0) { Graphics.RenderMeshInstanced(rp, moduleMesh, 0, ch.blue, ch.nBlue); rp.material = darkMat; Graphics.RenderMeshInstanced(rp, moduleMesh, 1, ch.blue, ch.nBlue); }
-                if (ch.nWhite > 0) { rp.material = whiteMat; Graphics.RenderMeshInstanced(rp, moduleMesh, 0, ch.white, ch.nWhite); rp.material = darkMat; Graphics.RenderMeshInstanced(rp, moduleMesh, 1, ch.white, ch.nWhite); }
+                float away = (ch.bounds.ClosestPoint(cp) - cp).sqrMagnitude; if (away > reach) continue;
+                var set = away < NEAR * NEAR ? near : far;
+                var rp = new RenderParams(blockMat) { worldBounds = ch.bounds, shadowCastingMode = away < 170f * 170f ? ShadowCastingMode.On : ShadowCastingMode.Off, receiveShadows = true };
+                for (int t = 0; t < KINDS; t++) if (ch.count[t] > 0) Graphics.RenderMeshInstanced(rp, set[t], 0, ch.m[t], ch.count[t]);
             }
-            foreach (var bn in banners)
+            foreach (var sh in sheets)
             {
-                if (bn.dirty)
-                {
-                    BannerVerts(bn); bn.mesh.SetVertices(bn.v); bn.mesh.RecalculateNormals(); bn.mesh.RecalculateBounds();
-                    bn.fold.SetVertices(bn.fv); bn.fold.RecalculateNormals(); bn.fold.RecalculateBounds(); bn.dirty = false;
-                }
-                Graphics.RenderMesh(new RenderParams(coverMat) { receiveShadows = true, shadowCastingMode = ShadowCastingMode.On }, bn.mesh, 0, Matrix4x4.identity);
-                Graphics.RenderMesh(new RenderParams(foldMat) { receiveShadows = true, shadowCastingMode = ShadowCastingMode.On }, bn.fold, 0, Matrix4x4.identity);
+                if (sh.dirty) { Drape(sh); sh.mesh.SetVertices(sh.v); sh.mesh.RecalculateNormals(); sh.mesh.RecalculateBounds(); Around(sh); }
+                float away = (sh.bounds.ClosestPoint(cp) - cp).sqrMagnitude; if (away > reach) continue;
+                Graphics.RenderMesh(new RenderParams(sheetMats[sh.sponsor]) { worldBounds = sh.bounds, receiveShadows = true, shadowCastingMode = away < 170f * 170f ? ShadowCastingMode.On : ShadowCastingMode.Off }, sh.mesh, 0, Matrix4x4.identity);
             }
         }
+        const float NEAR = 30f; // (closer than this a section is drawn in full detail)
     }
 }

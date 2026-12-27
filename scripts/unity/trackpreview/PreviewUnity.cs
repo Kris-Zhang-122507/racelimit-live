@@ -36,7 +36,7 @@ namespace UnityEngine
 }
 namespace RaceLimit
 {
-    public static class TecproModel { public const float Length = 1.0f, Depth = 0.55f, Height = 1.2f; }
+    public static class TecproModel { public const float Depth = 0.55f, Height = 1.2f; }
     public class TrackInfo
     {
         public class Corner { public int n; public string name; public int i; }

@@ -117,10 +117,8 @@ namespace RaceLimit
             foreach (var w in wheels) w.staticLoad = mass * G * (w.front ? frontWeight : 1 - frontWeight) / 2f;
             ers = batteryJ;
             Physics.queriesHitBackfaces = true; // (a ground piece facing the wrong way still holds the car up)
-            // the body's box only has to meet barriers: kept clear of the road so kerbs and bumps can't snag it and push it under
-            foreach (var bc in GetComponents<BoxCollider>()) { bc.center = new Vector3(0, 0.62f, 0.1f); bc.size = new Vector3(1.8f, 0.5f, 5.2f); }
-            // (the body slides along barriers rather than sticking to them)
-            foreach (var c in GetComponents<Collider>()) c.sharedMaterial = new PhysicsMaterial("RL_Car") { dynamicFriction = 0.15f, staticFriction = 0.15f, bounciness = 0.1f, frictionCombine = PhysicsMaterialCombine.Minimum, bounceCombine = PhysicsMaterialCombine.Average };
+            // what's solid: shapes that follow the bodywork, clear of the road so kerbs and bumps can't snag them
+            { var g = GetComponent<CarGarage>(); CarShape.Build(gameObject, g != null && g.era != 0 ? g.era : RaceSettings.Era); }
         }
 
         void FindWheels()
@@ -410,10 +408,17 @@ namespace RaceLimit
             // (the other cars are moved by the game, so they hit like something immovable: half of it counts. Scraping along
             // a wall or another car is one hit, not dozens: that's how a few brushes used to add up to being out.)
             if (other) dv *= 0.5f;
+            bool front = false; foreach (var ct in c.contacts) if (transform.InverseTransformPoint(ct.point).z > 1.3f) front = true;
+            Knock(dv, front, other);
+        }
+
+        // what a hit that changed the car's speed by dv (m/s) does to it (the walls and cars above, and the Tecpro)
+        public void Knock(float dv, bool front, bool other)
+        {
+            if (dv < 2.5f) return;
             if (damageMode > 0 && Time.time - lastHitT > 0.7f && dv > 3f)
             {
                 lastHitT = Time.time; worstHit = Mathf.Max(worstHit, dv);
-                bool front = false; foreach (var ct in c.contacts) if (transform.InverseTransformPoint(ct.point).z > 1.3f) front = true;
                 if (front) wingDamage = Mathf.Min(damageMode == 1 ? 0.6f : 1f, wingDamage + (dv - 3f) / 18f);
                 damage = Mathf.Min(damageMode == 1 ? 0.5f : 1f, damage + Mathf.Max(0, dv - 6f) / 45f);
                 if (damageMode == 2 && dv > 26f) damage = 1f;   // (a stop from nearly 100 km/h in one hit)

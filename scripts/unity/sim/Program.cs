@@ -3,7 +3,8 @@ using System.Reflection;
 using UnityEngine;
 using RaceLimit;
 
-namespace RaceLimit { public class CarInput : MonoBehaviour { public float throttle, brake, steer; public bool analog, boost, lookBack, gearUp, gearDown, camera, reset, biasUp, biasDown, aero, info, pause; } }
+namespace RaceLimit { public class CarGarage : MonoBehaviour { public int era = 2026; } public static class RaceSettings { public static int Era = 2026; } public static class CarShape { public static void Build(GameObject g, int era) { } }
+    public class CarInput : MonoBehaviour { public float throttle, brake, steer; public bool analog, boost, lookBack, gearUp, gearDown, camera, reset, biasUp, biasDown, aero, info, pause; } }
 
 public static class Program
 {

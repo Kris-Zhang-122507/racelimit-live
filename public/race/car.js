@@ -2,8 +2,8 @@
 // z forward, y up, metres; origin on the ground at the middle of the wheelbase.
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { loft, wing, sweep, cascade, rollWing, plate, ring, DEF, tex, canvas, decal, liveryMap, tyreMap, helmetMap, carbon, carbonMatte, boxUV, span, tube, sideUV, join } from "./car-kit.js?v=my5b59k4";
-import { buildWheel, drawWheelScreen } from "./wheel.js?v=my5b59k4";
+import { loft, wing, sweep, cascade, rollWing, plate, ring, DEF, tex, canvas, decal, liveryMap, tyreMap, helmetMap, carbon, carbonMatte, boxUV, span, tube, sideUV, join } from "./car-kit.js?v=my5xj1d1";
+import { buildWheel, drawWheelScreen } from "./wheel.js?v=my5xj1d1";
 export { drawWheelScreen };
 
 // ---------- eras ----------
@@ -467,34 +467,35 @@ export function f1car(o = {}) {
     // 2026, laid out from the rules' own drawings (distances behind the rear axle): a three-element wing 1.1 m wide, low in the
     // middle and rising to its tips; ends that run all the way down, turning inwards below the wing towards the diffuser; two
     // thin pillars leaning back either side of the exhaust; and a bar joining the feet of the ends to the crash structure.
-    const X = (r) => zr - r, W = 0.552, open = aero === "straight", DF = { low: { c: 0.84, a: 0.45 }, med: { c: 1, a: 1 }, high: { c: 1.06, a: 1.12 } }[downforce] || { c: 1, a: 1 };
+    // (Heights in the rules are measured from the car's reference plane, which rides about 7 cm above the road: UP.)
+    const UP = 0.07, X = (r) => zr - r, W = 0.552, open = aero === "straight", DF = { low: { c: 0.84, a: 0.45 }, med: { c: 1, a: 1 }, high: { c: 1.06, a: 1.12 } }[downforce] || { c: 1, a: 1 };
     const rise = (x) => { const q = Math.min(1, Math.max(0, (Math.abs(x) - 0.06) / 0.44)); return 0.036 * q * q * (3 - 2 * q); };
-    let r = 0.245, y = 0.712; const el = []; for (const [c0, a0, aO, t] of [[0.215, 0.06, 0.06, 0.1], [0.14, 0.32, 0.05, 0.085], [0.105, 0.6, 0.08, 0.085]]) { const c = c0 * (el.length ? DF.c : 1), a = open ? aO : el.length ? a0 * (0.35 + 0.65 * DF.a) : a0; el.push({ y, r, c, a, t }); r += c * Math.cos(a) - 0.016; y += c * Math.sin(a) + 0.017; }
+    let r = 0.245, y = 0.712 + UP; const el = []; for (const [c0, a0, aO, t] of [[0.215, 0.06, 0.06, 0.1], [0.14, 0.32, 0.05, 0.085], [0.105, 0.6, 0.08, 0.085]]) { const c = c0 * (el.length ? DF.c : 1), a = open ? aO : el.length ? a0 * (0.35 + 0.65 * DF.a) : a0; el.push({ y, r, c, a, t }); r += c * Math.cos(a) - 0.016; y += c * Math.sin(a) + 0.017; }
     el.forEach((e, k) => add(wing(span(-W, W, 36, (x) => ({ y: e.y + rise(x), z: X(e.r), c: k === 2 && Math.abs(x) < 0.05 ? e.c * (0.8 + 0.2 * (Math.abs(x) / 0.05)) : e.c, a: e.a, t: e.t })), { P: 18, camber: k ? 0.055 : 0.085 }), k === 2 ? paint : k ? dark : carbon));
     // the ends
-    const out = rounded([[0.305, 0.885], [0.75, 0.885], [0.75, 0.69], [0.655, 0.36], [0.62, 0.262], [0.405, 0.262], [0.222, 0.69], [0.24, 0.81]], 0.045), across = (yy) => { const q = Math.min(1, Math.max(0, (yy - 0.36) / 0.34)); return 0.366 + 0.196 * q * q * (3 - 2 * q) + 0.004 * Math.max(0, (yy - 0.82) / 0.06); };
+    const out = rounded([[0.305, 0.885], [0.75, 0.885], [0.75, 0.69], [0.655, 0.36], [0.62, 0.262], [0.405, 0.262], [0.222, 0.69], [0.24, 0.81]].map(([a, h]) => [a, h > 0.5 ? h + UP : h + UP * 0.5]), 0.045), across = (yy0) => { const yy = yy0 - UP; const q = Math.min(1, Math.max(0, (yy - 0.36) / 0.34)); return 0.366 + 0.196 * q * q * (3 - 2 * q) + 0.004 * Math.max(0, (yy - 0.82) / 0.06); };
     const row = (yy) => { let a = 9, b = -9; for (let i = 0; i < out.length; i++) { const p = out[i], q = out[(i + 1) % out.length]; if ((p[1] - yy) * (q[1] - yy) <= 0 && Math.abs(p[1] - q[1]) > 1e-9) { const u = p[0] + (q[0] - p[0]) * (yy - p[1]) / (q[1] - p[1]); a = Math.min(a, u); b = Math.max(b, u); } } return [a, b]; };
     const NY = 56, NZ = 14, T = 0.0045;
     for (const s of [-1, 1]) {
-      const pos = [], idx = []; for (const o of [1, -1]) for (let j = 0; j <= NY; j++) { const yy = 0.2622 + (0.8848 - 0.2622) * (0.5 - 0.5 * Math.cos(Math.PI * j / NY)), [a, b] = row(yy); for (let i = 0; i <= NZ; i++) pos.push(s * (across(yy) + o * T), yy, X(a + (b - a) * i / NZ)); }
+      const pos = [], idx = []; for (const o of [1, -1]) for (let j = 0; j <= NY; j++) { const yy = 0.2622 + UP * 0.5 + (0.8848 - 0.2622 + UP * 0.5) * (0.5 - 0.5 * Math.cos(Math.PI * j / NY)), [a, b] = row(yy); for (let i = 0; i <= NZ; i++) pos.push(s * (across(yy) + o * T), yy, X(a + (b - a) * i / NZ)); }
       const M = (NY + 1) * (NZ + 1), at = (o, j, i) => o * M + j * (NZ + 1) + i, quad = (a, b, c, d) => (s > 0 ? idx.push(a, b, c, b, d, c) : idx.push(a, c, b, b, c, d));
       for (let j = 0; j < NY; j++) { for (let i = 0; i < NZ; i++) { quad(at(0, j, i), at(0, j, i + 1), at(0, j + 1, i), at(0, j + 1, i + 1)); quad(at(1, j, i + 1), at(1, j, i), at(1, j + 1, i + 1), at(1, j + 1, i)); } quad(at(1, j, 0), at(0, j, 0), at(1, j + 1, 0), at(0, j + 1, 0)); quad(at(0, j, NZ), at(1, j, NZ), at(0, j + 1, NZ), at(1, j + 1, NZ)); }
       for (let i = 0; i < NZ; i++) { quad(at(1, 0, i), at(1, 0, i + 1), at(0, 0, i), at(0, 0, i + 1)); quad(at(0, NY, i), at(0, NY, i + 1), at(1, NY, i), at(1, NY, i + 1)); }
       const eg = new THREE.BufferGeometry(); eg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); eg.setIndex(idx); eg.computeVertexNormals();
       add(sideUV(eg, 0, 0.1, -2.65 - X(0.5), true), liv);
-      add(new RoundedBoxGeometry(0.011, 0.15, 0.012, 2, 0.004), rl, s * 0.562, 0.79, X(0.752));
+      add(new RoundedBoxGeometry(0.011, 0.15, 0.012, 2, 0.004), rl, s * 0.562, 0.79 + UP, X(0.752));
       // the pillars
-      const lo = 0.3, hi = 0.707, pg = wing([0, 0.15, 0.4, 0.7, 0.9, 1].map((t) => ({ x: lo + (hi - lo) * t, y: 0, z: X(0.1 + 0.15 * t ** 1.3), c: 0.165 - 0.035 * Math.sin(Math.PI * Math.min(1, t * 1.05)) - 0.012 * t, a: 0, t: 0.105 })), { P: 14, camber: 0 }); pg.rotateZ(Math.PI / 2); add(pg, carbon, s * 0.076, 0, 0);
+      const lo = 0.3, hi = 0.707 + UP, pg = wing([0, 0.15, 0.4, 0.7, 0.9, 1].map((t) => ({ x: lo + (hi - lo) * t, y: 0, z: X(0.1 + 0.15 * t ** 1.3), c: 0.165 - 0.035 * Math.sin(Math.PI * Math.min(1, t * 1.05)) - 0.012 * t, a: 0, t: 0.105 })), { P: 14, camber: 0 }); pg.rotateZ(Math.PI / 2); add(pg, carbon, s * 0.076, 0, 0);
       // small links between the main plane and the flaps
       for (const x of [0.2, 0.4]) add(plate(rounded([[X(0.395), el[0].y + rise(x) + 0.006], [X(0.5), el[1].y + rise(x) + 0.022], [X(0.49), el[1].y + rise(x) - 0.006], [X(0.41), el[0].y + rise(x) - 0.006]], 0.008), 0.003), carbon, s * x, 0, 0);
     }
-    add(wing(span(-0.37, 0.37, 16, () => ({ y: 0.33, z: X(0.405), c: 0.092, a: 0.05, t: 0.13 })), { P: 12, camber: 0.03 }), carbon);
+    add(wing(span(-0.37, 0.37, 16, () => ({ y: 0.33 + UP * 0.5, z: X(0.405), c: 0.092, a: 0.05, t: 0.13 })), { P: 12, camber: 0.03 }), carbon);
     // the crash structure, with the rain light on its end
     add(loft([{ z: X(0.71), w: 0.105, yc: 0.292, ht: 0.05, hb: 0.05, n: 4 }, { z: X(0.5), w: 0.13, yc: 0.29, ht: 0.06, hb: 0.065, n: 4 }, { z: X(0.25), w: 0.18, yc: 0.29, ht: 0.075, hb: 0.085, n: 3.6 }, { z: X(0), w: 0.25, yc: 0.3, ht: 0.1, hb: 0.12, n: 3.2 }], { R: 44, per: 6 }), carbon);
     add(new RoundedBoxGeometry(0.066, 0.062, 0.014, 2, 0.006), rl, 0, 0.292, X(0.712));
     // the flaps' actuator: a thin upright fin in the middle, from the main plane back to the top flap
-    add(plate(rounded([[X(0.285), 0.734], [X(0.36), 0.772], [X(0.47), 0.825], [X(0.57), 0.862], [X(0.575), 0.83], [X(0.47), 0.765], [X(0.43), 0.725]], 0.02), 0.02), carbon);
-    rwDecalX = 0.565; rwDecalY = 0.8;
+    add(plate(rounded([[X(0.285), 0.734], [X(0.36), 0.772], [X(0.47), 0.825], [X(0.57), 0.862], [X(0.575), 0.83], [X(0.47), 0.765], [X(0.43), 0.725]].map(([a, h]) => [a, h + UP]), 0.02), 0.02), carbon);
+    rwDecalX = 0.565; rwDecalY = 0.8 + UP;
   } else if (E.rw === "spoon") {
     const W = 0.52;
     add(wing(rollWing(W, { y0: 0.89, z: rwZ, c: 0.38, a: drs ? 0.03 : 0.13, R: 0.1, drop: 0.3 }), { P: 14, camber: 0.07 }), carbon);
