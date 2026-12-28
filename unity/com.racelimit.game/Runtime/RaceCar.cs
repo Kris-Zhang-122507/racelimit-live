@@ -108,6 +108,7 @@ namespace RaceLimit
             body.interpolation = RigidbodyInterpolation.Interpolate;
             body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
             body.maxAngularVelocity = 20f;
+            body.maxDepenetrationVelocity = 2f; // (two cars overlapping are eased apart; the usual 10 m/s flicks them)
             // centre of mass between the axles by the weight split, low down
             float zF = 0, zR = 0; int nf = 0, nr = 0;
             foreach (var w in wheels) { if (w.front) { zF += w.restLocal.z; nf++; } else { zR += w.restLocal.z; nr++; } }
@@ -154,7 +155,7 @@ namespace RaceLimit
         {
             body.position = pose.position; body.rotation = pose.rotation;
             transform.SetPositionAndRotation(pose.position, pose.rotation);
-            body.linearVelocity = Vector3.zero; body.angularVelocity = Vector3.zero;
+            body.linearVelocity = Vector3.zero; body.angularVelocity = Vector3.zero; preVel = preSpin = Vector3.zero; touchT = -9f; hitT = -1f;
             gear = 1; rpm = idleRpm; reverse = false; steerAngle = 0; throttle = brake = 0;
         }
 
@@ -173,6 +174,8 @@ namespace RaceLimit
         void FixedUpdate()
         {
             float dt = Time.fixedDeltaTime;
+            if (Time.time - touchT < HIT_CALM) Calm(false);
+            HitOver();
             Vector3 up = transform.up, fwd = transform.forward;
             Vector3 lv = transform.InverseTransformDirection(body.linearVelocity);
             float u = lv.z, yawRate = transform.InverseTransformDirection(body.angularVelocity).y;
@@ -277,10 +280,14 @@ namespace RaceLimit
                 int best = -1; float bestD = float.MaxValue, minD = RAY_UP + wheelRadius - MAX_UP;
                 for (int h = 0; h < nh; h++) { float dd = rayHits[h].distance; if (dd >= minD && dd < bestD && rayHits[h].normal.y > 0.55f) { bestD = dd; best = h; } }
                 w.grounded = best >= 0;
-                if (!w.grounded) { w.compression = 0; w.lastCompression = 0; w.load = 0; w.grip = w.gripX = 0; w.fy = 0; continue; }
+                if (!w.grounded) { w.compression = 0; w.lastCompression = -1f; w.load = 0; w.grip = w.gripX = 0; w.fy = 0; continue; }
                 w.hit = rayHits[best];
                 w.compression = Mathf.Min(RAY_UP + wheelRadius - w.hit.distance, MAX_TRAVEL);
-                float cvel = (w.compression - w.lastCompression) / dt; w.lastCompression = w.compression;
+                // How fast the spring is being squashed. A wheel that has just found the ground wasn't squashed from nothing in
+                // one step, it's coming down as fast as the car is: counted the other way, the damper alone threw the car up
+                // after a hit had tipped it.
+                float cvel = w.lastCompression < 0 ? Mathf.Max(0, -Vector3.Dot(body.GetPointVelocity(w.hit.point), up)) : (w.compression - w.lastCompression) / dt;
+                cvel = Mathf.Clamp(cvel, -5f, 5f); w.lastCompression = w.compression;
                 float fz = Mathf.Max(0, springRate * w.compression + damping * cvel);
                 if (w.compression > bumpStop) fz += 400000f * (w.compression - bumpStop);
                 w.load = fz;
@@ -391,6 +398,8 @@ namespace RaceLimit
             ers = Mathf.Min(batteryJ, ers + harvestW_now * dt);
 
             Vector3 acc = (body.linearVelocity - lastVel) / dt; lastVel = body.linearVelocity;
+            preVel = body.linearVelocity; preSpin = body.angularVelocity;
+            { Vector3 rn = Vector3.zero; foreach (var w in wheels) if (w.grounded) rn += w.hit.normal; if (rn.sqrMagnitude > 0.5f) roadUp = rn.normalized; } // (which way is up from the road here)
             lateralG = Mathf.Lerp(lateralG, Vector3.Dot(acc, transform.right) / G, 0.1f);
             // tyre wear: by distance, more when cornering hard and when the wheels spin or lock
             if (wheelsDown > 0 && !offTrack) wear = Mathf.Min(1f, wear + kmh / 3.6f * dt / 1000f * CompWearPerKm[Mathf.Clamp(compound, 0, 2)] * (1f + 0.25f * Mathf.Abs(lateralG) + (wheelspin || lockFront || lockRear ? 1.5f : 0f)));
@@ -398,18 +407,62 @@ namespace RaceLimit
         }
         Vector3 lastVel;
 
+        // ---- a hit mustn't throw the car into the air ----
+        // The shapes are round and the other cars can't be moved, so where one car's wheel or nose rides up on another the
+        // physics sends all of it upwards. In a real crash like these the cars stay on the road: they stop, spin and slide.
+        // So from the first touch until a moment after the last one the car can only be lifted, tipped or rolled slowly,
+        // whether by the other car, the wall or its own springs letting go. Everything along the road is left alone, and a
+        // car already in the air (over a crest or a big kerb) keeps the speed it had.
+        const float HIT_LIFT = 0.5f, HIT_TIP = 0.5f, HIT_SPIN = 5f, HIT_CALM = 0.4f; // m/s, rad/s, rad/s, s
+        Vector3 preVel, preSpin, roadUp = Vector3.up, mostSpin; float mostUp, touchT = -9f;
+        void Calm(bool touching)
+        {
+            Vector3 v = body.linearVelocity; float vu = Vector3.Dot(v, roadUp), low = touching ? Mathf.Min(-HIT_LIFT, Vector3.Dot(preVel, roadUp)) : vu; // (nor pushed down into the road)
+            body.linearVelocity = v + roadUp * (Mathf.Clamp(vu, low, Mathf.Max(low, mostUp)) - vu);
+            Vector3 w = transform.InverseTransformDirection(body.angularVelocity);
+            body.angularVelocity = transform.TransformDirection(new Vector3(Mathf.Clamp(w.x, -mostSpin.x, mostSpin.x), Mathf.Clamp(w.y, -mostSpin.y, mostSpin.y), Mathf.Clamp(w.z, -mostSpin.z, mostSpin.z)));
+            // (already leaning a lot, with another car pushing under it: it comes back down rather than going over)
+            Vector3 back = Vector3.Cross(transform.up, roadUp); float lean = back.magnitude;
+            if (lean < 0.2f && Vector3.Dot(transform.up, roadUp) > 0 || lean < 0.01f) return;
+            back = back / lean; float turning = Vector3.Dot(body.angularVelocity, back); if (turning < 1f) body.angularVelocity += back * (1f - turning);
+        }
+        void KeepDown(Collision c)
+        {
+            if (c.collider == null || c.collider.GetComponent<RLSurface>() != null) return; // (the ground)
+            if (Time.time - touchT > HIT_CALM)
+            {
+                Vector3 w = transform.InverseTransformDirection(preSpin); mostUp = Mathf.Max(HIT_LIFT, Vector3.Dot(preVel, roadUp));
+                mostSpin = new Vector3(Mathf.Max(HIT_TIP, Mathf.Abs(w.x)), Mathf.Max(HIT_SPIN, Mathf.Abs(w.y)), Mathf.Max(HIT_TIP, Mathf.Abs(w.z)));
+            }
+            touchT = Time.time; Calm(true);
+        }
+        void OnCollisionStay(Collision c) { KeepDown(c); Feel(c); }
+
         // a hit: how hard (the change of speed it caused) and where
         void OnCollisionEnter(Collision c)
         {
             if (c.collider == null || c.collider.GetComponent<RLSurface>() != null) return;   // (the ground)
-            float dv = c.impulse.magnitude / Mathf.Max(1f, mass);
-            if (dv < 2.5f) return;
-            bool other = c.rigidbody != null;
-            // (the other cars are moved by the game, so they hit like something immovable: half of it counts. Scraping along
+            KeepDown(c);
+            if (hitT < 0) { hitT = Time.time; hitSum = Vector3.zero; hitFront = false; hitOther = c.rigidbody != null; }
+            Feel(c);
+        }
+        // How hard a hit was: the push over its first tenth of a second. (The first instant alone often missed it: two
+        // cars' wheels touch lightly and then lock together, and a hit that sent the car flying counted as nothing.)
+        Vector3 hitSum; float hitT = -1f; bool hitFront, hitOther;
+        void Feel(Collision c)
+        {
+            if (hitT < 0 || c.collider == null || c.collider.GetComponent<RLSurface>() != null) return;
+            hitSum += c.impulse;
+            foreach (var ct in c.contacts) if (transform.InverseTransformPoint(ct.point).z > 1.3f) hitFront = true;
+        }
+        void HitOver()
+        {
+            if (hitT < 0 || Time.time - hitT < 0.1f) return;
+            hitT = -1f; hitSum -= roadUp * Vector3.Dot(hitSum, roadUp);
+            float dv = hitSum.magnitude / Mathf.Max(1f, mass);
+            // (the other cars are moved by the game, so they hit like something immovable: a third of it counts. Scraping along
             // a wall or another car is one hit, not dozens: that's how a few brushes used to add up to being out.)
-            if (other) dv *= 0.5f;
-            bool front = false; foreach (var ct in c.contacts) if (transform.InverseTransformPoint(ct.point).z > 1.3f) front = true;
-            Knock(dv, front, other);
+            Knock(hitOther ? dv * 0.35f : dv, hitFront, hitOther);
         }
 
         // what a hit that changed the car's speed by dv (m/s) does to it (the walls and cars above, and the Tecpro)

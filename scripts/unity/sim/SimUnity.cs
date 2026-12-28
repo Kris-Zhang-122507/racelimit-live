@@ -81,7 +81,7 @@ namespace UnityEngine
         public float mass = 1, linearDamping, angularDamping, maxAngularVelocity = 7; public RigidbodyInterpolation interpolation; public CollisionDetectionMode collisionDetectionMode;
         public Vector3 centerOfMass, inertiaTensor = new Vector3(1, 1, 1), linearVelocity, angularVelocity; public Quaternion inertiaTensorRotation;
         public Vector3 position { get { return transform.position; } set { transform.position = value; } } public Quaternion rotation { get { return transform.rotation; } set { transform.rotation = value; } }
-        Vector3 F, T;
+        public Vector3 F, T; public float maxDepenetrationVelocity = 10f;
         public Vector3 WorldCoM { get { return transform.TransformPoint(centerOfMass); } }
         public void AddForceAtPosition(Vector3 f, Vector3 p) { F = F + f; T = T + Vector3.Cross(p - WorldCoM, f); }
         public void AddTorque(Vector3 t) { T = T + t; }
