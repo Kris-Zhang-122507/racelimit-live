@@ -34,24 +34,24 @@ namespace RaceLimit
             foreach (var r in track.model.GetComponentsInChildren<MeshRenderer>(true))
             {
                 var mf = r.GetComponent<MeshFilter>(); if (mf == null || mf.sharedMesh == null || !mf.sharedMesh.isReadable) continue;
-                var mats = r.sharedMaterials; int sub = -1;
-                for (int s = 0; s < mats.Length; s++) if (mats[s] != null && mats[s].name.StartsWith("rl_ground_grass")) sub = s;
+                var mats = r.sharedMaterials; int sub = -1; bool hill = false;
+                for (int s = 0; s < mats.Length; s++) if (mats[s] != null && (mats[s].name.StartsWith("rl_ground_grass") || dune && mats[s].name.StartsWith("rl_ground_terrain_dune"))) { sub = s; hill = mats[s].name.StartsWith("rl_ground_terrain"); } // (on the dunes themselves too: tall marram, thinner)
                 if (sub < 0) continue;
                 var mesh = mf.sharedMesh; var v = mesh.vertices; var tri = mesh.GetTriangles(Mathf.Min(sub, mesh.subMeshCount - 1)); var tf = r.transform;
                 for (int t = 0; t + 2 < tri.Length; t += 3)
                 {
                     Vector3 a = tf.TransformPoint(v[tri[t]]), b = tf.TransformPoint(v[tri[t + 1]]), c = tf.TransformPoint(v[tri[t + 2]]);
-                    Vector3 cen = (a + b + c) / 3f; float dc = Dist(track, grid, G, cen); if (dc > reach + 20f || dc < track.data.half) continue;
-                    float area = Vector3.Cross(b - a, c - a).magnitude * 0.5f, want = area * density; int cnt = (int)want + (rnd.NextDouble() < want - (int)want ? 1 : 0);
+                    Vector3 cen = (a + b + c) / 3f; float dc = Dist(track, grid, G, cen); float far = hill ? reach + 48f : reach; if (dc > far + 20f || dc < track.data.half) continue;
+                    float area = Vector3.Cross(b - a, c - a).magnitude * 0.5f, want = area * density * (hill ? 0.3f : 1f); int cnt = (int)want + (rnd.NextDouble() < want - (int)want ? 1 : 0);
                     for (int q = 0; q < cnt; q++)
                     {
                         float u = (float)rnd.NextDouble(), w = (float)rnd.NextDouble(); if (u + w > 1) { u = 1 - u; w = 1 - w; }
                         Vector3 p = a + (b - a) * u + (c - a) * w; float d = Dist(track, grid, G, p);
-                        if (d > reach || d < track.data.half + 1.2f) continue; if (dune && Mathf.PerlinNoise(p.x * 0.31f, p.z * 0.31f) < 0.45f) continue;
+                        if (d > far || d < track.data.half + 1.2f) continue; if (dune && Mathf.PerlinNoise(p.x * 0.31f, p.z * 0.31f) < 0.45f) continue;
                         // nothing else lying over the grass here
                         RaycastHit hit; if (Physics.Raycast(p + Vector3.up * 1.2f, Vector3.down, out hit, 1.6f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                         { var sf = hit.collider.GetComponent<RLSurface>(); if (sf != null && sf.kind != SurfaceKind.Grass && hit.point.y > p.y + 0.05f) continue; }
-                        float sc = 0.85f + (float)rnd.NextDouble() * 0.35f, high = (dune ? 3.4f : 1f) * HEIGHT * (0.75f + (float)rnd.NextDouble() * 0.55f);
+                        float sc = (hill ? 1.5f : 0.85f) + (float)rnd.NextDouble() * 0.35f, high = (hill ? 4.6f : dune ? 3.4f : 1f) * HEIGHT * (0.75f + (float)rnd.NextDouble() * 0.55f);
                         var m = Matrix4x4.TRS(p - Vector3.up * 0.012f, Quaternion.Euler(0, (float)rnd.NextDouble() * 360f, 0), new Vector3(sc, high, sc));
                         long k = Key(p, CELL); List<Matrix4x4> l; if (!byCell.TryGetValue(k, out l)) byCell[k] = l = new List<Matrix4x4>(); l.Add(m); n++;
                     }

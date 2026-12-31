@@ -2,6 +2,7 @@
 // race control tower above), what stands in front of it, and along the pit wall each team's stand, where the engineers sit.
 // Everything of one material is joined into one mesh. Lettering comes from two sheets: a row (or a cell) for each team.
 import * as THREE from "three";
+import { pitTop, pitFront, tint, PIT_STYLE } from "./pitstyles.js?v=mybfvn4a";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
 const lum = (c) => { const n = parseInt(c.slice(1), 16); return (0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255)) / 255; };
@@ -34,7 +35,7 @@ export function pitKit({ tex, canvas, teams, sponsors }) {
     signs: std({ map: signs, roughness: 0.5, emissiveMap: signs, emissive: 0xffffff, emissiveIntensity: 0.25 }), backs: std({ map: backs, roughness: 0.6, emissiveMap: backs, emissive: 0xffffff, emissiveIntensity: 0.55 }), floor: std({ map: floorT, roughness: 0.35, emissive: 0x6A6C6E, emissiveIntensity: 0.35 }), inner: std({ color: 0xC4C6C9, roughness: 0.7, emissive: 0xB4B6B8, emissiveIntensity: 0.38 }), lamp: new THREE.MeshBasicMaterial({ color: 0xF6F8FF }),
     team: std({ map: pal, roughness: 0.5 }), teamIn: std({ map: pal, roughness: 0.5, emissiveMap: pal, emissive: 0xffffff, emissiveIntensity: 0.35 }), rubber: std({ color: 0x17181A, roughness: 0.85 }), screen: new THREE.MeshBasicMaterial({ color: 0x2C5A78 }), skin: std({ color: 0xC79A7B, roughness: 0.8 }), boards: std({ map: boards, roughness: 0.6 }),
   };
-  return { M, n, teams };
+  return { M, n, teams, tex, canvas };
 }
 
 // collects shapes by material and joins them: put(geometry, material, x, y, z, turn about y, cell of a sheet)
@@ -79,7 +80,8 @@ function person(H, kit, k, x, y, z, ry, sit) {
 
 // The building, in its own space: x along the lane, y up, z towards the lane (the doors at z = 0), the ground at y = 0.
 // seg: metres a team; depth: how far back it goes; order: +1 / -1, which way along x the teams run
-export function pitBuilding(kit, { seg, depth, order }) {
+export function pitBuilding(kit, { seg, depth, order, slug }) {
+  const ST = PIT_STYLE[slug] ?? {}, CL = tint(kit, ST.clad ?? 0xC9CBCD), TL = tint(kit, ST.trim ?? 0xE4E5E6, true);
   const { M, n } = kit, g = new THREE.Group(), H = heap(kit), L = seg * n, dw = Math.min(6.6, (seg - 3.4) / 2), mid = 1.3, DH = 3.9, gd = Math.min(11, depth - 1), F1 = 5.7, RF = 9.2, wing = (seg - 2 * dw - mid) / 2;
   // ---- the ground floor ----
   for (let t = 0; t < n; t++) {
@@ -104,34 +106,30 @@ export function pitBuilding(kit, { seg, depth, order }) {
       H.box(M.team, 0.32, 0.16, 1.5, xc + d * 0.9, 0.2, -1.2, 0.2, H.col(t));
     }
     // the wall between the two garages, and either side of them: panels in the team's colour, a door, plain cladding
-    H.tiled(M.clad, mid - 0.2, F1, 0.4, x0, F1 / 2, -0.2, 4); H.box(M.signs, mid - 0.4, 0.4, 0.04, x0, 2.6, 0.03, 0, H.sign(t));
+    H.tiled(CL, mid - 0.2, F1, 0.4, x0, F1 / 2, -0.2, 4); H.box(M.signs, mid - 0.4, 0.4, 0.04, x0, 2.6, 0.03, 0, H.sign(t));
     H.box(M.inner, mid - 0.2, DH, gd, x0, DH / 2, -gd / 2 - 0.4);
     for (const d of [-1, 1]) if (wing > 0.4) {
-      const xw = x0 + d * (seg / 2 - wing / 2); H.tiled(M.clad, wing, F1, 0.5, xw, F1 / 2, -0.25, 4);
+      const xw = x0 + d * (seg / 2 - wing / 2); H.tiled(CL, wing, F1, 0.5, xw, F1 / 2, -0.25, 4);
       if (wing > 3) { H.box(M.team, wing - 2.4, 2.9, 0.06, xw - d * 0.5, 2.05, 0.03, 0, H.col(t, d > 0 ? 1 : 0)); H.face(M.signs, Math.min(wing - 2.8, 4.6), Math.min(wing - 2.8, 4.6) / 7, xw - d * 0.5, 2.3, 0.07, 0, H.sign(t)); H.box(M.dark, 1.0, 2.2, 0.05, xw + d * (wing / 2 - 0.95), 1.1, 0.03); H.box(M.lamp, 0.5, 0.08, 0.1, xw + d * (wing / 2 - 0.95), 2.5, 0.05); }
     }
     // the name over the garages
     H.box(M.dark, seg - 0.5, 1.25, 0.3, x0, 4.85, 0.12); H.face(M.signs, Math.min(8.2, seg * 0.42), Math.min(8.2, seg * 0.42) / 8, x0, 4.85, 0.28, 0, H.sign(t));
     // ---- upstairs: glass over the garages, cladding over the walls between, fins, the balcony ----
-    const gw = seg - 3.2; { const gg = new THREE.PlaneGeometry(gw, RF - F1 - 0.5), uv = gg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * gw / 14 + t * 0.375); H.put(gg, M.glass, x0, (RF + F1) / 2 - 0.05, -1.2); }
-    for (let c = 0; c <= Math.round(gw / 3.4); c++) H.box(M.dark, 0.1, RF - F1, 0.22, x0 - gw / 2 + c * gw / Math.round(gw / 3.4), (RF + F1) / 2, -1.12);
-    H.tiled(M.clad, 3.4, RF - F1, 1.0, x0 + seg / 2, (RF + F1) / 2, -0.9, 4);
     H.tiled(M.concrete, 0.45, RF + 0.9, 1.7, x0 + seg / 2, (RF + 0.9) / 2, 0.05, 4);
   }
   H.tiled(M.concrete, 0.45, RF + 0.9, 1.7, -L / 2, (RF + 0.9) / 2, 0.05, 4);
-  H.box(M.white, L + 1, 0.32, 3.0, 0, F1, 0.05); H.box(M.dark, L + 1.02, 0.1, 0.06, 0, F1 - 0.2, 1.52);        // the balcony's slab
+  // the back of it, on the paddock: a door behind each garage, offices over them, the next floors' windows
+  for (let t = 0; t < n; t++) { const x0 = (t - (n - 1) / 2) * seg, z = -depth - 0.03, win = (w, h, x, y, k) => { const gg = new THREE.PlaneGeometry(w, h), uv = gg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * w / 14 + k * 0.31); H.put(gg, M.glass, x, y, z, Math.PI); };
+    for (const d of [-1, 1]) { H.box(M.dark, 3.4, 3.2, 0.1, x0 + d * seg / 4, 1.6, z); H.box(TL, 4.4, 0.2, 1.8, x0 + d * seg / 4, 3.6, z - 0.8); } win(seg - 3, 1.5, x0, F1 + 1.7, t); for (let f = 0; f < (ST.floors ?? 0); f++) win(seg - 3, 1.7, x0, RF + f * 3.7 + 1.9, t + f + 1); for (let y = F1 - 0.3; y < RF + (ST.floors ?? 0) * 3.7; y += 3.6) H.box(TL, seg, 0.22, 0.24, x0, y, z - 0.08); }
+  pitFront(H, kit, ST, { L, seg, n, y: F1, h: RF - F1, z: -1.2, C: CL, T: TL, f: 1, glass: (w, h, x, y, z, ry = 0, k = 0) => { const gg = new THREE.PlaneGeometry(w, h), uv = gg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * w / 14 + k * 0.375); H.put(gg, M.glass, x, y, z, ry); } });
+  H.box(TL, L + 1, 0.32, 3.0, 0, F1, 0.05); H.box(M.dark, L + 1.02, 0.1, 0.06, 0, F1 - 0.2, 1.52);        // the balcony's slab
   H.face(M.rail, L, 1.0, 0, F1 + 0.72, 1.4); H.box(M.steel, L, 0.06, 0.06, 0, F1 + 1.25, 1.4); for (let x = -L / 2; x <= L / 2 + 0.1; x += L / Math.round(L / 2.6)) H.box(M.steel, 0.05, 1.1, 0.05, x, F1 + 0.7, 1.4);
   // ---- the back, the sides, the roof ----
-  H.tiled(M.clad, L + 0.4, RF, 0.4, 0, RF / 2, -depth + 0.2, 4); for (const d of [-1, 1]) H.tiled(M.clad, 0.4, RF, depth, d * (L / 2 + 0.2), RF / 2, -depth / 2, 4);
+  H.tiled(CL, L + 0.4, RF, 0.4, 0, RF / 2, -depth + 0.2, 4); for (const d of [-1, 1]) H.tiled(CL, 0.4, RF, depth, d * (L / 2 + 0.2), RF / 2, -depth / 2, 4);
   if (depth > gd + 1) H.box(M.inner, L, 0.1, depth - gd, 0, 0.0, -(depth + gd) / 2);
-  H.box(M.white, L + 2, 0.34, depth + 4.2, 0, RF + 0.2, -depth / 2 + 1.5); H.face(M.soffit, L + 1.9, 4.6, 0, RF + 0.02, 1.2, 0, null, Math.PI / 2); H.box(M.dark, L + 2.04, 0.12, 0.06, 0, RF + 0.42, 3.62);
-  for (let x = -L / 2 + 6, k = 0; x < L / 2 - 4; x += 11 + (k % 3) * 4, k++) { const w = 2.2 + (k % 3), h = 1.1 + (k % 2) * 0.5; H.box(M.concrete, w, h, 2.4, x, RF + 0.4 + h / 2, -depth * 0.55 - (k % 2) * 2); H.box(M.dark, w * 0.8, h * 0.5, 0.04, x, RF + 0.4 + h / 2, -depth * 0.55 - (k % 2) * 2 + 1.21); }
   for (let x = -L / 2; x <= L / 2 + 0.1; x += L / Math.round(L / 6)) H.box(M.lamp, 1.2, 0.05, 0.16, x, RF - 0.02, 1.6); // (lights under the roof)
-  // race control: a tower at one end, glass on three sides
-  { const tw = 13, x = -order * (L / 2 + tw / 2 + 0.4), th = 14.4, td = Math.min(depth, 12); H.tiled(M.clad, tw, th, td, x, th / 2, -td / 2 + 0.4, 4);
-    for (const y of [7.4, 11.2]) { const gg = new THREE.PlaneGeometry(tw - 1, 2.5), uv = gg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 0.9); H.put(gg, M.glass, x, y + 0.6, 0.45); for (const d of [-1, 1]) H.put(new THREE.PlaneGeometry(td - 2, 2.5), M.glass, x + d * (tw / 2 + 0.03), y + 0.6, -td / 2 + 0.4, d * Math.PI / 2); H.box(M.white, tw + 1.4, 0.3, td + 1.4, x, y + 2.1, -td / 2 + 0.5); H.box(M.white, tw + 1.0, 0.3, td + 1.0, x, y - 0.8, -td / 2 + 0.5); }
-    H.box(M.dark, 2.4, 2.4, 0.05, x - 3, 1.2, 0.44); H.box(M.dark, tw - 1, 1.3, 0.1, x, 4.4, 0.46); H.put(new THREE.PlaneGeometry(6, 0.95), M.boards, x, 4.4, 0.53, 0, [0.834, 0.05, 0.999, 0.95]);
-    for (const d of [-1, 1]) { H.box(M.steel, 0.08, 4, 0.08, x + d * 3, th + 2, -3); H.box(M.dark, 0.7, 0.7, 0.1, x + d * 3, th + 3.4, -3); } }
+  // the floors and the roof over it, and race control: each circuit has its own (pitstyles.js)
+  pitTop(H, kit, { L, seg, n, depth, RF, order, slug });
   H.done(g); return g;
 }
 

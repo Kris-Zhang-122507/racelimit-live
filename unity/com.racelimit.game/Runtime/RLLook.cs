@@ -30,7 +30,8 @@ namespace RaceLimit
             else if (mat.StartsWith("rl_ground_runoff")) s = new Surf("runoff", "apron", 26f, 2.6f, 0.8f, 0.6f, 0.28f, new Color(0.98f, 0.99f, 1.01f));
             else if (mat.StartsWith("rl_ground_escape") || mat.StartsWith("rl_ground_street")) s = new Surf("runoff", "apron", 26f, 2.6f, 0.8f, 0.6f, 0.28f, w);
             else if (mat.StartsWith("rl_ground_grass_dune")) s = new Surf("grass", "grass", 34f, 1.7f, 0.9f, 0.9f, 0.05f, new Color(1.2f, 1.09f, 1.06f)); // (dune grass: dry and pale)
-            else if (mat.StartsWith("rl_ground_terrain_dune")) s = new Surf("terrain", "terrain", 64f, 2.4f, 0.9f, 0.9f, 0.05f, new Color(1.24f, 1.14f, 1.1f));
+            else if (mat.StartsWith("rl_ground_terrain_dune")) s = new Surf("terrain", "terrain", 64f, 2.4f, 0.9f, 0.9f, 0.05f, new Color(1.16f, 1.08f, 0.98f));
+            else if (mat.StartsWith("rl_ground_terrain_sand")) s = new Surf("sand", "sand", 40f, 2.6f, 0.9f, 0.9f, 0.06f, new Color(1.04f, 1.0f, 0.94f)); // (bare sand on the dunes)
             else if (mat.StartsWith("rl_ground_grass")) s = sandy ? new Surf("sand", "sand", 40f, 2.2f, 1f, 0.9f, 0.08f, w) : new Surf("grass", "grass", 34f, 1.7f, 0.9f, 0.9f, 0.06f, w);
             else if (mat.StartsWith("rl_ground_terrain_paved")) s = new Surf("paving", "paving", 24f, 4f, 0.8f, 0.7f, 0.16f, w);
             else if (mat.StartsWith("rl_ground_terrain")) s = sandy ? new Surf("sand", "sand", 40f, 2.6f, 0.9f, 0.8f, 0.06f, new Color(0.97f, 0.95f, 0.92f)) : new Surf("terrain", "terrain", 64f, 2.4f, 0.8f, 0.8f, 0.05f, w);

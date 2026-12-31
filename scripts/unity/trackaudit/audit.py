@@ -52,6 +52,8 @@ def audit(slug):
     # (which side is left: the exported wall distances say so for the collision walls)
     L = next(w for w in d["walls"] if w["name"] == "RL_Wall_L"); q = np.c_[L["x"], L["y"], L["z"]].astype(float); sg = np.sign(np.median(tr.at(q)[1])); found = []
     for me, mi, name, tri in parts:
+        bad = ~np.isfinite(tri).all((1, 2))
+        if bad.any(): print(f'!! {slug}: {bad.sum()} broken triangles (not numbers) in {name}'); tri = tri[~bad]
         if name.startswith("rl_ground"): continue
         s = samples(tri, tr, 22)
         if len(s):

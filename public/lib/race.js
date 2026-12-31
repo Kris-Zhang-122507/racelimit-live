@@ -1,4 +1,4 @@
-import { stewards, driverStewarding } from "./stewards.js?v=myba46a9";
+import { stewards, driverStewarding } from "./stewards.js?v=mybfvn4a";
 // Turns raw timing state into what the page shows: a tidy driver list, battles,
 // a "what just happened" story and race control messages with plain-English notes.
 

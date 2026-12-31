@@ -59,6 +59,7 @@ namespace RaceLimit
 
         public Phase phase = Phase.Grid; public Control control = Control.Green;
         public float phaseT, raceT, goDelay = 1.2f, controlT; public int lightsOn;
+        public bool gridReady { get { return phase == Phase.Formation && linedT > 0; } } // (every other car is back in its slot)
         public readonly List<Car> cars = new List<Car>();    // everyone in the race, the player too
         public Car player; public Car sc, mc;                 // the safety car and the medical car (not in `cars`)
         public bool raceOver; public float playerPenalty { get { return player.penalty; } }

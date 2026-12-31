@@ -219,6 +219,13 @@ def shop0(): # street level, five rows of it (4.8 m each): shopfronts with awnin
         w.box(0, y0 + 4.65, 24, .15, (120, 116, 110), .06)
     w.save("shop0")
 def glass2(): tower("glass2", (150, 108, 48), 23, (120, 88, 44), (112, 78, 36)) # bronze and gold
+def glass4(): # Shanghai's towers: greenish glass in narrow panes, two rows a floor, blinds at different heights, dark in places
+    w = Wall(np.full((N, N, 3), .03, np.float32), .1, 0, 31); fl = [w.R.choice([.03, .08, .2], p=[.55, .35, .1]) for _ in range(8)]
+    def one(x, y, i, j):
+        for h in (0, 1.0, 2.0):
+            k = w.R.uniform(.82, 1.14); t = tuple(v * k for v in (30, 66, 70)); w.glass(x + h, y + .1, 1.0, 1.45, fl[j], t, .3 if j % 3 else .12, 0); w.glass(x + h, y + 1.55, 1.0, 1.4, fl[j] * .6, tuple(v * .8 for v in t), .06, 0); w.box(x + h - .03, y, .06, 3, (112, 128, 132), .05, .3, .7)
+        w.box(x, y + 1.5, 3, .06, (112, 128, 132), .05, .3, .7); w.box(x, y - .06, 3, .16, (96, 110, 114), .09, .3, .7)
+    bay(one); w.c *= (1 + .1 * noise(N, 3, 31))[..., None]; w.save("glass4")
 def glass3(): tower("glass3", (128, 154, 168), 25, (206, 212, 216), (150, 168, 178)) # pale silver
 if __name__ == "__main__":
-    for f in sys.argv[1:] or ["flats0", "flats1", "flats2", "brick0", "brick1", "office0", "office1", "glass0", "glass1", "metal0", "stone0", "stone1", "hotel0", "hotel1", "house0", "house1", "arab0", "shop0", "glass2", "glass3"]: globals()[f]()
+    for f in sys.argv[1:] or ["flats0", "flats1", "flats2", "brick0", "brick1", "office0", "office1", "glass0", "glass1", "metal0", "stone0", "stone1", "hotel0", "hotel1", "house0", "house1", "arab0", "shop0", "glass2", "glass3", "glass4"]: globals()[f]()

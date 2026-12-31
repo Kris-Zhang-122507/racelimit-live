@@ -21,7 +21,7 @@
 // wall (Monaco: the yellow line down to Sainte Dévote).
 export const CIRCUITS = {
   melbourne: { slug: "melbourne", name: "Albert Park", short: "Melbourne", country: "Australia", cc: "AU", lengthM: 5278, laps: 58, half: 6.2, run: 6, street: true, runoff: "gravel", scenery: "park", time: "day" },
-  shanghai: { slug: "shanghai", name: "Shanghai International Circuit", short: "Shanghai", country: "China", cc: "CN", lengthM: 5451, laps: 56, half: 7.5, run: 16, scenery: "plains", time: "day", runoff: "tarmac",
+  shanghai: { slug: "shanghai", garageMid: 148, name: "Shanghai International Circuit", short: "Shanghai", country: "China", cc: "CN", lengthM: 5451, laps: 56, half: 7.5, run: 16, scenery: "plains", time: "day", runoff: "tarmac",
     // F1's position data has no positions in this pit lane, so it's laid out by hand: on the right, in
     // after the last corner, out before Turn 1
     pit: { side: "right", entry: -300, lane: [-230, 300], exit: [330, 400], garages: [-150, 150], limit: [-240, 300] } },
@@ -817,6 +817,8 @@ function buildPitRoad(tr, P0) {
       if (best && (!pick || best.turn < pick.turn)) pick = best;
       if (pick && pick.turn < 0.1) break;
     }
+    // (where the real building's outline is known better than from where the cars stopped: cfg.garageMid, metres after the line)
+    if (tr.cfg?.garageMid != null) { const L = Math.min(320, span), d0 = Math.max(limitFrom + 10, Math.min(limitTo - 10 - L, distAtMain(tr.cfg.garageMid) - L / 2)); pick = { a: at(d0), b: at(d0 + L) }; }
     if (pick) P = { ...P, garages: [mj[pick.a], mj[pick.b]] };
   }
   // walls, as distances from the pit road's middle: tk = the side facing the track, gk = the garages' side

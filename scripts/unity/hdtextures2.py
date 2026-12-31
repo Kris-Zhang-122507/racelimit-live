@@ -135,30 +135,35 @@ def carbon():
     Image.fromarray(np.clip(rgb * 255, 0, 255).astype(np.uint8)).save(OUT + "carbon_a.png"); print("carbon_a")
     normal_png(ridge * np.where(horiz, 1, 0.85) + streak * 0.02, 2.2, "carbon_n")
 
-def crowd():
-    W, H = 2048, 128; s, c = surface(W, H)
-    c.set_source_rgb(0.2, 0.22, 0.26); c.paint()
-    shirts = [(0.78, 0.06, 0.18), (0.95, 0.95, 0.95), (0.12, 0.3, 0.6), (0.96, 0.77, 0.1), (1, 0.5, 0), (0.18, 0.49, 0.2), (0.09, 0.09, 0.11), (0.56, 0.6, 0.69), (0.88, 0.27, 0.48), (0.15, 0.95, 0.82), (0.45, 0.3, 0.2), (0.3, 0.32, 0.36)]
-    skins = [(0.95, 0.79, 0.65), (0.85, 0.64, 0.49), (0.66, 0.44, 0.3), (0.42, 0.27, 0.19), (0.91, 0.73, 0.58)]
-    hair = [(0.1, 0.08, 0.06), (0.3, 0.2, 0.1), (0.55, 0.42, 0.25), (0.8, 0.7, 0.45), (0.5, 0.5, 0.5)]
-    seat_w = W / 160
-    seatc = [(0.18, 0.36, 0.66), (0.79, 0.19, 0.19), (0.9, 0.9, 0.9)]
-    for i in range(160):
-        x = i * seat_w; col = seatc[(i // 32) % 3]
-        c.rectangle(x + 2, 62, seat_w - 4, 60); c.set_source_rgb(*col); c.fill()
-        c.rectangle(x + 2, 62, seat_w - 4, 5); c.set_source_rgba(1, 1, 1, 0.18); c.fill()
-        if R.random() < 0.68:
-            cx = x + seat_w / 2 + R.uniform(-2, 2); top = R.uniform(14, 24); sh = R.choice(shirts)
-            # body and shoulders
-            c.move_to(cx - 10, 124); c.curve_to(cx - 11, top + 34, cx - 9, top + 26, cx - 5, top + 24); c.line_to(cx + 5, top + 24); c.curve_to(cx + 9, top + 26, cx + 11, top + 34, cx + 10, 124); c.close_path()
-            c.set_source_rgb(*sh); c.fill()
-            if R.random() < 0.35:   # arms up, cheering, or holding a flag (solid colours, nothing moves)
-                c.move_to(cx - 7, top + 28); c.line_to(cx - 12, top + 4); c.set_line_width(4); c.set_source_rgb(*R.choice(skins)); c.stroke()
-                if R.random() < 0.4: c.rectangle(cx - 22, top - 8, 14, 10); c.set_source_rgb(*R.choice(shirts)); c.fill()
-            sk = R.choice(skins); c.arc(cx, top + 14, 6.5, 0, 2 * math.pi); c.set_source_rgb(*sk); c.fill()
-            if R.random() < 0.3: c.rectangle(cx - 8, top + 4, 16, 5); c.set_source_rgb(*R.choice(shirts)); c.fill()   # a cap
-            else: c.arc(cx, top + 11, 6.6, math.pi * 1.05, math.pi * 1.95); c.set_source_rgb(*R.choice(hair)); c.fill()
-    c.rectangle(0, H - 8, W, 8); c.set_source_rgba(0, 0, 0, 0.35); c.fill()
+def crowd(): # eight rows, 40 m of them, nearly full: each person shaded round, the rows in front hiding the legs of the ones behind
+    W, H, ROW = 4096, 1024, 128; s, c = surface(W, H); c.set_source_rgb(.1, .11, .13); c.paint()
+    h = lambda t: tuple(int(t[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    plain = [h(t) for t in "1B1D22 24282F 2E3440 3B3F45 1E2A3D 55595F 8B8F94 C9CBCC E4E3DF 4A3F38 6A2B2C 37506E 151618 23262B 7A6A58".split()]; team = [h(t) for t in "B5142B E0801E 1F4E9A 0F7C79 E3B62B 2E6B45 EDEDED".split()]; skins = [h(t) for t in "E3B998 CF9F7C A8764F 6E4A34 EBC7A8".split()]; hair = [h(t) for t in "17130F 2A1D13 4A3522 6E5638 777472".split()]
+    def lit(x0, x1, col, k=1.0): # (rounded: light from the upper left)
+        g = cairo.LinearGradient(x0, 0, x1, 0)
+        for t, m in ((0, .82), (.3, 1.12), (.6, .92), (1, .5)): g.add_color_stop_rgb(t, *[min(1, v * m * k) for v in col])
+        return g
+    for r in range(9):
+        y0 = r * ROW - 20; c.rectangle(0, y0 + 80, W, 60); c.set_source_rgba(.03, .035, .045, .6); c.fill(); x = R.uniform(-20, 0)
+        while x < W:
+            if R.random() < .965:
+                y = y0 + R.uniform(0, 20); col = R.choice(team) if R.random() < .2 else R.choice(plain); u = sum(col) / 3; col = tuple((u + (v - u) * .8) * .82 for v in col); w = R.uniform(44, 54); m = x + w / 2; sk = R.choice(skins)
+                for xx in ([0, W] if x < 0 else [0, -W] if x + w > W else [0]):
+                    q = m + xx; c.move_to(q - w / 2 - 1, y + 190); c.line_to(q - w / 2, y + 66); c.curve_to(q - w / 2 + 2, y + 52, q - 14, y + 48, q - 8, y + 44); c.line_to(q + 8, y + 44); c.curve_to(q + 14, y + 48, q + w / 2 - 2, y + 52, q + w / 2, y + 66); c.line_to(q + w / 2 + 1, y + 190); c.close_path(); c.set_source(lit(q - w / 2, q + w / 2, col)); c.fill()
+                    if R.random() < .5: c.move_to(q, y + 48); c.line_to(q + R.uniform(-2, 2), y + 120); c.set_line_width(1.6); c.set_source_rgba(0, 0, 0, .35); c.stroke() # (a zip)
+                    for d in (-1, 1): c.move_to(q + d * (w / 2 - 9), y + 70); c.line_to(q + d * (w / 2 - 11), y + 130); c.set_line_width(1.8); c.set_source_rgba(0, 0, 0, .3); c.stroke()
+                    a = R.random()
+                    if a < .1: # (a phone held up)
+                        for d in (-1, 1): c.move_to(q + d * w / 2.3, y + 66); c.line_to(q + d * 20, y + 30); c.line_to(q + d * 7, y + 6); c.set_line_width(9); c.set_line_cap(cairo.LINE_CAP_ROUND); c.set_source_rgb(*[v * .85 for v in sk]); c.stroke()
+                        c.rectangle(q - 9, y - 3, 18, 10); c.set_source_rgb(.05, .05, .06); c.fill()
+                    elif a < .16: c.move_to(q - w / 2.2, y + 66); c.line_to(q - 30, y + 24); c.line_to(q - 24, y - 6); c.set_line_width(9); c.set_line_cap(cairo.LINE_CAP_ROUND); c.set_source_rgb(*[v * .9 for v in sk]); c.stroke()
+                    c.rectangle(q - 5.5, y + 36, 11, 12); c.set_source_rgb(*[v * .6 for v in sk]); c.fill()
+                    c.save(); c.translate(q, y + 26); c.scale(11.5, 15); c.arc(0, 0, 1, 0, 2 * math.pi); c.restore(); c.set_source(lit(q - 11, q + 12, sk)); c.fill()
+                    c.rectangle(q - 7.5, y + 24, 5.5, 2.4); c.rectangle(q + 2, y + 24, 5.5, 2.4); c.set_source_rgba(.05, .03, .02, .55 if R.random() < .7 else .95); c.fill()
+                    if R.random() < .34: # (a cap)
+                        k = R.choice(team) if R.random() < .6 else R.choice(plain); c.save(); c.translate(q, y + 19); c.scale(12.5, 11); c.arc(0, 0, 1, math.pi, 2 * math.pi); c.restore(); c.set_source(lit(q - 12, q + 13, k)); c.fill(); c.rectangle(q - 13, y + 18, 26, 3.6); c.set_source_rgb(*[v * .6 for v in k]); c.fill()
+                    else: c.save(); c.translate(q, y + 20); c.scale(12.6, 11.5); c.arc(0, 0, 1, math.pi * .97, 2.03 * math.pi); c.restore(); c.set_source(lit(q - 12, q + 13, R.choice(hair), 1.2)); c.fill()
+            x += R.uniform(42, 52)
     save(s, "crowd_a", alpha=False)
 
 if __name__ == "__main__":

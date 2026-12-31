@@ -3,7 +3,9 @@
 // track, TV camera towers, the paddock behind the garages, street lamps, barns and rocks. Everything is
 // generated and drawn with instancing; `ctx` comes from buildCircuit (trackmesh.js).
 import * as THREE from "three";
-import { facadeMaterials, FACADE_KINDS } from "./trackworld.js?v=myba46a9";
+import { heap } from "./pits.js?v=mybfvn4a";
+import { motorhome } from "./pitstyles.js?v=mybfvn4a";
+import { facadeMaterials, FACADE_KINDS } from "./trackworld.js?v=mybfvn4a";
 
 let seed = 911; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), Sv = new THREE.Vector3(), col = new THREE.Color();
@@ -52,21 +54,30 @@ export function addProps(ctx) {
   // ---------- the paddock behind the garages: team motorhomes and trucks ----------
   if (tr.pitRoad && pitInfo.garageRow && !pitInfo.garageRow.trackSide) {
     const R = tr.pitRoad, gr = pitInfo.garageRow, ts = R.tk === 0 ? 1 : -1;
-    const mhG = boxes([{ w: 15, h: 4.6, d: 5.2, uw: 15, vh: 4.6, roof: 0.85 }]), trG = boxes([{ w: 16, h: 4, d: 2.6, uw: 16, vh: 4, roof: 0.8 }, { w: 2.6, h: 3.4, d: 2.5, x: 9.4, roof: 0.8, shade: 0.9 }]);
+    const mhG = boxes([{ w: 15, h: 4.6, d: 5.2, uw: 15, vh: 4.6, roof: 0.85 }]), trG = boxes([{ w: 13.6, h: 2.9, d: 2.5, y: 1.05, roof: 0.85 }, { w: 13.7, h: 0.5, d: 2.54, y: 1.05, shade: 0.3 }, { w: 11, h: 0.5, d: 2.2, y: 0.5, x: -0.6, shade: 0.12 }, { w: 2.3, h: 2.7, d: 2.4, x: 8.5, y: 0.75, roof: 0.9 }, { w: 1.7, h: 0.75, d: 2.3, x: 8.2, y: 3.4, roof: 0.9 }, { w: 0.06, h: 1.05, d: 2.1, x: 9.67, y: 2.2, shade: 0.06 }, { w: 1.0, h: 0.8, d: 2.44, x: 8.9, y: 2.3, shade: 0.06 }, { w: 0.08, h: 0.7, d: 1.5, x: 9.68, y: 1.0, shade: 0.12 }, { w: 3.6, h: 0.35, d: 1.1, x: 7.2, y: 0.55, shade: 0.12 }, ...[-5.2, -3.9, -2.6, 6.2, 8.7].flatMap((x) => [-1.02, 1.02].map((z) => ({ w: 1.0, h: 1.0, d: 0.36, x, z, y: 0, shade: 0.06, roof: 0.06 })))]);
     const mhTex = tex(canvas(256, 80, (g, w, h) => { g.fillStyle = "#F4F5F7"; g.fillRect(0, 0, w, h); g.fillStyle = "#1A1E26"; g.fillRect(8, 16, w - 16, 26); g.fillStyle = "rgba(0,0,0,.18)"; for (let x = 24; x < w; x += 40) g.fillRect(x, 16, 2, 26); g.fillStyle = "#C9CDD4"; g.fillRect(0, h - 10, w, 10); }));
     const mhM = new THREE.MeshStandardMaterial({ map: mhTex, vertexColors: true, roughness: 0.4, metalness: 0.2 }), trM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.3 });
     const list = [], trucks = [];
+    // the paddock's tarmac: from the garages' back doors out past the trucks, wherever the ground is free
+    if (SC !== "city") {
+      const pos = [], uv = [], idx = [], g0 = Math.max(4, Math.min(...gr.at) - 26), g1 = Math.min(R.N - 5, Math.max(...gr.at) + 26), M2 = 12, wide = tr.cfg.slug === "shanghai" ? 22 : 34, ok = []; let rows = 0;
+      for (let i = g0; i <= g1; i += 2) { const o0 = Math.max(...gr.out) + gr.depth - 1; for (let k = 0; k <= M2; k++) { const o = -ts * (o0 + (wide * k) / M2), x = R.X[i] + R.LX[i] * o, z = R.Z[i] + R.LZ[i] * o; pos.push(x, groundAt(x, z).h + 0.14, z); uv.push(x / 10, z / 10); ok.push(clearOfTrack(x, z, 2.5) && !(ctx.mapRes?.blocked(x, z, -1))); } rows++; }
+      for (let a = 0; a + 1 < rows; a++) for (let k = 0; k < M2; k++) { const p0 = a * (M2 + 1) + k, p1 = p0 + 1, p2 = p0 + M2 + 1, p3 = p2 + 1; if (!ok[p0] || !ok[p1] || !ok[p2] || !ok[p3]) continue; const up2 = (pos[p1 * 3] - pos[p0 * 3]) * (pos[p2 * 3 + 2] - pos[p0 * 3 + 2]) - (pos[p1 * 3 + 2] - pos[p0 * 3 + 2]) * (pos[p2 * 3] - pos[p0 * 3]) < 0; idx.push(...(up2 ? [p0, p1, p2, p1, p3, p2] : [p0, p2, p1, p1, p2, p3])); }
+      if (idx.length) { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ name: "rl_ground_street", color: 0x6E7277, roughness: 0.93 })); m.receiveShadow = true; group.add(m); }
+    }
     for (let t = 0; t < 10; t++) {
       const pg = gr.at[t], back = -ts * (gr.out[t] + gr.depth + 12), x = R.X[pg] + R.LX[pg] * back, z = R.Z[pg] + R.LZ[pg] * back, ang = Math.atan2(R.TX[pg], R.TZ[pg]);
       // (only where there's room: at Monaco, say, the garages back right onto another part of the track)
-      if (rectClear(x, z, 8, 3.2, ang + Math.PI / 2, 4, false)) { list.push({ x, z, y: R.Y[pg], ang, c: gr.cols[t] }); take(x, z, 8, 3); }
+      // (the teams' own buildings where there's room for them, deep or shallow; pitstyles.js. Shanghai's stand on its lake: landmarks.js)
+      const own = globalThis.RL_DENSE && tr.cfg.slug === "shanghai" ? 0 : [[0, 5.6, true], [0, 3.2, false]].find(([, w]) => rectClear(x, z, 8, w, ang + Math.PI / 2, 3, false));
+      if (own) { const H = heap(pitInfo.kit), g = new THREE.Group(); motorhome(H, pitInfo.kit, t, own[2]); H.done(g); g.position.set(x, groundAt(x, z).h + 0.05, z); g.rotation.y = Math.atan2(R.LX[pg] * ts, R.LZ[pg] * ts); group.add(g); list.push({ x, z, y: R.Y[pg], ang, c: gr.cols[t] }); take(x, z, 8, own[1]); }
       const b2 = -ts * (gr.out[t] + gr.depth + 24), x2 = R.X[pg] + R.LX[pg] * b2, z2 = R.Z[pg] + R.LZ[pg] * b2;
       if (rectClear(x2, z2, 8.5, 2, ang + Math.PI / 2, 4, false)) { trucks.push({ x: x2, z: z2, y: R.Y[pg], ang, c: gr.cols[t] }); take(x2, z2, 8.5, 2); }
     }
     const mh = new THREE.InstancedMesh(mhG, mhM, Math.max(1, list.length)), tk = new THREE.InstancedMesh(trG, trM, Math.max(1, trucks.length)); mh.count = list.length; tk.count = trucks.length;
     list.forEach((p, j) => { q.setFromAxisAngle(up, p.ang + Math.PI / 2); m4.compose(V.set(p.x, groundAt(p.x, p.z).h + 0.1, p.z), q, Sv.set(1, 1, 1)); mh.setMatrixAt(j, m4); mh.setColorAt(j, col.set(p.c).lerp(new THREE.Color(1, 1, 1), 0.35)); });
     trucks.forEach((p, j) => { q.setFromAxisAngle(up, p.ang + Math.PI / 2); m4.compose(V.set(p.x, groundAt(p.x, p.z).h + 0.1, p.z), q, Sv.set(1, 1, 1)); tk.setMatrixAt(j, m4); tk.setColorAt(j, col.set(p.c)); });
-    if (list.length) add(mh); if (trucks.length) add(tk);
+    if (trucks.length) add(tk);
     const mid = list[Math.floor(list.length / 2)]; if (mid) keepOut.push({ x: mid.x, z: mid.z, hl: gr.len / 2 + 20, hw: 22, ang: mid.ang });
   }
 
