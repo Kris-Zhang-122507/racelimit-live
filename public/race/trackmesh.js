@@ -4,14 +4,14 @@
 // start gantry and brake boards. Everything is generated, nothing is downloaded.
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { addProps } from "./trackprops.js?v=mybm00zh";
-import { pitKit, pitBuilding, pitStand, heap } from "./pits.js?v=mybm00zh";
-import { TEAMS } from "./car.js?v=mybm00zh";
-import { prepareMap, settleWater, buildMap } from "./trackworld.js?v=mybm00zh";
-import { pointInPoly as inPoly } from "./trackworld.js?v=mybm00zh";
-import { stand, standMaterials, Kit } from "./stands.js?v=mybm00zh";
-import { keepFree } from "./landmarks.js?v=mybm00zh";
-import { farLand } from "./farland.js?v=mybm00zh";
+import { addProps } from "./trackprops.js?v=myc4oci6";
+import { pitKit, pitBuilding, pitStand, heap } from "./pits.js?v=myc4oci6";
+import { TEAMS } from "./car.js?v=myc4oci6";
+import { prepareMap, settleWater, buildMap } from "./trackworld.js?v=myc4oci6";
+import { pointInPoly as inPoly } from "./trackworld.js?v=myc4oci6";
+import { stand, standMaterials, Kit } from "./stands.js?v=myc4oci6";
+import { keepFree } from "./landmarks.js?v=myc4oci6";
+import { farLand } from "./farland.js?v=myc4oci6";
 
 const smoothstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -185,17 +185,16 @@ export function buildCircuit(tr, scene, { profile, team, line } = {}) {
     const sl = new THREE.Mesh(new THREE.PlaneGeometry(half * 2, 1.0), new THREE.MeshStandardMaterial({ map: T.checker, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 }));
     T.checker.repeat.set(half * 2 / 2, 0.25);
     sl.position.set(X[0], Y[0] + 0.06, Z[0]); sl.rotation.set(-Math.PI / 2, 0, Math.atan2(TX[0], TZ[0])); group.add(sl);
-    // the grid boxes, as they're painted now: a white bar just in front of where the front tyres stop, a side line back from each
-    // end of it (2.7 m across), a thin line down the middle to aim along, and a yellow line level with the front wheels, out past
-    // the box to the edge of the road, where the driver can still see it. The cars' places are RaceLogic.SlotPose: 8 m apart.
+    // the grid boxes: a square-cornered bracket open at the back, one thick white bar in front of the front tyres and a short leg
+    // back from each end of it, and one long yellow line level with the front axle, out to the right, where the driver can still
+    // see it past the wheel. Nothing else. The cars' places are RaceLogic.SlotPose: 8 m apart.
     const yellow = named("rl_ground_line_yellow", new THREE.MeshStandardMaterial({ color: 0xF2B90F, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })), ds = tr.len / N, heaps = new Map([[lineMat, []], [yellow, []]]);
     const P = (s, o) => { const q = s / ds, i0 = Math.floor(q), f = q - i0, a = at(i0), b = at(i0 + 1), L = (A) => A[a] + (A[b] - A[a]) * f, e = Math.abs(o), y = e < half / 2 ? 0.05 - (0.015 * e) / (half / 2) : 0.035 * Math.max(0, 1 - (e - half / 2) / (half / 2 + 0.6)); return [L(X) + L(LX) * o, L(Y) + y + 0.016, L(Z) + L(LZ) * o]; };
     const paint = (m, s0, s1, o0, o1) => { const n = Math.max(1, Math.ceil((s1 - s0) / 1)), w = Math.max(1, Math.ceil((o1 - o0) / 1.6)); for (let i = 0; i < n; i++) for (let j = 0; j < w; j++) { const sa = s0 + ((s1 - s0) * i) / n, sb = s0 + ((s1 - s0) * (i + 1)) / n, oa = o0 + ((o1 - o0) * j) / w, ob = o0 + ((o1 - o0) * (j + 1)) / w, A = P(sa, oa), B = P(sb, oa), C = P(sb, ob), D = P(sa, ob); heaps.get(m).push(...A, ...B, ...C, ...A, ...C, ...D); } };
     for (let p = 0; p < 22; p++) {
-      const s = -(8 + 8 * p), sd = p % 2 ? -1 : 1, o = sd * Math.min(2.9, half - 2.2), f = s + 2.16, W2 = 1.35;
-      paint(lineMat, f, f + 0.2, o - W2, o + W2); for (const d of [-1, 1]) paint(lineMat, f - 2.3, f, o + d * W2 - (d > 0 ? 0.15 : 0), o + d * W2 + (d > 0 ? 0 : 0.15)); // (the bar and its two side lines)
-      paint(lineMat, f - 1.6, f + 1.9, o - 0.05, o + 0.05); // (the one down the middle)
-      const e0 = o + sd * (W2 + 0.12), e1 = sd * (half - 0.4); paint(yellow, s + 1.63, s + 1.77, Math.min(e0, e1), Math.max(e0, e1)); { const i0 = o - sd * (W2 + 0.12), i1 = i0 - sd * 0.9; paint(yellow, s + 1.63, s + 1.77, Math.min(i0, i1), Math.max(i0, i1)); }
+      const s = -(8 + 8 * p), sd = p % 2 ? -1 : 1, o = sd * Math.min(2.9, half - 2.2), f = s + 2.16, W2 = 1.35, T2 = 0.2;
+      paint(lineMat, f, f + T2, o - W2, o + W2); for (const d of [-1, 1]) paint(lineMat, f - 1.15, f, d > 0 ? o + W2 - T2 : o - W2, d > 0 ? o + W2 : o - W2 + T2); // (the bracket)
+      paint(yellow, s + 1.62, s + 1.77, Math.max(-half + 0.25, o - W2 - 2.4), o - W2 - 0.14); // (right of the box: + is left)
     }
     for (const [m, q] of heaps) { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(q, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((q.length / 3) * 2), 2)); g.computeVertexNormals(); if (g.attributes.normal.getY(0) < 0) { const v = g.attributes.position.array; for (let i = 0; i < v.length; i += 9) for (let k = 0; k < 3; k++) [v[i + 3 + k], v[i + 6 + k]] = [v[i + 6 + k], v[i + 3 + k]]; g.computeVertexNormals(); } const b = new THREE.Mesh(g, m); b.receiveShadow = true; group.add(b); }
   }
@@ -278,6 +277,17 @@ export function buildCircuit(tr, scene, { profile, team, line } = {}) {
       for (const [a, b] of runs((i) => (SF ? SF[k][i] : WT[k][i] === 3 ? 3 : WT[k][i] === 0 ? 0 : 1) === code, 2)) strip(a - 1, b + 1, prof, SURF_MAT[code], { vScale: code === 0 ? 8 : code === 2 ? 5 : 12, uScale: code === 0 ? 3 : code === 2 ? 2 : 1, hf: rAt });
     }
     if (ESC) for (const [a, b] of runs((i) => es(i) > 0, 4)) strip(a - 1, b + 1, (i) => { const e1 = Math.min(RC[i] - 0.2, Math.max(es(i), e0 + ap(i) + 0.5)); return sided(s, [[e1, -0.012], [Math.max(e1 + 0.1, Math.min(RC[i], W[k][i] + under[k][i])), -0.022]]); }, escMat, { vScale: 10, hf: rAt });
+  }
+
+  // the paint on the run-off (blue at Yas Marina, red and blue in Austin, the cream corners of Monaco…), where it really is: measured, see
+  // scripts/race-walls. A picture on the tarmac, a centimetre or two up, never on grass or gravel.
+  const RP = tr.map?.real; if (RP?.cols && RP.n === N) {
+    const tint = RP.cols.map((c) => named(`rl_ground_line_tint_${c}`, new THREE.MeshStandardMaterial({ color: new THREE.Color(`#${c}`).multiplyScalar(0.72), roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })));
+    for (const s of [1, -1]) { const k = sideK(s); (RP["p" + "LR"[k]] ?? []).forEach(([a0, n, c, u0, v0, u1, v1], j) => {
+      const e = (i) => { const f = Math.min(1, Math.max(0, ((i - a0 + N) % N) / n)), lim = Math.min(REACH[k][i], W[k][i] - 0.12), u = Math.max(half + 0.12, u0 + (u1 - u0) * f), v = Math.min(lim, v0 + (v1 - v0) * f); return [u, Math.max(u + 0.01, v)]; };
+      const ok = (i) => { const [u, v] = e(i); return v - u > 0.15 && !(tr.tunnel?.[i] > 0.5) && (SF?.[k][i] === 1 || SF?.[k][i] === 3 || (AP ? AP[k][i] : 0) + half + 0.7 >= v); };
+      for (let x = a0; x < a0 + n; x++) { if (!ok(at(x))) continue; let y = x; while (y < a0 + n && ok(at(y + 1))) y++; if (y > x) strip(x, y, (i) => { const [u, v] = e(i), h = 0.008 + (j % 4) * 0.003; return sided(s, [[u, h], [(u + v) / 2, h], [v, h]]); }, tint[c], { hf: rAt }); x = y; }
+    }); }
   }
 
   // ---------- barriers ----------

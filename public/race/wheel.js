@@ -3,7 +3,7 @@
 // thumbs reach, a thumb roller below them, and rotary switches along the bottom. Millimetres in here, x to the driver's right.
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { tex, canvas, carbon, boxUV, tube } from "./car-kit.js?v=mybm00zh";
+import { tex, canvas, carbon, boxUV, tube } from "./car-kit.js?v=myc4oci6";
 
 const mm = (v) => v / 1000, V = (x, y, z) => new THREE.Vector3(mm(x), mm(y), mm(z));
 const FX = 150, FY0 = -95, FY1 = 85, PX = 7; // the face's picture: ±150 across, 7 pixels a millimetre

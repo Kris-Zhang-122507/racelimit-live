@@ -168,5 +168,9 @@ def beam():
     """the same timber turned a quarter, its grain upright (posts, walls)"""
     for k, q in (("a", 88), ("d", 88)): cv2.imwrite(OUT + f"beam_{k}.jpg", cv2.rotate(cv2.imread(OUT + f"timber_{k}.jpg"), cv2.ROTATE_90_COUNTERCLOCKWISE), [cv2.IMWRITE_JPEG_QUALITY, q])
     r = cv2.rotate(cv2.imread(OUT + "timber_dn.jpg"), cv2.ROTATE_90_COUNTERCLOCKWISE); cv2.imwrite(OUT + "beam_dn.jpg", np.dstack([r[..., 0], r[..., 2], 255 - r[..., 1]]), [cv2.IMWRITE_JPEG_QUALITY, 92])
+def boards():
+    """upright boards again, weathered silver grey"""
+    a = cv2.imread(OUT + "beam_a.jpg").astype(np.float32); g = a.mean(axis=2, keepdims=True); g = 150 + (g - g.mean()) * .95; cv2.imwrite(OUT + "boards_a.jpg", np.clip(np.dstack([g * 1.0, g * .995, g * .985]) + (a - a.mean(axis=2, keepdims=True) - (a.mean((0, 1)) - a.mean())) * .25, 0, 255).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 88])
+    d = cv2.imread(OUT + "beam_d.jpg", 0); cv2.imwrite(OUT + "boards_d.jpg", cv2.cvtColor(d, cv2.COLOR_GRAY2BGR), [cv2.IMWRITE_JPEG_QUALITY, 88]); cv2.imwrite(OUT + "boards_dn.jpg", cv2.imread(OUT + "beam_dn.jpg"), [cv2.IMWRITE_JPEG_QUALITY, 92])
 if __name__ == "__main__":
-    for f in sys.argv[1:] or ["asphalt", "apron", "grass", "terrain", "gravel", "sand", "concrete", "paving", "roof", "panel", "steel", "water", "tiles", "timber", "slats", "weave", "beam"]: globals()[f]()
+    for f in sys.argv[1:] or ["asphalt", "apron", "grass", "terrain", "gravel", "sand", "concrete", "paving", "roof", "panel", "steel", "water", "tiles", "timber", "slats", "weave", "beam", "boards"]: globals()[f]()

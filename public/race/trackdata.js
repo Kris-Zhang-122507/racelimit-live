@@ -596,10 +596,22 @@ function computeWalls(tr) {
     surf[k][i] = code === 2 ? 2 : code === 1 ? 1 : street ? 3 : 0; apron[k][i] = code === 2 ? ap : surf[k][i] === 0 ? 1 : 2;
     if (code === 2 || code === 1) want[k][i] = Math.max(want[k][i], Math.min(half + tr.run + 40, fr + 1.5));
   }
+  // The real barriers, where they've been measured (scripts/race-walls: 24 of the 25 circuits): how far each stands from the
+  // middle of the road, metre by metre, and whether grass, tarmac or gravel lies in between. The openings at chicanes and the
+  // escape roads are in there, so nothing further down guesses them. (Never closer than our own kerbs and cars need.)
+  const R8 = tr.map?.real?.n === N ? tr.map.real : null;
+  if (R8?.kL) { kerb.fill(0); for (const k of [0, 1]) for (const [a, n] of R8["k" + "LR"[k]]) for (let i = a; i < a + n && i < N; i++) kerb[i] |= k === 0 ? 1 : 2; } // (and the kerbs only where the real ones are)
+  if (R8) for (const k of [0, 1]) {
+    const Q = R8["LR"[k]]; for (let q = 0; q < Q.length; q++) { const [a, wa] = Q[q], [b, wb] = Q[q + 1] ?? [N, Q[0][1]]; for (let i = a; i < b && i < N; i++) want[k][i] = wa + ((wb - wa) * (i - a)) / Math.max(1, b - a); }
+    for (let i = 0; i < N; i++) { let kb = false; for (let d = -6; d <= 6 && !kb; d++) kb = !!(kerb[wrapI(i + d)] & (k === 0 ? 1 : 2)); want[k][i] = Math.max(want[k][i], half + (street ? (kb ? 1.35 : 0.9) : kb ? 2.2 : 1.5)); }
+    let pits = 0; for (const [, n, c] of R8["s" + "LR"[k]]) if (c === 2) pits += n;
+    for (const [a, n, c, ap] of R8["s" + "LR"[k]]) for (let i = a; i < a + n && i < N; i++) { const osm = surf[k][i] === 2 && ro && !street; surf[k][i] = c === 2 ? 2 : c === 1 ? (street ? 3 : 1) : osm && !pits ? 2 : street && style !== "gravel" ? 3 : 0; if (!(osm && !pits && c === 0)) apron[k][i] = surf[k][i] === 3 ? 0 : ap; }
+  }
   // in a tunnel: no run-off, the tunnel walls
   for (let i = 0; i < N; i++) if (tr.tunnel[i] > 0.99) for (const k of [0, 1]) { want[k][i] = Math.min(want[k][i], half + 1.4); surf[k][i] = 3; apron[k][i] = 0; }
   // the run-off widens and narrows gradually
-  for (const w of want) {
+  if (R8) for (const w of want) for (let pass = 0; pass < 2; pass++) for (let i = pass ? 2 * N : 0; pass ? i > 0 : i < 2 * N; i += pass ? -1 : 1) { const a = wrapI(i), b = wrapI(i + (pass ? 1 : -1)); if (w[a] > w[b] + 1.8) w[a] = w[b] + 1.8; } // (as steep as the real openings, no steeper than a wall can be built)
+  else for (const w of want) {
     const m = Float32Array.from(w); for (let i = 0; i < N; i++) { let v = m[i]; for (let k = -40; k <= 40; k += 2) v = Math.max(v, m[wrapI(i + k)] - Math.abs(k) * 0.12); w[i] = v; }
     for (let pass = 0; pass < 2; pass++) { const c = Float32Array.from(w); for (let i = 0; i < N; i++) { let a = 0; for (let k = -15; k <= 15; k++) a += c[wrapI(i + k)]; w[i] = a / 31; } }
   }
@@ -608,7 +620,7 @@ function computeWalls(tr) {
   // Ste Dévote and Nouvelle Chicane…). The barrier on the outside moves out to the far side of that road; it's
   // cut short where a real building stands in the way (from the map).
   const escIn = [new Float32Array(N), new Float32Array(N)], escAt = [new Uint8Array(N), new Uint8Array(N)];
-  if (!cfg.noEscape) {
+  if (!cfg.noEscape && !R8) {
     const blds = (tr.map?.buildings ?? []).map((b) => { const P = b.p; if (!P || P.length < 3) return null; let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (const [x, z] of P) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } return { P, x0, x1, z0, z1 }; }).filter(Boolean);
     const inBuilding = (x, z) => blds.some((b) => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && pointIn(x, z, b.P));
     const done = new Uint8Array(N);
@@ -657,6 +669,10 @@ function computeWalls(tr) {
       }
       // the inside of a bend (K > 0 turns right: the inside is the right, k = 1)
       const ins = K[i] > 0 ? 1 : 0;
+      if (R8) { let km = 0; for (let d = -5; d <= 5; d++) { const q = K[wrapI(i + d)]; if (q > 0 === (k === 1)) km = Math.max(km, Math.abs(q)); } if (km > 0.01) lim[k][i] = Math.min(lim[k][i], Math.max(half + 0.9, 0.85 / km - 0.6)); if (0.82 / Math.max(1e-6, km) < half + 5) tight[k][i] = 1;
+        // (never past the line halfway to the rest of the bend: two walls round the inside of a hairpin would cross over each other)
+        let mid = 1e9; const vx = LX[i] * s, vz = LZ[i] * s; for (let d = 8; d <= 320; d += 2) for (const j of [wrapI(i + d), wrapI(i - d)]) { const dx = X[i] - X[j], dz = Z[i] - Z[j], q = -2 * (vx * dx + vz * dz); if (q > 0.01) mid = Math.min(mid, (dx * dx + dz * dz) / q); }
+        if (mid - 1.3 < want[k][i]) { lim[k][i] = Math.min(lim[k][i], Math.max(half + 0.9, mid - 1.3)); if (mid < half + 6) tight[k][i] = 1; } if (i + 1 < N) { lim[k][i + 1] = lim[k][i]; tight[k][i + 1] = tight[k][i]; } continue; }
       if (k === ins && kmax[i] > 0.004) lim[k][i] = Math.min(lim[k][i], Math.max(Math.min(half + tr.run + 0.6, half + 2.2), 0.8 / kmax[i] - 3.5));
       // (a corner tighter than the barrier's distance, Monaco's hairpin: the barrier comes in to the kerb and is a plain wall;
       // Tecpro's rows and the fence behind them crossed over each other and stuck up in spikes at the apex)
@@ -664,11 +680,12 @@ function computeWalls(tr) {
       if (i + 1 < N) { lim[k][i + 1] = lim[k][i]; tight[k][i + 1] = tight[k][i]; }
     }
   }
-  for (const l of lim) { const m = Float32Array.from(l); for (let i = 0; i < N; i++) { let v = m[i]; for (let k = -25; k <= 25; k++) v = Math.min(v, m[wrapI(i + k)]); l[i] = v; } }
+  for (const l of lim) { const m = Float32Array.from(l); for (let i = 0; i < N; i++) { let v = m[i]; for (let k = R8 ? -6 : -25; k <= (R8 ? 6 : 25); k++) v = Math.min(v, m[wrapI(i + k)]); l[i] = v; } }
+  if (R8) for (const l of lim) { const m = Float32Array.from(l); for (let i = 0; i < N; i++) { let a = 0; for (let k = -6; k <= 6; k++) a += m[wrapI(i + k)]; l[i] = a / 13; } }
   const wall = [new Float32Array(N), new Float32Array(N)];
   for (const k of [0, 1]) {
     const w = wall[k]; for (let i = 0; i < N; i++) w[i] = Math.min(want[k][i], lim[k][i]);
-    for (let pass = 0; pass < 2; pass++) { const c = Float32Array.from(w); for (let i = 0; i < N; i++) { let a = 0; for (let d = -12; d <= 12; d++) a += c[wrapI(i + d)]; w[i] = Math.min(c[i], a / 25); } }
+    for (let pass = 0; pass < 2; pass++) { const c = Float32Array.from(w); for (let i = 0; i < N; i++) { let a = 0; for (let d = R8 ? -2 : -12; d <= (R8 ? 2 : 12); d++) a += c[wrapI(i + d)]; w[i] = Math.min(c[i], a / (R8 ? 5 : 25)); } }
     // the apron and the surface beyond it have to fit before the barrier; very short patches of a surface
     // are merged into what's around them
     // (an escape road only where the barrier really ended up beyond it)
@@ -685,8 +702,8 @@ function computeWalls(tr) {
   const type = [new Uint8Array(N), new Uint8Array(N)];
   for (let i = 0; i < N; i++) {
     let near = false, outL = false, outR = false;
-    for (let k = -60; k <= 60; k += 10) { const j = wrapI(i + k); if (kerb[j]) { near = true; if (K[j] > 0.004) outL = true; if (K[j] < -0.004) outR = true; } }
-    if (street) { type[0][i] = near && outL ? 1 : 3; type[1][i] = near && outR ? 1 : 3; }
+    for (let k = -60; k <= 60; k += 10) { const j = wrapI(i + k); if (kerb[j] || (R8 && Math.abs(K[j]) > 0.006)) { near = true; if (K[j] > 0.004) outL = true; if (K[j] < -0.004) outR = true; } }
+    if (street) { type[0][i] = near && outL ? 1 : 3; type[1][i] = near && outR ? 1 : 3; if (R8) for (const k of [0, 1]) if (wall[k][i] > half + 3.2) type[k][i] = 1; } // (and round the back of every run-off)
     else if (near) type[0][i] = type[1][i] = 1;
     if (tr.tunnel[i] > 0.99) type[0][i] = type[1][i] = 3; // tunnel walls
     for (const k of [0, 1]) if (tight[k][i] && wall[k][i] < half + 3) type[k][i] = 3; // (two roads side by side: a concrete wall between them, Tecpro would stick out into the other)

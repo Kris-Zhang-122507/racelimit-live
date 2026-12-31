@@ -35,6 +35,7 @@ namespace RaceLimit
             else if (mat.StartsWith("rl_ground_grass")) s = sandy ? new Surf("sand", "sand", 40f, 2.2f, 1f, 0.9f, 0.08f, w) : new Surf("grass", "grass", 34f, 1.7f, 0.9f, 0.9f, 0.06f, w);
             else if (mat.StartsWith("rl_ground_terrain_paved")) s = new Surf("paving", "paving", 24f, 4f, 0.8f, 0.7f, 0.16f, w);
             else if (mat.StartsWith("rl_ground_terrain")) s = sandy ? new Surf("sand", "sand", 40f, 2.6f, 0.9f, 0.8f, 0.06f, new Color(0.97f, 0.95f, 0.92f)) : new Surf("terrain", "terrain", 64f, 2.4f, 0.8f, 0.8f, 0.05f, w);
+            else if (mat.StartsWith("rl_ground_line_tint")) { s = new Surf("concrete", "apron", 14f, 2.6f, 0.9f, 0.6f, 0.22f, w); s.own = true; } // (painted run-off: the stones show through)
             else if (mat.StartsWith("rl_ground_gravel")) s = new Surf("gravel", "gravel", 20f, 1.5f, 1f, 1.2f, 0.12f, sandy ? new Color(1.05f, 0.97f, 0.85f) : w);
             else if (mat.StartsWith("rl_concrete")) { s = new Surf("concrete", "concrete", 12f, 3f, 0.9f, 0.6f, 0.2f, w); s.wall = true; }
             // the rest of the place's plain parts: the model gives each its colour (own), these its make
@@ -48,6 +49,7 @@ namespace RaceLimit
             // the teams' buildings in the paddock (public/race/teamhouses.js): timber boards and slats, carbon fibre
             else if (mat.StartsWith("rl_wood_")) { s = new Surf("timber", "timber", 4.8f, 2.4f, 0.6f, 0.8f, 0.22f, w); s.wall = true; }
             else if (mat.StartsWith("rl_beam_")) { s = new Surf("beam", "beam", 4.8f, 2.4f, 0.5f, 0.6f, 0.25f, w); s.wall = true; } // (the same timber, standing)
+            else if (mat.StartsWith("rl_board_")) { s = new Surf("boards", "boards", 4.8f, 2.4f, 0.6f, 0.9f, 0.15f, w); s.wall = true; } // (boards gone silver grey)
             else if (mat.StartsWith("rl_slat_")) { s = new Surf("slats", "slats", 2.4f, 2.4f, 0.5f, 1f, 0.2f, w); s.wall = true; }
             else if (mat.StartsWith("rl_weave_")) { s = new Surf("weave", "weave", 0.6f, 0.6f, 0.1f, 0.35f, 0.82f, new Color(0.42f, 0.42f, 0.43f)); s.wall = true; }
             else return false;
@@ -75,7 +77,7 @@ namespace RaceLimit
                 var src = mf.sharedMesh; if (!src.isReadable) continue;
                 // (at night the ground keeps the floodlights' pools of light, painted into the model: the model's own material, with
                 // the new picture in it, closer in as it has no second layer)
-                bool lamps = night && mn.StartsWith("rl_ground"); if (lamps) s.tile = Mathf.Min(s.tile, 9f);
+                bool lamps = night && mn.StartsWith("rl_ground"); if (lamps && s.own) continue; if (lamps) s.tile = Mathf.Min(s.tile, 9f);
                 Material m;
                 if (!made.TryGetValue(mn, out m))
                 {

@@ -3,9 +3,9 @@
 // track, TV camera towers, the paddock behind the garages, street lamps, barns and rocks. Everything is
 // generated and drawn with instancing; `ctx` comes from buildCircuit (trackmesh.js).
 import * as THREE from "three";
-import { heap } from "./pits.js?v=mybm00zh";
-import { teamHouse, barge } from "./teamhouses.js?v=mybm00zh";
-import { facadeMaterials, FACADE_KINDS } from "./trackworld.js?v=mybm00zh";
+import { heap } from "./pits.js?v=myc4oci6";
+import { teamHouse, barge, houseSize } from "./teamhouses.js?v=myc4oci6";
+import { facadeMaterials, FACADE_KINDS } from "./trackworld.js?v=myc4oci6";
 
 let seed = 911; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), Sv = new THREE.Vector3(), col = new THREE.Color();
@@ -32,7 +32,7 @@ const roofKit = (w, d, h, n) => Array.from({ length: n }, () => ({ w: 2 + rnd() 
 
 export function addProps(ctx) {
   const { mapRes, tr, group, tex, canvas, hAt, sideK, clearOfTrack, inKeepOut, keepOut, groundAt, fenceOff, lit, isNight, pitInfo } = ctx;
-  const { N, X, Z, LX, LZ, TX, TZ } = tr, W = tr.wall, WT = tr.wallType, at = tr.wrap, half = tr.half;
+  const { N, X, Y, Z, LX, LZ, TX, TZ } = tr, W = tr.wall, WT = tr.wallType, at = tr.wrap, half = tr.half;
   const SC = tr.cfg.scenery ?? "forest", city = SC === "city";
   const add = (m, pad = 8) => { if (m.instanceColor) m.instanceColor.needsUpdate = true; m.computeBoundingSphere(); m.boundingSphere.radius += pad; group.add(m); return m; };
   const cellsOf = (list, size = 400) => { const cells = new Map(); for (const t of list) { const key = Math.floor(t.x / size) * 10007 + Math.floor(t.z / size); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(t); } return [...cells.values()]; };
@@ -67,14 +67,25 @@ export function addProps(ctx) {
       for (let a = 0; a + 1 < rows; a++) for (let k = 0; k < M2; k++) { const p0 = a * (M2 + 1) + k, p1 = p0 + 1, p2 = p0 + M2 + 1, p3 = p2 + 1; if (!ok[p0] || !ok[p1] || !ok[p2] || !ok[p3]) continue; const up2 = (pos[p1 * 3] - pos[p0 * 3]) * (pos[p2 * 3 + 2] - pos[p0 * 3 + 2]) - (pos[p1 * 3 + 2] - pos[p0 * 3 + 2]) * (pos[p2 * 3] - pos[p0 * 3]) < 0; idx.push(...(up2 ? [p0, p1, p2, p1, p3, p2] : [p0, p2, p1, p1, p2, p3])); }
       if (idx.length) { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ name: "rl_ground_street", color: 0x6E7277, roughness: 0.93 })); m.receiveShadow = true; group.add(m); }
     }
+    // the teams' own buildings, one beside the other behind the garages in the garages' order, each as wide as it really is (the timber one
+    // takes the room of two): the row's middle on the garages' middle. Where the row doesn't fit (or bends round another bit of
+    // road) each stands behind its own garage instead, as deep and wide as there's room for. Shanghai's stand on its lake: landmarks.js
+    const row = [], teamsN = 10, noHouse = globalThis.RL_DENSE && tr.cfg.slug === "shanghai", kitT = pitInfo.kit.teams, yaw = (pg) => Math.atan2(R.LX[pg] * ts, R.LZ[pg] * ts);
+    const spot = (pg, t, D) => { const b = -ts * (gr.out[t] + gr.depth + 12 + Math.max(0, D - 12) * 0.6); return [R.X[pg] + R.LX[pg] * b, R.Z[pg] + R.LZ[pg] * b]; }, sizes = (t, wide) => { const [w0, d0] = houseSize(kitT[t].team); return (wide && w0 > 15 ? [[w0, d0], [24, 12], [15, 14], [15, 10], [15, 6]] : [[15, w0 > 15 ? 14 : d0], [15, 12], [15, 10], [15, 6]]); };
+    const fits = (x, z, w, D, ang) => rectClear(x, z, w / 2 + 0.7, D === 6 ? 3.6 : D / 2 + 1, ang + Math.PI / 2, 3, false), put1 = (t, pg, wide) => { const ang = Math.atan2(R.TX[pg], R.TZ[pg]); for (const [w, D] of sizes(t, wide)) { const [x, z] = spot(pg, t, D); if (fits(x, z, w, D, ang)) return { t, pg, x, z, w, D, ang }; } return null; };
+    if (!noHouse) for (const lined of [true, false]) {
+      const got = [], keep = taken.length; if (lined) { const order = [...Array(teamsN).keys()].filter((t) => t !== afloat).sort((a, b) => gr.at[a] - gr.at[b]), total = order.reduce((a, t) => a + houseSize(kitT[t].team)[0] + 2, 0); let s = (Math.min(...gr.at) + Math.max(...gr.at)) / 2 - total / 2; for (const t of order) { const w = houseSize(kitT[t].team)[0] + 2, pg = Math.round(s + w / 2); s += w; if (pg < 2 || pg > R.N - 3) continue; const h = put1(t, pg, true); if (h) { got.push(h); take(h.x, h.z, h.w / 2, h.D / 2); } } }
+      else for (let t = 0; t < teamsN; t++) { if (t === afloat) continue; const h = put1(t, gr.at[t], false); if (h) { got.push(h); take(h.x, h.z, h.w / 2, h.D / 2); } }
+      taken.length = keep; if (got.length > row.length || (got.length === row.length && !row.length)) { row.length = 0; row.push(...got); }
+    }
+    if (!noHouse) { for (const h of row) take(h.x, h.z, h.w / 2, h.D / 2); for (let t = 0; t < teamsN; t++) { if (t === afloat || row.some((h) => h.t === t)) continue; for (const pg of [gr.at[t], ...gr.at]) { const h = put1(t, pg, false); if (h) { row.push(h); take(h.x, h.z, h.w / 2, h.D / 2); break; } } } taken.length = 0; } // (whoever's left goes wherever there's a gap)
+    for (const h of row) { const H = heap(pitInfo.kit), g = new THREE.Group(); teamHouse(H, pitInfo.kit, h.t, h.D, h.w); H.done(g); g.position.set(h.x, groundAt(h.x, h.z).h + 0.05, h.z); g.rotation.y = yaw(h.pg); group.add(g); list.push({ x: h.x, z: h.z, y: R.Y[h.pg], ang: h.ang, c: gr.cols[h.t] }); take(h.x, h.z, h.w / 2, h.D / 2); }
+    if (globalThis.RL_DENSE) console.log("landmarks houses", JSON.stringify(row.map((h) => [kitT[h.t].team, h.w, h.D, Math.round(h.x), Math.round(h.z), +yaw(h.pg).toFixed(2)])));
     for (let t = 0; t < 10; t++) {
-      const pg = gr.at[t], back = -ts * (gr.out[t] + gr.depth + 12), x = R.X[pg] + R.LX[pg] * back, z = R.Z[pg] + R.LZ[pg] * back, ang = Math.atan2(R.TX[pg], R.TZ[pg]);
-      // (only where there's room: at Monaco, say, the garages back right onto another part of the track)
-      // (the teams' own buildings where there's room for them, deep or shallow; pitstyles.js. Shanghai's stand on its lake: landmarks.js)
-      const own = globalThis.RL_DENSE && tr.cfg.slug === "shanghai" ? 0 : [[12, 7], [10, 6], [6, 3.6]].find(([, w]) => rectClear(x, z, 8.2, w, ang + Math.PI / 2, 3, false));
-      if (own) { const H = heap(pitInfo.kit), g = new THREE.Group(); teamHouse(H, pitInfo.kit, t, own[0]); H.done(g); g.position.set(x, groundAt(x, z).h + 0.05, z); g.rotation.y = Math.atan2(R.LX[pg] * ts, R.LZ[pg] * ts); group.add(g); list.push({ x, z, y: R.Y[pg], ang, c: gr.cols[t] }); take(x, z, 8, own[1]); }
+      const pg = gr.at[t], ang = Math.atan2(R.TX[pg], R.TZ[pg]);
       const b2 = -ts * (gr.out[t] + gr.depth + 24), x2 = R.X[pg] + R.LX[pg] * b2, z2 = R.Z[pg] + R.LZ[pg] * b2;
-      if (rectClear(x2, z2, 8.5, 2, ang + Math.PI / 2, 4, false)) { trucks.push({ x: x2, z: z2, y: R.Y[pg], ang, c: gr.cols[t] }); take(x2, z2, 8.5, 2); }
+      const houses = taken.splice(0), clear = rectClear(x2, z2, 8.5, 2, ang + Math.PI / 2, 4, false); taken.push(...houses); // (they stand right behind the buildings)
+      if (clear) { trucks.push({ x: x2, z: z2, y: R.Y[pg], ang, c: gr.cols[t] }); take(x2, z2, 8.5, 2); }
     }
     const mh = new THREE.InstancedMesh(mhG, mhM, Math.max(1, list.length)), tk = new THREE.InstancedMesh(trG, trM, Math.max(1, trucks.length)); mh.count = list.length; tk.count = trucks.length;
     list.forEach((p, j) => { q.setFromAxisAngle(up, p.ang + Math.PI / 2); m4.compose(V.set(p.x, groundAt(p.x, p.z).h + 0.1, p.z), q, Sv.set(1, 1, 1)); mh.setMatrixAt(j, m4); mh.setColorAt(j, col.set(p.c).lerp(new THREE.Color(1, 1, 1), 0.35)); });
@@ -225,7 +236,7 @@ export function addProps(ctx) {
   if (tr.street && !isNight) {
     const lampG = boxes([{ w: 0.22, h: 9, d: 0.22, shade: 1 }, { w: 0.14, h: 0.14, d: 2.4, y: 8.8, z: 1.1 }, { w: 0.5, h: 0.22, d: 1.0, y: 8.6, z: 2.2, shade: 0.35 }]);
     const lampM = new THREE.MeshStandardMaterial({ color: 0x4B5058, metalness: 0.5, roughness: 0.5, vertexColors: true }), list = [];
-    for (let i = 0; i < N; i += 45) { const s = (i / 45) % 2 ? 1 : -1, k = sideK(s); if (WT[k][i] !== 3 || tr.tunnel?.[i] > 0) continue; const o = W[k][i] + 1.4, x = X[i] + LX[i] * s * o, z = Z[i] + LZ[i] * s * o; if (!clearOfTrack(x, z, 0.8) || inKeepOut(x, z, 1)) continue; list.push({ x, z, y: groundAt(x, z).h, ang: yawAt(i, s) }); } // (the arm reaches out over the wall)
+    for (let i = 0; i < N; i += 45) { const s = (i / 45) % 2 ? 1 : -1, k = sideK(s); if (WT[k][i] !== 3 || tr.tunnel?.[i] > 0) continue; const o = W[k][i] + 1.4, x = X[i] + LX[i] * s * o, z = Z[i] + LZ[i] * s * o; if (!clearOfTrack(x, z, 0.8) || inKeepOut(x, z, 1) || groundAt(x, z).h < Y[i] - 1.2) continue; list.push({ x, z, y: groundAt(x, z).h, ang: yawAt(i, s) }); } // (the arm reaches out over the wall)
     if (list.length) { const im = new THREE.InstancedMesh(lampG, lampM, list.length); list.forEach((p, j) => { q.setFromAxisAngle(up, p.ang); m4.compose(V.set(p.x, p.y, p.z), q, Sv.set(1, 1, 1)); im.setMatrixAt(j, m4); (tr.lampHeads ??= []).push([p.x + Math.sin(p.ang) * 2.2, p.y + 8.46, p.z + Math.cos(p.ang) * 2.2, 0, -1, 0, 1]); }); add(im, 20); }
   }
 
