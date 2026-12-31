@@ -3,8 +3,8 @@
 // swimming pools, woods and single trees, the track's tunnels, bridges that carry roads and footpaths
 // over the track, and the track's own bridges. Map data © OpenStreetMap contributors (ODbL).
 import * as THREE from "three";
-import { stand, Kit } from "./stands.js?v=mybfvn4a";
-import { buildLandmarks, clearedBy } from "./landmarks.js?v=mybfvn4a";
+import { stand, Kit } from "./stands.js?v=mybgz8a2";
+import { buildLandmarks, clearedBy } from "./landmarks.js?v=mybgz8a2";
 
 let seed = 4242; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 const hash = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s); };
@@ -178,7 +178,7 @@ export function buildMap(ctx) {
       if (bad) { (tr.dropped ??= []).push([Math.round(cx), Math.round(cz), Math.round(ar)]); return; }
     }
     if (!b.b && ar > 4000 && (b.h ?? 0) > 14 && b.h < 45 && !b.mh) { let q = 0; P.forEach((p, i) => { const e = P[(i + 1) % P.length]; q += Math.hypot(e[0] - p[0], e[1] - p[1]); }); if ((q * q) / ar > 40 && trackFar(cx, cz) < 110) b = { ...b, b: "grandstand" }; } // (long, tall, by the track and not said what: a grandstand)
-    if (b.b === "grandstand" && !far && ctx.standMats) { const k = Math.floor(cx / 450) * 10007 + Math.floor(cz / 450); if (stand(standK.get(k) ?? standK.set(k, new Kit()).get(k), P, ctx.roadFrom, (x, z) => groundAt(x, z).h, Math.floor(hash(cx, cz) * 30))) { nB++; block(cx, cz, Math.sqrt(ar / Math.PI) + 2); for (const [x, z] of P) block(x, z, 6); bd.push([cx, cz]); return; } }
+    if (b.b === "grandstand" && !far && ctx.standMats) { const k = Math.floor(cx / 450) * 10007 + Math.floor(cz / 450); if (stand(standK.get(k) ?? standK.set(k, new Kit()).get(k), P, ctx.roadFrom, (x, z) => groundAt(x, z).h, Math.floor(hash(cx, cz) * 30))) { nB++; block(cx, cz, Math.sqrt(ar / Math.PI) + 2); for (let i = 0; i < P.length; i++) { const [x0, z0] = P[i], [x1, z1] = P[(i + 1) % P.length], m = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 5)); for (let q = 0; q < m; q++) for (const t of [0, 0.35, 0.7]) { const px = x0 + ((x1 - x0) * q) / m, pz = z0 + ((z1 - z0) * q) / m; block(px + (cx - px) * t, pz + (cz - pz) * t, 8); } } bd.push([cx, cz]); return; } }
     let h = b.h ?? TYPE_H[b.b] ?? (ar < 80 ? 5 : ar < 300 ? (city ? 14 : 8) : city ? 22 : 11);
     if (!b.h) h *= 0.8 + hash(cx, cz) * 0.45;
     let base = Math.min(...P.map(([x, z]) => groundAt(x, z).h)) - 0.2;

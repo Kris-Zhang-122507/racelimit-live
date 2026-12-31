@@ -4,7 +4,7 @@
 //   stand(K, P, near, ground, seed)   K a Kit (landmarks.js), P [[x, z], …], near(x, z) how far the road is, ground(x, z) its height
 //   standMaterials(crowd)             the materials by the names used here
 import * as THREE from "three";
-import { Kit } from "./landmarks.js?v=mybfvn4a";
+import { Kit } from "./landmarks.js?v=mybgz8a2";
 const V = (x, y, z) => new THREE.Vector3(x, y, z), lerp = (a, b, t) => a + (b - a) * t;
 function axis(P) { let cx = 0, cz = 0; for (const p of P) { cx += p[0] / P.length; cz += p[1] / P.length; } let best = null; for (let k = 0; k < 90; k++) { const a = (k * Math.PI) / 90, c = Math.cos(a), s = Math.sin(a); let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9; for (const [x, z] of P) { const u = (x - cx) * c + (z - cz) * s, v = -(x - cx) * s + (z - cz) * c; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); } const A = (u1 - u0) * (v1 - v0); if (!best || A < best.A) best = { A, a, u0, u1, v0, v1 }; }
   let { a, u0, u1, v0, v1 } = best; if (v1 - v0 > u1 - u0) { a += Math.PI / 2; [u0, u1, v0, v1] = [v0, v1, -u1, -u0]; } return { cx, cz, c: Math.cos(a), s: Math.sin(a), u0, u1, v0, v1 }; }
