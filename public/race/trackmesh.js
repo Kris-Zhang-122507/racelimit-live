@@ -4,14 +4,14 @@
 // start gantry and brake boards. Everything is generated, nothing is downloaded.
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { addProps } from "./trackprops.js?v=mybgz8a2";
-import { pitKit, pitBuilding, pitStand, heap } from "./pits.js?v=mybgz8a2";
-import { TEAMS } from "./car.js?v=mybgz8a2";
-import { prepareMap, settleWater, buildMap } from "./trackworld.js?v=mybgz8a2";
-import { pointInPoly as inPoly } from "./trackworld.js?v=mybgz8a2";
-import { stand, standMaterials, Kit } from "./stands.js?v=mybgz8a2";
-import { keepFree } from "./landmarks.js?v=mybgz8a2";
-import { farLand } from "./farland.js?v=mybgz8a2";
+import { addProps } from "./trackprops.js?v=mybkm9xj";
+import { pitKit, pitBuilding, pitStand, heap } from "./pits.js?v=mybkm9xj";
+import { TEAMS } from "./car.js?v=mybkm9xj";
+import { prepareMap, settleWater, buildMap } from "./trackworld.js?v=mybkm9xj";
+import { pointInPoly as inPoly } from "./trackworld.js?v=mybkm9xj";
+import { stand, standMaterials, Kit } from "./stands.js?v=mybkm9xj";
+import { keepFree } from "./landmarks.js?v=mybkm9xj";
+import { farLand } from "./farland.js?v=mybkm9xj";
 
 const smoothstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -793,17 +793,24 @@ export function buildCircuit(tr, scene, { profile, team, line } = {}) {
     // (its legs behind the barrier on each side; beside the pits, on the pit wall. Three metres from the edge of the road,
     // where they were, was in the pit lane at some circuits.)
     const g8 = at(8), leg = (k) => (WT[k][g8] === 2 ? W[k][g8] + 0.25 : fo(k, g8) + 0.5), oL = leg(0), oR = leg(1);
-    const g = new THREE.Group(), w = oL + oR, mid = (oL - oR) / 2, y0 = 6.9, y1 = 8.5;
+    const pk = pit ? pit.k : 1, pkS = pk === 0 ? 1 : -1, oP = pk === 0 ? oL : oR, oF = pk === 0 ? oR : oL;
+    // The lights hang over the middle of the road, the screen beside them. The gantry reaches from the pit wall to just past the
+    // road's other edge: where the barrier there is close it stands on a leg behind it; where it's far off across the run-off it
+    // has no leg on that side (nothing to hit) but hangs from a taller mast by the pits on stays. It used to go all the way over
+    // the run-off, with the lights in the middle of that: 15 m off the road at Zandvoort.
+    const far = oF > half + 6.5, oE = far ? half + 2.6 : oF, xP = pkS * oP, xE = -pkS * oE, mid = 0; // (along the gantry the drivers' left is +x)
+    const g = new THREE.Group(), w = oP + oE, cen = (xP + xE) / 2, y0 = 6.9, y1 = 8.5;
     const mat = new THREE.MeshStandardMaterial({ name: "rl_steel_gantry", color: 0x9DA3AA, metalness: 0.6, roughness: 0.42 }), box = new THREE.MeshStandardMaterial({ name: "rl_panel_lights", color: 0x101215, roughness: 0.55 });
     const put = (geo, m, x, y, z, rz = 0, rx = 0) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.rotation.set(rx, 0, rz); q.castShadow = true; g.add(q); return q; };
     const tube = (x0, a0, z0, x1, a1, z1, r = 0.05) => { const A = new THREE.Vector3(x0, a0, z0), B = new THREE.Vector3(x1, a1, z1), d = B.clone().sub(A), q = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 6, 1, true), mat); q.position.copy(A).add(B).multiplyScalar(0.5); q.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); q.castShadow = true; g.add(q); };
     // the truss: four tubes with a zigzag between them, across the road and down each leg
-    const xA = mid - w / 2, xB = mid + w / 2, n = Math.max(6, Math.round(w / 1.7));
+    const xA = cen - w / 2, xB = cen + w / 2, n = Math.max(6, Math.round(w / 1.7));
     for (const y of [y0, y1]) for (const z of [-0.45, 0.45]) tube(xA - 0.4, y, z, xB + 0.4, y, z, 0.07);
     for (let k = 0; k < n; k++) { const a = xA + (w * k) / n, b = xA + (w * (k + 1)) / n, u = k % 2; for (const z of [-0.45, 0.45]) tube(a, u ? y1 : y0, z, b, u ? y0 : y1, z, 0.035); tube(a, y0, u ? -0.45 : 0.45, b, y0, u ? 0.45 : -0.45, 0.03); }
-    for (const x of [xA, xB]) { for (const dx of [-0.32, 0.32]) for (const z of [-0.45, 0.45]) tube(x + dx, 0, z, x + dx, y1, z, 0.065); for (let k = 0; k < 7; k++) { const u = k % 2, h = y1 / 7; for (const z of [-0.45, 0.45]) tube(x + (u ? 0.32 : -0.32), k * h, z, x + (u ? -0.32 : 0.32), (k + 1) * h, z, 0.03); } put(new THREE.BoxGeometry(1.3, 0.35, 1.5), mat, x, 0.1, 0); }
+    if (far) { const top = y1 + 3.2 + w * 0.09; for (const dx of [-0.32, 0.32]) for (const z of [-0.45, 0.45]) tube(xP + dx, y1, z, xP + dx * 0.4, top, z * 0.4, 0.065); for (let k = 0; k < 4; k++) { const u = k % 2, h = (top - y1) / 4; for (const z of [-0.36, 0.36]) tube(xP + (u ? 0.26 : -0.26), y1 + k * h, z, xP + (u ? -0.24 : 0.24), y1 + (k + 1) * h, z * 0.85, 0.03); } for (const q of [0.45, 0.72, 0.97]) for (const z of [-0.45, 0.45]) tube(xP, top, z * 0.3, xP + (xE - xP) * q, y1, z, 0.028); for (const z of [-1, 1]) tube(xP, top, 0, xP, 1.0, z * 5, 0.028); for (const z of [-0.45, 0.45]) tube(xE, y0, z, xE, y1, z, 0.06); } // (the mast and its stays; the ones that hold it back come down along the pit wall, not into the lane)
+    for (const x of far ? [xP] : [xA, xB]) { for (const dx of [-0.32, 0.32]) for (const z of [-0.45, 0.45]) tube(x + dx, 0, z, x + dx, y1, z, 0.065); for (let k = 0; k < 7; k++) { const u = k % 2, h = y1 / 7; for (const z of [-0.45, 0.45]) tube(x + (u ? 0.32 : -0.32), k * h, z, x + (u ? -0.32 : 0.32), (k + 1) * h, z, 0.03); } put(new THREE.BoxGeometry(1.3, 0.35, 1.5), mat, x, 0.1, 0); }
     // (on its other side, for anyone looking back up the road, the race's sponsor right across it)
-    { const bw = Math.min(26, w * 0.86), bt = tex(canvas(2048, 128, (c, W0, H0) => { c.fillStyle = "#12383F"; c.fillRect(0, 0, W0, H0); c.textAlign = "center"; c.textBaseline = "middle"; for (const [x, wd] of [[200, 330], [W0 - 200, 330]]) { c.fillStyle = "#F5C518"; c.fillRect(x - wd / 2, 14, wd, H0 - 28); c.fillStyle = "#16181D"; c.font = "italic 800 78px BC, sans-serif"; c.fillText("QUILLON", x, H0 / 2 + 5); } c.fillStyle = "#F4F7F7"; c.font = "600 72px BC, sans-serif"; c.fillText("Driven by the next corner", W0 / 2, H0 / 2 + 4); })); put(new THREE.PlaneGeometry(bw, bw / 16), new THREE.MeshStandardMaterial({ name: "rl_panel_gantry", map: bt, roughness: 0.55 }), mid, 7.7, 0.58); put(new THREE.BoxGeometry(bw + 0.1, bw / 16 + 0.1, 0.06), box, mid, 7.7, 0.53); }
+    { const bw = Math.min(26, w * 0.82, 2 * (oE - 0.5)), bt = tex(canvas(2048, 128, (c, W0, H0) => { c.fillStyle = "#12383F"; c.fillRect(0, 0, W0, H0); c.textAlign = "center"; c.textBaseline = "middle"; for (const [x, wd] of [[200, 330], [W0 - 200, 330]]) { c.fillStyle = "#F5C518"; c.fillRect(x - wd / 2, 14, wd, H0 - 28); c.fillStyle = "#16181D"; c.font = "italic 800 78px BC, sans-serif"; c.fillText("QUILLON", x, H0 / 2 + 5); } c.fillStyle = "#F4F7F7"; c.font = "600 72px BC, sans-serif"; c.fillText("Driven by the next corner", W0 / 2, H0 / 2 + 4); })); put(new THREE.PlaneGeometry(bw, bw / 16), new THREE.MeshStandardMaterial({ name: "rl_panel_gantry", map: bt, roughness: 0.55 }), mid, 7.7, 0.58); put(new THREE.BoxGeometry(bw + 0.1, bw / 16 + 0.1, 0.06), box, mid, 7.7, 0.53); }
     // the lights: five columns, each with two reds at the bottom, a green over them and an amber on top, in deep round hoods,
     // facing the grid. The same again, small, on the pit wall side, low enough to see from the front rows under the halo.
     const hood = new THREE.CylinderGeometry(1, 1.06, 1, 20, 1, true), lens = new THREE.CircleGeometry(1, 24), lights = [];
@@ -813,7 +820,7 @@ export function buildCircuit(tr, scene, { profile, team, line } = {}) {
       for (let k = 0; k < 5; k++) { const x = cx + (2 - k) * 0.88 * sc; put(new RoundedBoxGeometry(0.74 * sc, 2.2 * sc, 0.34 * sc, 2, 0.06 * sc), box, x, cy, z);
         for (const [m, dy] of [[AMB, 0.8], [GRN, 0.27], [RED[k], -0.27], [RED[k], -0.8]]) { const l = put(lens, m, x, cy + dy * sc, z - 0.176 * sc); l.scale.setScalar(0.19 * sc); l.rotation.y = Math.PI; l.castShadow = false; if (m === RED[k] && sc === 1 && dy === -0.27) lights.push(l); const h = put(hood, box, x, cy + dy * sc, z - 0.27 * sc, 0, Math.PI / 2); h.scale.set(0.215 * sc, 0.24 * sc, 0.215 * sc); } } };
     panel(mid, 7.55, -0.72, 1);
-    const pk = pit ? pit.k : 1, side = pk === 0 ? 1 : -1, rx = pk === 0 ? xB : xA; panel(rx + side * -0.05, 4.7, -0.62, 0.42);
+    panel(xP - pkS * 0.05, 4.7, -0.62, 0.42);
     // the message screen, to the right of the lights as the drivers see it (their right is -x here): a black LED board in a frame
     const sx = mid - 4.55, sw = 3.5, sh = 1.75; put(new THREE.BoxGeometry(sw + 0.24, sh + 0.24, 0.3), box, sx, 7.55, -0.66); for (const d of [-1, 1]) tube(sx + d * 1.2, y1, -0.45, sx + d * 1.2, 7.4, -0.5, 0.05);
     const scr = tex(canvas(768, 384, (c, W0, H0) => { c.fillStyle = "#050607"; c.fillRect(0, 0, W0, H0); c.fillStyle = "#FFB52E"; c.font = "700 150px BC, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("RACE", W0 / 2, H0 * 0.3); c.fillText("START", W0 / 2, H0 * 0.72); c.fillStyle = "rgba(4,5,6,.72)"; for (let x = 0; x < W0; x += 8) c.fillRect(x, 0, 2.4, H0); for (let y = 0; y < H0; y += 8) c.fillRect(0, y, W0, 2.4); })), sm = new THREE.MeshStandardMaterial({ name: "rl_start_screen", color: 0x050607, emissive: 0xffffff, emissiveMap: scr, emissiveIntensity: 1.4, roughness: 0.4 });

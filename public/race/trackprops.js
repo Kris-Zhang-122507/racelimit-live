@@ -3,9 +3,9 @@
 // track, TV camera towers, the paddock behind the garages, street lamps, barns and rocks. Everything is
 // generated and drawn with instancing; `ctx` comes from buildCircuit (trackmesh.js).
 import * as THREE from "three";
-import { heap } from "./pits.js?v=mybgz8a2";
-import { motorhome } from "./pitstyles.js?v=mybgz8a2";
-import { facadeMaterials, FACADE_KINDS } from "./trackworld.js?v=mybgz8a2";
+import { heap } from "./pits.js?v=mybkm9xj";
+import { teamHouse } from "./teamhouses.js?v=mybkm9xj";
+import { facadeMaterials, FACADE_KINDS } from "./trackworld.js?v=mybkm9xj";
 
 let seed = 911; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), Sv = new THREE.Vector3(), col = new THREE.Color();
@@ -69,8 +69,8 @@ export function addProps(ctx) {
       const pg = gr.at[t], back = -ts * (gr.out[t] + gr.depth + 12), x = R.X[pg] + R.LX[pg] * back, z = R.Z[pg] + R.LZ[pg] * back, ang = Math.atan2(R.TX[pg], R.TZ[pg]);
       // (only where there's room: at Monaco, say, the garages back right onto another part of the track)
       // (the teams' own buildings where there's room for them, deep or shallow; pitstyles.js. Shanghai's stand on its lake: landmarks.js)
-      const own = globalThis.RL_DENSE && tr.cfg.slug === "shanghai" ? 0 : [[0, 5.6, true], [0, 3.2, false]].find(([, w]) => rectClear(x, z, 8, w, ang + Math.PI / 2, 3, false));
-      if (own) { const H = heap(pitInfo.kit), g = new THREE.Group(); motorhome(H, pitInfo.kit, t, own[2]); H.done(g); g.position.set(x, groundAt(x, z).h + 0.05, z); g.rotation.y = Math.atan2(R.LX[pg] * ts, R.LZ[pg] * ts); group.add(g); list.push({ x, z, y: R.Y[pg], ang, c: gr.cols[t] }); take(x, z, 8, own[1]); }
+      const own = globalThis.RL_DENSE && tr.cfg.slug === "shanghai" ? 0 : [[12, 7], [10, 6], [6, 3.6]].find(([, w]) => rectClear(x, z, 8.2, w, ang + Math.PI / 2, 3, false));
+      if (own) { const H = heap(pitInfo.kit), g = new THREE.Group(); teamHouse(H, pitInfo.kit, t, own[0]); H.done(g); g.position.set(x, groundAt(x, z).h + 0.05, z); g.rotation.y = Math.atan2(R.LX[pg] * ts, R.LZ[pg] * ts); group.add(g); list.push({ x, z, y: R.Y[pg], ang, c: gr.cols[t] }); take(x, z, 8, own[1]); }
       const b2 = -ts * (gr.out[t] + gr.depth + 24), x2 = R.X[pg] + R.LX[pg] * b2, z2 = R.Z[pg] + R.LZ[pg] * b2;
       if (rectClear(x2, z2, 8.5, 2, ang + Math.PI / 2, 4, false)) { trucks.push({ x: x2, z: z2, y: R.Y[pg], ang, c: gr.cols[t] }); take(x2, z2, 8.5, 2); }
     }

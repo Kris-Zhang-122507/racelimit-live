@@ -1,10 +1,10 @@
 // RaceLimit Games: a small menu plus three games, one at a time, chosen by the address (#lights,
 // #track, #pit) so each game has its own link you can share.
-import { mountLights } from "./lights.js?v=mybgz8a2";
-import { mountTrack } from "./track-guess.js?v=mybgz8a2";
-import { mountPit } from "./pitstop.js?v=mybgz8a2";
-import { load } from "./common.js?v=mybgz8a2";
-import { soundButton } from "./sfx.js?v=mybgz8a2";
+import { mountLights } from "./lights.js?v=mybkm9xj";
+import { mountTrack } from "./track-guess.js?v=mybkm9xj";
+import { mountPit } from "./pitstop.js?v=mybkm9xj";
+import { load } from "./common.js?v=mybkm9xj";
+import { soundButton } from "./sfx.js?v=mybkm9xj";
 
 const GAMES = {
   lights: { title: "Lights Out", mount: mountLights },

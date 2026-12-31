@@ -112,21 +112,3 @@ export function pitTop(H, kit, { L, seg, n, depth, RF, order, slug }) {
     H.put(new THREE.CylinderGeometry(r + 1.5, r + 1.1, 0.5, 28), T, X, top + 0.2, z); H.box(M.steel, 0.1, 6, 0.1, X, top + 3, z);
   }
 }
-
-// A team's building in the paddock, in its own space: 15 m wide (x), 10 m deep, its front to +z. Three designs.
-export function motorhome(H, kit, k, deep = true) {
-  const { M } = kit, D = deep ? 10 : 5.4, t = k % 3, W = 15, body = H.col(k), acc = H.col(k, 1), white = tint(kit, 0xEEF0F1, true), dark = tint(kit, 0x22252A, true), shell = t === 1 ? dark : white;
-  const glass = (w, h, x, y, z, ry = 0) => { const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, (uv.getX(i) * w) / 14 + k * 0.23); H.put(g, M.glass, x, y, z, ry); };
-  // ground floor: set back behind glass, under the floor above; a deck and steps in front
-  H.box(M.concrete, W + 1.4, 0.24, D + 3, 0, 0.12, 0.8); H.box(shell, W - 1, 3.1, D - 1.2, 0, 1.75, -0.6); glass(W - 1.6, 2.7, 0, 1.7, D / 2 - 1.17); for (let c = 0; c <= 6; c++) H.box(M.dark, 0.09, 2.9, 0.12, -W / 2 + 0.8 + (c * (W - 1.6)) / 6, 1.75, D / 2 - 1.12); for (const d of [-1, 1]) glass(D - 3, 2.5, d * (W / 2 - 0.47), 1.7, -0.6, (d * PI) / 2);
-  H.box(M.dark, 2.4, 2.5, 0.06, 0, 1.5, D / 2 - 1.08); H.box(M.team, 2.9, 0.3, 0.9, 0, 2.95, D / 2 - 0.7, 0, acc);
-  // first floor: a frame in the team's colour, sticking out, with glass set in it
-  H.box(M.team, W, 0.35, D, 0, 3.5, 0, 0, body); H.box(M.team, W, 0.45, D, 0, 6.9, 0, 0, body); for (const d of [-1, 1]) H.box(M.team, 0.4, 3.4, D, d * (W / 2 - 0.2), 5.2, 0, 0, body); H.box(shell, W - 0.6, 3.1, D - 1.4, 0, 5.2, -0.6); glass(W - 1, 3.0, 0, 5.2, D / 2 - 0.55); for (let c = 0; c <= 5; c++) H.box(M.dark, 0.1, 3.1, 0.14, -W / 2 + 0.6 + (c * (W - 1.2)) / 5, 5.2, D / 2 - 0.48);
-  for (const d of [-1, 1]) glass(D - 2.6, 2.1, d * (W / 2 + 0.02), 5.3, -0.2, (d * PI) / 2); glass(W - 3, 2.1, 0, 5.3, -D / 2 - 0.02, PI); glass(W - 6, 2.0, 2, 1.8, -D / 2 - 0.13 + 0.1, PI); H.box(M.dark, 1.6, 2.3, 0.08, -W / 2 + 2.6, 1.4, -D / 2); H.face(M.signs, 7.6, 0.95, 0, 7.75, -D / 2 - 0.05, PI, H.sign(k)); H.box(M.dark, 7.8, 1.1, 0.1, 0, 7.75, -D / 2 + 0.02);
-  H.face(M.signs, 7.6, 0.95, t === 2 ? -3 : 0, 7.75, D / 2 - 0.55, 0, H.sign(k)); H.box(M.dark, 7.8, 1.1, 0.12, t === 2 ? -3 : 0, 7.75, D / 2 - 0.65);
-  // the top: a terrace with a sunroof, a second box, or a curved lid
-  if (t === 0) { H.box(white, W - 7, 2.7, D - 4, -2.8, 8.45, -1.4); glass(W - 7.6, 2, -2.8, 8.5, D / 2 - 3.38); H.box(M.team, W - 6.2, 0.26, D - 3, -2.8, 9.9, -1.2, 0, acc); }
-  else if (t === 1) { for (const x of [-6.4, 6.4]) for (const z of [-D / 2 + 1, D / 2 - 1.2]) H.box(M.steel, 0.14, 2.7, 0.14, x, 8.4, z); H.put(sheet(10, 2, (u, v) => [(u - 0.5) * (W - 0.4), 9.8 + 0.7 * Math.sin(u * PI), (v - 0.5) * (D - 0.6)], 0.14), white); }
-  else { H.box(M.team, 5.2, 2.6, D - 3.4, 4.3, 8.4, -0.8, 0, acc); glass(4.4, 1.9, 4.3, 8.5, D / 2 - 2.46); H.box(M.steel, 0.08, 4, 0.08, 5.8, 11.4, -1.5); }
-  H.face(M.rail, W - 0.6, 0.95, 0, 7.6, D / 2 - 0.12); H.box(M.steel, W - 0.6, 0.05, 0.05, 0, 8.1, D / 2 - 0.12);
-}

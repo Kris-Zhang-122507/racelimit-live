@@ -29,7 +29,7 @@ const cache = {}; const tex = async (n, col) => cache[n + col] ??= (async () => 
 const D = await (await fetch("/t.json")).json(), G = (await new GLTFLoader().loadAsync("/t.glb")).scene; S.add(G); G.updateMatrixWorld(true); G.traverse((o) => { if (o.material?.map) o.material.map.anisotropy = 8; });
 // ---- the materials, by RLLook's rules (look.json: read out of RLLook.cs) ----
 lap("model");
-const own = (m, t) => { const k = t === "concrete" ? 1.52 : 1.13, c = m.color.clone().convertLinearToSRGB(); if (t === "panel" && c.r > .98) c.setRGB(.79, .8, .81); c.multiplyScalar(k); return c.convertSRGBToLinear(); };
+const own = (m, t) => { const k = t === "concrete" ? 1.52 : 1.13, c = m.color.clone().convertLinearToSRGB(); if (t === "panel" && c.r > .98 && c.g > .98) c.setRGB(.79, .8, .81); c.multiplyScalar(k); return c.convertSRGBToLinear(); };
 // (RLRelief: the gravel's real bumps, for Ultra)
 const pn = (() => { const h = (x, y) => { let n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return (n - Math.floor(n)) * 6.283; }, g = (X, Y, x, y) => { const a = h(X, Y); return Math.cos(a) * x + Math.sin(a) * y; }, f = (t) => t * t * t * (t * (t * 6 - 15) + 10); return (x, y) => { const X = Math.floor(x), Y = Math.floor(y); x -= X; y -= Y; const u = f(x), v = f(y), a = g(X, Y, x, y), b = g(X + 1, Y, x - 1, y), c = g(X, Y + 1, x, y - 1), d = g(X + 1, Y + 1, x - 1, y - 1); return (a + (b - a) * u + (c + (d - c) * u - a - (b - a) * u) * v) * .7 + .5; }; })();
 const bump = (x, z) => Math.sin((x * .8 + z * .6) * 2.6 + pn(x * .13 + 40, z * .13 + 40) * 5) * .035 * pn(x * .09 + 9, z * .09 + 70) + (pn(x * .42 + 300, z * .42 + 300) - .5) * .17 + (pn(x * 1.1 + 80, z * 1.1 + 20) - .5) * .08;

@@ -152,5 +152,17 @@ def kerb():
     b *= 1 - np.clip(cv2.GaussianBlur(m, (0, 0), 3), 0, .75)[..., None]
     for y in (0, h // 2): b[y:y + 7] *= .35
     save("kerb", b, 92)
+def timber():
+    """larch boards lying flat on a wall, 4.8 m of them (four shifted copies, so no knot comes round at the same height), and the close-up"""
+    n = 2048; c = lin(cv2.resize(find("hinoki_planks", "Color"), (n // 2, n // 2), interpolation=cv2.INTER_AREA)); c = flat(c, .3); r = np.random.default_rng(31); row = n // 2 // 13
+    b = np.vstack([np.hstack([np.roll(c, int(r.integers(0, n // 2)), 1), np.roll(c, int(r.integers(0, n // 2)), 1)]) for _ in range(2)]); b *= (1 + .10 * noise(n, 3, 131) + .05 * noise(n, 14, 132))[..., None]
+    save("timber", to(b, (184, 134, 84))); detail("timber", c, find("hinoki_planks", "NormalGL"), .8)
+def slats():
+    """narrow upright slats of brown timber with dark gaps, 2.4 m of them"""
+    n = 1024; c = lin(cv2.resize(find("synthetic_wood", "Color"), (n, n), interpolation=cv2.INTER_AREA)); save("slats", to(c * (1 + .08 * noise(n, 3, 141))[..., None], (134, 92, 62))); detail("slats", c, find("synthetic_wood", "NormalGL"), .7)
+def weave():
+    """carbon fibre: a 2 x 2 twill under lacquer, 0.6 m of it"""
+    n = 1024; cs = 32; y, x = np.mgrid[0:n, 0:n]; h = ((x // cs + y // cs) % 4) < 2; f = np.where(h, (y % cs) / cs, (x % cs) / cs); rd = np.sin(f * np.pi) ** .7; l = .035 + rd * np.where(h, .075, .035); save("weave", np.dstack([l * 1.06, l * 1.02, l]).astype(np.float32) * 5)
+    cv2.imwrite(OUT + "weave_d.jpg", np.full((64, 64), 128, np.uint8)); q = np.where(h, .5, 0) + rd * .5; q = cv2.GaussianBlur(q.astype(np.float32), (0, 0), 1); m = np.dstack([-np.gradient(q, axis=1) * 2.2, np.gradient(q, axis=0) * 2.2, np.ones((n, n))]); m /= np.linalg.norm(m, axis=2, keepdims=True); cv2.imwrite(OUT + "weave_dn.jpg", ((m[..., ::-1] * .5 + .5) * 255).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 95])
 if __name__ == "__main__":
-    for f in sys.argv[1:] or ["asphalt", "apron", "grass", "terrain", "gravel", "sand", "concrete", "paving", "roof", "panel", "steel", "water", "tiles"]: globals()[f]()
+    for f in sys.argv[1:] or ["asphalt", "apron", "grass", "terrain", "gravel", "sand", "concrete", "paving", "roof", "panel", "steel", "water", "tiles", "timber", "slats", "weave"]: globals()[f]()

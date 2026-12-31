@@ -44,6 +44,10 @@ namespace RaceLimit
             // the landmarks (public/race/landmarks.js): painted metal, and glass
             else if (mat.StartsWith("rl_coat_")) { s = new Surf("steel", "steel", 5f, 1.2f, 0.25f, 0.2f, 0.5f, w); s.wall = true; s.own = true; }
             else if (mat.StartsWith("rl_glaze_")) { s = new Surf("panel", "panel", 9f, 3f, 0.05f, 0.05f, 0.93f, w); s.wall = true; s.own = true; }
+            // the teams' buildings in the paddock (public/race/teamhouses.js): timber boards and slats, carbon fibre
+            else if (mat.StartsWith("rl_wood_")) { s = new Surf("timber", "timber", 4.8f, 2.4f, 0.6f, 0.8f, 0.22f, w); s.wall = true; }
+            else if (mat.StartsWith("rl_slat_")) { s = new Surf("slats", "slats", 2.4f, 2.4f, 0.5f, 1f, 0.2f, w); s.wall = true; }
+            else if (mat.StartsWith("rl_weave_")) { s = new Surf("weave", "weave", 0.6f, 0.6f, 0.1f, 0.35f, 0.82f, new Color(0.42f, 0.42f, 0.43f)); s.wall = true; }
             else return false;
             return true;
         }
