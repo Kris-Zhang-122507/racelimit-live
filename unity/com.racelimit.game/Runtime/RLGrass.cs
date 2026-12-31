@@ -103,7 +103,7 @@ namespace RaceLimit
         static Material Mat(Texture2D tex, bool dune)
         {
             var sh = Shader.Find("Universal Render Pipeline/Lit"); bool urp = sh != null; if (!urp) sh = Shader.Find("Standard");
-            var m = new Material(sh) { name = "rl_grass_tuft", enableInstancing = true }; Color c = dune ? new Color(1.3f, 1.16f, 1.2f) : new Color(1f, 1f, 1f);
+            var m = new Material(sh) { name = "rl_grass_tuft", enableInstancing = true }; Color c = dune ? new Color(1.04f, 0.94f, 0.92f) : new Color(0.84f, 0.86f, 0.74f);
             if (urp) { m.SetTexture("_BaseMap", tex); m.SetColor("_BaseColor", c); m.SetFloat("_Smoothness", 0.05f); m.SetFloat("_AlphaClip", 1); m.SetFloat("_Cutoff", 0.45f); m.SetFloat("_Cull", 0); m.EnableKeyword("_ALPHATEST_ON"); }
             else { m.SetTexture("_MainTex", tex); m.SetColor("_Color", c); m.SetFloat("_Mode", 1); m.SetFloat("_Cutoff", 0.45f); m.EnableKeyword("_ALPHATEST_ON"); }
             m.renderQueue = 2450; return m;

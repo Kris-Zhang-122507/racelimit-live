@@ -168,6 +168,11 @@ namespace RaceLimit
                 for (int i = 0; i < mats.Length; i++)
                 {
                     if (mats[i] == null) continue; string mn = mats[i].name.Replace(" (Instance)", ""); bool front = mn.StartsWith("rl_facade_"), roof = mn.StartsWith("rl_roof"), tiles = mn.StartsWith("rl_tiles"), kerb = mn.StartsWith("rl_ground_kerb");
+                    if (night && mn.StartsWith("rl_far_")) // (the land beyond the circuit: no floodlights out there)
+                    {
+                        Material fm; if (!made.TryGetValue(mats[i], out fm)) { made[mats[i]] = fm = new Material(mats[i]) { name = mn }; foreach (var p in new[] { "baseColorFactor", "_BaseColor", "_Color" }) if (fm.HasProperty(p)) { Color fc = fm.GetColor(p) * 0.4f; fc.a = 1f; fm.SetColor(p, fc); break; } }
+                        mats[i] = fm; changed = true; continue;
+                    }
                     if (mn.StartsWith("rl_lamp_face")) // (the floodlights' faces: lit at night only)
                     {
                         Material lm; if (!made.TryGetValue(mats[i], out lm)) { made[mats[i]] = lm = new Material(mats[i]) { name = mn }; foreach (var p in new[] { "emissiveFactor", "_EmissionColor" }) if (lm.HasProperty(p)) { lm.EnableKeyword("_EMISSIVE"); lm.EnableKeyword("_EMISSION"); lm.SetColor(p, night ? new Color(1f, 0.95f, 0.86f) * 6f : Color.black); break; } }

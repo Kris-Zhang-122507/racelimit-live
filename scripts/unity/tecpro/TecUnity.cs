@@ -47,7 +47,7 @@ namespace UnityEngine.Rendering { public enum ShadowCastingMode { On, Off } publ
 namespace RaceLimit
 {
     using UnityEngine;
-    public class RaceCar : MonoBehaviour { public Rigidbody body; public void Knock(float dv, bool front, bool other) { Console.WriteLine("      damage from the foam: like a " + (dv * 3.6f).ToString("0") + " km/h stop"); } }
+    public class RaceCar : MonoBehaviour { public void Shoved() { } public void Shoved(object a) { } public void Shoved(object a, object b) { } public Rigidbody body; public void Knock(float dv, bool front, bool other) { Console.WriteLine("      damage from the foam: like a " + (dv * 3.6f).ToString("0") + " km/h stop"); } }
     public class TrackInfo : MonoBehaviour
     {
         public class Data { public string slug = "test"; public float half; public float[] x, y, z, wallL, wallR, wallYL, wallYR; public int[] tecL, tecR; } public Data data;

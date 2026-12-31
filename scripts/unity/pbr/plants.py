@@ -88,7 +88,7 @@ def blades():
         for _ in range(n):
             x = r.uniform(0, W) * K; ln = H * K * np.clip(r.gamma(5, .085), .12, .97); lean = r.normal(0, .2) * ln; bend = r.normal(0, .16) * ln; w = r.uniform(3.2, 7.5) * K; c = pal[r.integers(0, 6) if r.random() < .3 else r.integers(0, 3)] ** 2.2 * shade * r.uniform(.8, 1.22); t = np.linspace(0, 1, 12); cx = x + lean * t + bend * t * t; cy = H * K - ln * t; hw = w / 2 * (1 - t ** 1.7) + .4
             for j in range(11):
-                col = c * (.42 + .72 * ((t[j] + t[j + 1]) / 2) ** .7); quad = np.array([[cx[j] - hw[j], cy[j]], [cx[j] + hw[j], cy[j]], [cx[j + 1] + hw[j + 1], cy[j + 1]], [cx[j + 1] - hw[j + 1], cy[j + 1]]])
+                col = c * (.5 + .62 * ((t[j] + t[j + 1]) / 2) ** .7); quad = np.array([[cx[j] - hw[j], cy[j]], [cx[j] + hw[j], cy[j]], [cx[j + 1] + hw[j + 1], cy[j + 1]], [cx[j + 1] - hw[j + 1], cy[j + 1]]])
                 for o in (-W * K, 0, W * K):
                     if (quad[:, 0] + o).max() < 0 or (quad[:, 0] + o).min() > W * K: continue
                     cv2.fillConvexPoly(cv, np.round((quad + [o, 0]) * 16).astype(np.int32), (float(col[2]), float(col[1]), float(col[0]), 1.), cv2.LINE_8, 4)
