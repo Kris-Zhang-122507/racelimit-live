@@ -164,5 +164,9 @@ def weave():
     """carbon fibre: a 2 x 2 twill under lacquer, 0.6 m of it"""
     n = 1024; cs = 32; y, x = np.mgrid[0:n, 0:n]; h = ((x // cs + y // cs) % 4) < 2; f = np.where(h, (y % cs) / cs, (x % cs) / cs); rd = np.sin(f * np.pi) ** .7; l = .035 + rd * np.where(h, .075, .035); save("weave", np.dstack([l * 1.06, l * 1.02, l]).astype(np.float32) * 5)
     cv2.imwrite(OUT + "weave_d.jpg", np.full((64, 64), 128, np.uint8)); q = np.where(h, .5, 0) + rd * .5; q = cv2.GaussianBlur(q.astype(np.float32), (0, 0), 1); m = np.dstack([-np.gradient(q, axis=1) * 2.2, np.gradient(q, axis=0) * 2.2, np.ones((n, n))]); m /= np.linalg.norm(m, axis=2, keepdims=True); cv2.imwrite(OUT + "weave_dn.jpg", ((m[..., ::-1] * .5 + .5) * 255).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 95])
+def beam():
+    """the same timber turned a quarter, its grain upright (posts, walls)"""
+    for k, q in (("a", 88), ("d", 88)): cv2.imwrite(OUT + f"beam_{k}.jpg", cv2.rotate(cv2.imread(OUT + f"timber_{k}.jpg"), cv2.ROTATE_90_COUNTERCLOCKWISE), [cv2.IMWRITE_JPEG_QUALITY, q])
+    r = cv2.rotate(cv2.imread(OUT + "timber_dn.jpg"), cv2.ROTATE_90_COUNTERCLOCKWISE); cv2.imwrite(OUT + "beam_dn.jpg", np.dstack([r[..., 0], r[..., 2], 255 - r[..., 1]]), [cv2.IMWRITE_JPEG_QUALITY, 92])
 if __name__ == "__main__":
-    for f in sys.argv[1:] or ["asphalt", "apron", "grass", "terrain", "gravel", "sand", "concrete", "paving", "roof", "panel", "steel", "water", "tiles", "timber", "slats", "weave"]: globals()[f]()
+    for f in sys.argv[1:] or ["asphalt", "apron", "grass", "terrain", "gravel", "sand", "concrete", "paving", "roof", "panel", "steel", "water", "tiles", "timber", "slats", "weave", "beam"]: globals()[f]()

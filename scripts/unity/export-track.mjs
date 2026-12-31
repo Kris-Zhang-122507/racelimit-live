@@ -148,6 +148,9 @@ const res = await p.evaluate(async () => {
     return wallPt(k, s, i);
   }, true, k ? "RL_Wall_R" : "RL_Wall_L", 0.8);
   if (P) for (const [k, s] of [[0, 1], [1, -1]]) wallStrip(P.N, (i) => { const w = P.wall[k][i]; if (w >= 40) return null; const o = s * w; return [P.X[i] + P.LX[i] * o, P.Y[i], P.Z[i] + P.LZ[i] * o, s * P.LX[i], s * P.LZ[i]]; }, false, k ? "RL_PitWall_R" : "RL_PitWall_L", 0.45);
+  // the start gantry's pillar, where it stands out in the run-off (trackmesh.js): a solid block, its sides facing outwards
+  if (tr.gantry) { const { i, o, along, across } = tr.gantry, c = [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]].map(([a, b]) => [tr.X[i] + tr.LX[i] * (o + b * across) + tr.TX[i] * a * along, tr.Z[i] + tr.LZ[i] * (o + b * across) + tr.TZ[i] * a * along]), y = tr.yAt(i, o), cx = tr.X[i] + tr.LX[i] * o, cz = tr.Z[i] + tr.LZ[i] * o;
+    for (let k = 0; k < 4; k++) { const [A, B] = [c[k], c[k + 1]], mx = (A[0] + B[0]) / 2 - cx, mz = (A[1] + B[1]) / 2 - cz, l = Math.hypot(mx, mz); wallRuns.push({ name: "RL_Gantry" + k, thick: 0.5, pts: [A, B].map(([x, z]) => [x, y, z, -mx / l, -mz / l]) }); } }
   const marks = [["RL_O", 0, 0, 0], ["RL_X", 100, 0, 0], ["RL_Y", 0, 100, 0], ["RL_Z", 0, 0, 100]].map(([n, x, y, z]) => { const o = new THREE.Object3D(); o.name = n; o.position.set(x, y, z); G.add(o); return o; });
   const ex = new GLTFExporter(), toB64 = (buf) => { const u = new Uint8Array(buf); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
   const glb = await ex.parseAsync(G, { binary: true, onlyVisible: false, maxTextureSize: 4096 });

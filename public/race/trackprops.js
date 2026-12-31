@@ -3,9 +3,9 @@
 // track, TV camera towers, the paddock behind the garages, street lamps, barns and rocks. Everything is
 // generated and drawn with instancing; `ctx` comes from buildCircuit (trackmesh.js).
 import * as THREE from "three";
-import { heap } from "./pits.js?v=mybkm9xj";
-import { teamHouse } from "./teamhouses.js?v=mybkm9xj";
-import { facadeMaterials, FACADE_KINDS } from "./trackworld.js?v=mybkm9xj";
+import { heap } from "./pits.js?v=mybm00zh";
+import { teamHouse, barge } from "./teamhouses.js?v=mybm00zh";
+import { facadeMaterials, FACADE_KINDS } from "./trackworld.js?v=mybm00zh";
 
 let seed = 911; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), Sv = new THREE.Vector3(), col = new THREE.Color();
@@ -52,6 +52,8 @@ export function addProps(ctx) {
   const take = (x, z, hl, hw) => taken.push({ x, z, r: Math.hypot(hl, hw) });
 
   // ---------- the paddock behind the garages: team motorhomes and trucks ----------
+  // (at Monaco the timber team's building floats in the harbour)
+  const afloat = tr.bargeAt && pitInfo.kit ? pitInfo.kit.teams.findIndex((t) => t.team === "AXIOM") : -1; if (afloat >= 0) { const b = tr.bargeAt, H = heap(pitInfo.kit), g = new THREE.Group(); barge(H, pitInfo.kit, afloat, 46, 15, b.gap); H.done(g); g.position.set(b.x, b.level, b.z); g.rotation.y = b.yaw; group.add(g); }
   if (tr.pitRoad && pitInfo.garageRow && !pitInfo.garageRow.trackSide) {
     const R = tr.pitRoad, gr = pitInfo.garageRow, ts = R.tk === 0 ? 1 : -1;
     const mhG = boxes([{ w: 15, h: 4.6, d: 5.2, uw: 15, vh: 4.6, roof: 0.85 }]), trG = boxes([{ w: 13.6, h: 2.9, d: 2.5, y: 1.05, roof: 0.85 }, { w: 13.7, h: 0.5, d: 2.54, y: 1.05, shade: 0.3 }, { w: 11, h: 0.5, d: 2.2, y: 0.5, x: -0.6, shade: 0.12 }, { w: 2.3, h: 2.7, d: 2.4, x: 8.5, y: 0.75, roof: 0.9 }, { w: 1.7, h: 0.75, d: 2.3, x: 8.2, y: 3.4, roof: 0.9 }, { w: 0.06, h: 1.05, d: 2.1, x: 9.67, y: 2.2, shade: 0.06 }, { w: 1.0, h: 0.8, d: 2.44, x: 8.9, y: 2.3, shade: 0.06 }, { w: 0.08, h: 0.7, d: 1.5, x: 9.68, y: 1.0, shade: 0.12 }, { w: 3.6, h: 0.35, d: 1.1, x: 7.2, y: 0.55, shade: 0.12 }, ...[-5.2, -3.9, -2.6, 6.2, 8.7].flatMap((x) => [-1.02, 1.02].map((z) => ({ w: 1.0, h: 1.0, d: 0.36, x, z, y: 0, shade: 0.06, roof: 0.06 })))]);

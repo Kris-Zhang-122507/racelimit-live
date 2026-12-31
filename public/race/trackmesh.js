@@ -4,14 +4,14 @@
 // start gantry and brake boards. Everything is generated, nothing is downloaded.
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { addProps } from "./trackprops.js?v=mybkm9xj";
-import { pitKit, pitBuilding, pitStand, heap } from "./pits.js?v=mybkm9xj";
-import { TEAMS } from "./car.js?v=mybkm9xj";
-import { prepareMap, settleWater, buildMap } from "./trackworld.js?v=mybkm9xj";
-import { pointInPoly as inPoly } from "./trackworld.js?v=mybkm9xj";
-import { stand, standMaterials, Kit } from "./stands.js?v=mybkm9xj";
-import { keepFree } from "./landmarks.js?v=mybkm9xj";
-import { farLand } from "./farland.js?v=mybkm9xj";
+import { addProps } from "./trackprops.js?v=mybm00zh";
+import { pitKit, pitBuilding, pitStand, heap } from "./pits.js?v=mybm00zh";
+import { TEAMS } from "./car.js?v=mybm00zh";
+import { prepareMap, settleWater, buildMap } from "./trackworld.js?v=mybm00zh";
+import { pointInPoly as inPoly } from "./trackworld.js?v=mybm00zh";
+import { stand, standMaterials, Kit } from "./stands.js?v=mybm00zh";
+import { keepFree } from "./landmarks.js?v=mybm00zh";
+import { farLand } from "./farland.js?v=mybm00zh";
 
 const smoothstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -185,8 +185,19 @@ export function buildCircuit(tr, scene, { profile, team, line } = {}) {
     const sl = new THREE.Mesh(new THREE.PlaneGeometry(half * 2, 1.0), new THREE.MeshStandardMaterial({ map: T.checker, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 }));
     T.checker.repeat.set(half * 2 / 2, 0.25);
     sl.position.set(X[0], Y[0] + 0.06, Z[0]); sl.rotation.set(-Math.PI / 2, 0, Math.atan2(TX[0], TZ[0])); group.add(sl);
-    const box = new THREE.MeshStandardMaterial({ color: 0xEDEDED, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 });
-    for (let p = 0; p < 20; p++) { const i = at(-14 - p * 8), o = (p % 2 ? -1 : 1) * half * 0.45; const m = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.18), box); m.rotation.set(-Math.PI / 2, 0, Math.atan2(TX[i], TZ[i])); m.position.set(X[i] + LX[i] * o, Y[i] + 0.055, Z[i] + LZ[i] * o); group.add(m); }
+    // the grid boxes, as they're painted now: a white bar just in front of where the front tyres stop, a side line back from each
+    // end of it (2.7 m across), a thin line down the middle to aim along, and a yellow line level with the front wheels, out past
+    // the box to the edge of the road, where the driver can still see it. The cars' places are RaceLogic.SlotPose: 8 m apart.
+    const yellow = named("rl_ground_line_yellow", new THREE.MeshStandardMaterial({ color: 0xF2B90F, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })), ds = tr.len / N, heaps = new Map([[lineMat, []], [yellow, []]]);
+    const P = (s, o) => { const q = s / ds, i0 = Math.floor(q), f = q - i0, a = at(i0), b = at(i0 + 1), L = (A) => A[a] + (A[b] - A[a]) * f, e = Math.abs(o), y = e < half / 2 ? 0.05 - (0.015 * e) / (half / 2) : 0.035 * Math.max(0, 1 - (e - half / 2) / (half / 2 + 0.6)); return [L(X) + L(LX) * o, L(Y) + y + 0.016, L(Z) + L(LZ) * o]; };
+    const paint = (m, s0, s1, o0, o1) => { const n = Math.max(1, Math.ceil((s1 - s0) / 1)), w = Math.max(1, Math.ceil((o1 - o0) / 1.6)); for (let i = 0; i < n; i++) for (let j = 0; j < w; j++) { const sa = s0 + ((s1 - s0) * i) / n, sb = s0 + ((s1 - s0) * (i + 1)) / n, oa = o0 + ((o1 - o0) * j) / w, ob = o0 + ((o1 - o0) * (j + 1)) / w, A = P(sa, oa), B = P(sb, oa), C = P(sb, ob), D = P(sa, ob); heaps.get(m).push(...A, ...B, ...C, ...A, ...C, ...D); } };
+    for (let p = 0; p < 22; p++) {
+      const s = -(8 + 8 * p), sd = p % 2 ? -1 : 1, o = sd * Math.min(2.9, half - 2.2), f = s + 2.16, W2 = 1.35;
+      paint(lineMat, f, f + 0.2, o - W2, o + W2); for (const d of [-1, 1]) paint(lineMat, f - 2.3, f, o + d * W2 - (d > 0 ? 0.15 : 0), o + d * W2 + (d > 0 ? 0 : 0.15)); // (the bar and its two side lines)
+      paint(lineMat, f - 1.6, f + 1.9, o - 0.05, o + 0.05); // (the one down the middle)
+      const e0 = o + sd * (W2 + 0.12), e1 = sd * (half - 0.4); paint(yellow, s + 1.63, s + 1.77, Math.min(e0, e1), Math.max(e0, e1)); { const i0 = o - sd * (W2 + 0.12), i1 = i0 - sd * 0.9; paint(yellow, s + 1.63, s + 1.77, Math.min(i0, i1), Math.max(i0, i1)); }
+    }
+    for (const [m, q] of heaps) { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(q, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((q.length / 3) * 2), 2)); g.computeVertexNormals(); if (g.attributes.normal.getY(0) < 0) { const v = g.attributes.position.array; for (let i = 0; i < v.length; i += 9) for (let k = 0; k < 3; k++) [v[i + 3 + k], v[i + 6 + k]] = [v[i + 6 + k], v[i + 3 + k]]; g.computeVertexNormals(); } const b = new THREE.Mesh(g, m); b.receiveShadow = true; group.add(b); }
   }
 
   // ---------- the racing line, dark with rubber: a soft-edged strip along the line the quick cars take, darkest where they
@@ -235,7 +246,7 @@ export function buildCircuit(tr, scene, { profile, team, line } = {}) {
       if (turn > 9 && sr() < 0.34) { const o = G3() * 2.1 - inn * 0.4, n = 12 + sr() * 62, k = 0.42 + sr() * 0.42, d = inn * (sr() - 0.35) * 2.4; for (const s of [-1, 1]) lay(i, n, o + s * 0.77, d + (sr() - 0.5) * 0.3, s === inn ? 0.42 : 0.31, k * (s === inn ? 1 : 0.6), true); } // (sliding a little through the corner: the outer tyres carry the car)
       if (go > 2.5 && v < 72 && turn > 4 && sr() < 0.34) { const o = G3() * 2, n = 12 + sr() * 55, k = 0.45 + sr() * 0.45, d = inn * sr() * 2.2; for (const s of [-1, 1]) lay(i, n, o + s * 0.77, d, 0.4, k * (s === inn ? 1 : 0.75), sr() < 0.7); }
       if (sr() < 0.055) { const o = G3() * 3 - line.off[i] * 0.35, n = 30 + sr() * 110, k = 0.3 + sr() * 0.34, d = G3() * 2.4; for (const s of [-1, 1]) lay(i, n, o + s * 0.78, d, 0.34 + sr() * 0.08, k, true); } }
-    for (let p = 0; p < 20; p++) { const i = at(-14 - p * 8), o = (p % 2 ? -1 : 1) * half * 0.45; for (const s of [-1, 1]) lay(i - 5, 24 + sr() * 16, o - line.off[i] + s * 0.77, 0, 0.4, 0.62 + sr() * 0.25, false); if (sr() < 0.7) for (const s of [-1, 1]) lay(i - 3 + Math.floor(sr() * 6), 18 + sr() * 30, o - line.off[i] + s * 0.77 + (sr() - 0.5) * 0.5, (sr() - 0.5) * 0.6, 0.4, 0.4 + sr() * 0.25, true); } // (away from the grid, practice starts and all)
+    for (let p = 0; p < 22; p++) { const i = at(-5 - p * 8), o = (p % 2 ? -1 : 1) * Math.min(2.9, half - 2.2); for (const s of [-1, 1]) lay(i - 5, 24 + sr() * 16, o - line.off[i] + s * 0.77, 0, 0.4, 0.62 + sr() * 0.25, false); if (sr() < 0.7) for (const s of [-1, 1]) lay(i - 3 + Math.floor(sr() * 6), 18 + sr() * 30, o - line.off[i] + s * 0.77 + (sr() - 0.5) * 0.5, (sr() - 0.5) * 0.6, 0.4, 0.4 + sr() * 0.25, true); } // (away from the grid, practice starts and all)
     for (const B of bins.values()) { if (!B.idx.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(B.pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(B.nor, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(B.uv, 2)); g.setAttribute("color", new THREE.Float32BufferAttribute(B.col, 4)); g.setIndex(B.idx); const r = new THREE.Mesh(g, sm); r.receiveShadow = true; r.renderOrder = 2; group.add(r); }
   }
 
@@ -639,6 +650,8 @@ export function buildCircuit(tr, scene, { profile, team, line } = {}) {
       if (GREEN) for (let i = 0; i < N; i += 3) for (const s of [1, -1]) for (let o = 0; o < W[sideK(s)][i] + 11; o += 6) mark(X[i] + LX[i] * o * s, Z[i] + LZ[i] * o * s, 3);
       if (GREEN && tr.pitRoad) { const R = tr.pitRoad; for (let i = 0; i < R.N; i += 3) mark(R.X[i], R.Z[i], 26); }
       if (GREEN) { for (const r of tr.map.roads ?? []) if (!r.t) along(r.p, (r.w ?? 6) / 2 + 1.5); for (const b of tr.map.buildings ?? []) along(b.p, 3.5, true); for (const a of tr.map.areas ?? []) if (a.k === "paved") along(a.p, 1, true); }
+      // (Monaco's harbour has quays round it, not lawns)
+      if (tr.cfg.slug === "monte-carlo") { for (const w of tr.water ?? []) if (!w.pool) along(w.p, 30, true); const S = tr.map.sea; if (S) for (const [iz, a, n] of S.rows) for (const q of [a, a + n]) mark(S.x0 + q * S.cell, S.z0 + (iz + 0.5) * S.cell, 30); }
       const src = g.index.array, A = [], B = [], C = [], steep = (ix, iz) => { const k = iz * (nx + 1) + ix, a = H[k], b = H[k + 1], c = H[k + nx + 1], d = H[k + nx + 2]; return !sandy && Math.max(a, b, c, d) - Math.min(a, b, c, d) > STEP * 1.05; }; for (let iz = 0; iz < nz; iz++) for (let ix = 0; ix < nx; ix++) { const q = (iz * nx + ix) * 6, L = steep(ix, iz) ? C : !GREEN || pav[iz * nx + ix] ? A : B; for (let k = 0; k < 6; k++) L.push(src[q + k]); }
       const g2 = g.clone(), g3 = g.clone(); g.setIndex(A); g2.setIndex(B); g3.setIndex(C);
       if (DU) { // (bare sand: the squares that are sandy at all four corners)
@@ -794,23 +807,31 @@ export function buildCircuit(tr, scene, { profile, team, line } = {}) {
     // where they were, was in the pit lane at some circuits.)
     const g8 = at(8), leg = (k) => (WT[k][g8] === 2 ? W[k][g8] + 0.25 : fo(k, g8) + 0.5), oL = leg(0), oR = leg(1);
     const pk = pit ? pit.k : 1, pkS = pk === 0 ? 1 : -1, oP = pk === 0 ? oL : oR, oF = pk === 0 ? oR : oL;
-    // The lights hang over the middle of the road, the screen beside them. The gantry reaches from the pit wall to just past the
-    // road's other edge: where the barrier there is close it stands on a leg behind it; where it's far off across the run-off it
-    // has no leg on that side (nothing to hit) but hangs from a taller mast by the pits on stays. It used to go all the way over
-    // the run-off, with the lights in the middle of that: 15 m off the road at Zandvoort.
-    const far = oF > half + 6.5, oE = far ? half + 2.6 : oF, xP = pkS * oP, xE = -pkS * oE, mid = 0; // (along the gantry the drivers' left is +x)
+    // The lights hang over the middle of the road, the screen beside them, and the truss stands on a pillar at each end: by the
+    // pits on the pit wall, on the other side behind the barrier. Where that barrier is far off across the run-off (Zandvoort:
+    // 38 m) the pillar stands in the run-off instead, just past the road's edge, in a block of concrete with tyres in front: a
+    // truss all the way over would put the lights nowhere near the road.
+    const far = oF > half + 7.5, oE = far ? half + 4.6 : oF, xP = pkS * oP, xE = -pkS * oE, mid = 0, dz = 0.6, dx0 = 0.38; // (along the gantry the drivers' left is +x)
+    if (far) tr.gantry = { i: g8, o: -pkS * oE, along: 1.9, across: 0.95 }; // (export-track.mjs makes the block solid)
     const g = new THREE.Group(), w = oP + oE, cen = (xP + xE) / 2, y0 = 6.9, y1 = 8.5;
     const mat = new THREE.MeshStandardMaterial({ name: "rl_steel_gantry", color: 0x9DA3AA, metalness: 0.6, roughness: 0.42 }), box = new THREE.MeshStandardMaterial({ name: "rl_panel_lights", color: 0x101215, roughness: 0.55 });
     const put = (geo, m, x, y, z, rz = 0, rx = 0) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.rotation.set(rx, 0, rz); q.castShadow = true; g.add(q); return q; };
     const tube = (x0, a0, z0, x1, a1, z1, r = 0.05) => { const A = new THREE.Vector3(x0, a0, z0), B = new THREE.Vector3(x1, a1, z1), d = B.clone().sub(A), q = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 6, 1, true), mat); q.position.copy(A).add(B).multiplyScalar(0.5); q.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); q.castShadow = true; g.add(q); };
     // the truss: four tubes with a zigzag between them, across the road and down each leg
     const xA = cen - w / 2, xB = cen + w / 2, n = Math.max(6, Math.round(w / 1.7));
-    for (const y of [y0, y1]) for (const z of [-0.45, 0.45]) tube(xA - 0.4, y, z, xB + 0.4, y, z, 0.07);
-    for (let k = 0; k < n; k++) { const a = xA + (w * k) / n, b = xA + (w * (k + 1)) / n, u = k % 2; for (const z of [-0.45, 0.45]) tube(a, u ? y1 : y0, z, b, u ? y0 : y1, z, 0.035); tube(a, y0, u ? -0.45 : 0.45, b, y0, u ? 0.45 : -0.45, 0.03); }
-    if (far) { const top = y1 + 3.2 + w * 0.09; for (const dx of [-0.32, 0.32]) for (const z of [-0.45, 0.45]) tube(xP + dx, y1, z, xP + dx * 0.4, top, z * 0.4, 0.065); for (let k = 0; k < 4; k++) { const u = k % 2, h = (top - y1) / 4; for (const z of [-0.36, 0.36]) tube(xP + (u ? 0.26 : -0.26), y1 + k * h, z, xP + (u ? -0.24 : 0.24), y1 + (k + 1) * h, z * 0.85, 0.03); } for (const q of [0.45, 0.72, 0.97]) for (const z of [-0.45, 0.45]) tube(xP, top, z * 0.3, xP + (xE - xP) * q, y1, z, 0.028); for (const z of [-1, 1]) tube(xP, top, 0, xP, 1.0, z * 5, 0.028); for (const z of [-0.45, 0.45]) tube(xE, y0, z, xE, y1, z, 0.06); } // (the mast and its stays; the ones that hold it back come down along the pit wall, not into the lane)
-    for (const x of far ? [xP] : [xA, xB]) { for (const dx of [-0.32, 0.32]) for (const z of [-0.45, 0.45]) tube(x + dx, 0, z, x + dx, y1, z, 0.065); for (let k = 0; k < 7; k++) { const u = k % 2, h = y1 / 7; for (const z of [-0.45, 0.45]) tube(x + (u ? 0.32 : -0.32), k * h, z, x + (u ? -0.32 : 0.32), (k + 1) * h, z, 0.03); } put(new THREE.BoxGeometry(1.3, 0.35, 1.5), mat, x, 0.1, 0); }
+    for (const y of [y0, y1]) for (const z of [-dz, dz]) tube(xA - dx0, y, z, xB + dx0, y, z, 0.075);
+    for (let k = 0; k < n; k++) { const a = xA + (w * k) / n, b = xA + (w * (k + 1)) / n, u = k % 2; for (const z of [-dz, dz]) { tube(a, u ? y1 : y0, z, b, u ? y0 : y1, z, 0.036); tube(b, y0, z, b, y1, z, 0.03); } for (const y of [y0, y1]) { tube(a, y, u ? -dz : dz, b, y, u ? dz : -dz, 0.03); tube(b, y, -dz, b, y, dz, 0.03); } }
+    // the two pillars: four tubes and their bracing all the way up, a brace into the truss, a painted sleeve round the bottom, a foot
+    for (const [x, inn] of [[xA, 1], [xB, -1]]) {
+      const pit0 = Math.abs(x - xP) < 0.01, base = 0, m = 6;
+      for (const dx of [-dx0, dx0]) for (const z of [-dz, dz]) tube(x + dx, base, z, x + dx, y1, z, 0.075);
+      for (let k = 0; k < m; k++) { const u = k % 2, a = base + ((y0 - base) * k) / m, b = base + ((y0 - base) * (k + 1)) / m; for (const z of [-dz, dz]) { tube(x + (u ? dx0 : -dx0), a, z, x + (u ? -dx0 : dx0), b, z, 0.034); tube(x - dx0, b, z, x + dx0, b, z, 0.034); } for (const dx of [-dx0, dx0]) { tube(x + dx, a, u ? dz : -dz, x + dx, b, u ? -dz : dz, 0.034); tube(x + dx, b, -dz, x + dx, b, dz, 0.034); } }
+      for (const z of [-dz, dz]) { tube(x + inn * dx0, y0 - 1.5, z, x + inn * (dx0 + 1.5), y0, z, 0.06); tube(x - dx0, y1, z, x + dx0, y0, z, 0.036); } for (const dx of [-dx0, dx0]) tube(x + dx, y1, -dz, x + dx, y1, dz, 0.05);
+      const sl = new THREE.MeshStandardMaterial({ name: "rl_panel_gantry_leg", color: 0x12383F, roughness: 0.5 }), yl = new THREE.MeshStandardMaterial({ name: "rl_panel_gantry_band", color: 0xF5C518, roughness: 0.5 }); put(new THREE.BoxGeometry(dx0 * 2 + 0.22, 2.3, dz * 2 + 0.22), sl, x, 2.65, 0); for (const y of [1.6, 3.7]) put(new THREE.BoxGeometry(dx0 * 2 + 0.25, 0.16, dz * 2 + 0.25), yl, x, y, 0);
+      if (far && !pit0) { const cm = new THREE.MeshStandardMaterial({ name: "rl_conc_gantry", color: 0xB9BCBD, roughness: 0.9 }), rb = new THREE.MeshStandardMaterial({ name: "rl_panel_tyre_stack", color: 0x1B1C1E, roughness: 0.95 }), belt = new THREE.MeshStandardMaterial({ name: "rl_panel_gantry_belt", color: 0xE9EBEC, roughness: 0.6 }); put(new THREE.BoxGeometry(1.7, 1.15, 3.4), cm, x, 0.5, 0); for (let r = 0; r < 3; r++) for (const e of [-0.56, 0, 0.56]) for (let h = 0; h < 4; h++) put(new THREE.CylinderGeometry(0.31, 0.31, 0.25, 14), rb, x + e, 0.1 + h * 0.26, -2.03 - r * 0.6); put(new THREE.BoxGeometry(1.86, 0.5, 0.04), belt, x, 0.62, -3.6); } else put(new THREE.BoxGeometry(1.3, 0.35, 1.9), mat, x, 0.1, 0);
+    }
     // (on its other side, for anyone looking back up the road, the race's sponsor right across it)
-    { const bw = Math.min(26, w * 0.82, 2 * (oE - 0.5)), bt = tex(canvas(2048, 128, (c, W0, H0) => { c.fillStyle = "#12383F"; c.fillRect(0, 0, W0, H0); c.textAlign = "center"; c.textBaseline = "middle"; for (const [x, wd] of [[200, 330], [W0 - 200, 330]]) { c.fillStyle = "#F5C518"; c.fillRect(x - wd / 2, 14, wd, H0 - 28); c.fillStyle = "#16181D"; c.font = "italic 800 78px BC, sans-serif"; c.fillText("QUILLON", x, H0 / 2 + 5); } c.fillStyle = "#F4F7F7"; c.font = "600 72px BC, sans-serif"; c.fillText("Driven by the next corner", W0 / 2, H0 / 2 + 4); })); put(new THREE.PlaneGeometry(bw, bw / 16), new THREE.MeshStandardMaterial({ name: "rl_panel_gantry", map: bt, roughness: 0.55 }), mid, 7.7, 0.58); put(new THREE.BoxGeometry(bw + 0.1, bw / 16 + 0.1, 0.06), box, mid, 7.7, 0.53); }
+    { const bw = Math.min(26, w * 0.82, 2 * (oE - 0.5)), bt = tex(canvas(2048, 128, (c, W0, H0) => { c.fillStyle = "#12383F"; c.fillRect(0, 0, W0, H0); c.textAlign = "center"; c.textBaseline = "middle"; for (const [x, wd] of [[200, 330], [W0 - 200, 330]]) { c.fillStyle = "#F5C518"; c.fillRect(x - wd / 2, 14, wd, H0 - 28); c.fillStyle = "#16181D"; c.font = "italic 800 78px BC, sans-serif"; c.fillText("QUILLON", x, H0 / 2 + 5); } c.fillStyle = "#F4F7F7"; c.font = "600 72px BC, sans-serif"; c.fillText("Driven by the next corner", W0 / 2, H0 / 2 + 4); })); put(new THREE.PlaneGeometry(bw, bw / 16), new THREE.MeshStandardMaterial({ name: "rl_tex_gantry", map: bt, roughness: 0.55 }), mid, 7.7, 0.73); put(new THREE.BoxGeometry(bw + 0.1, bw / 16 + 0.1, 0.06), box, mid, 7.7, 0.68); }
     // the lights: five columns, each with two reds at the bottom, a green over them and an amber on top, in deep round hoods,
     // facing the grid. The same again, small, on the pit wall side, low enough to see from the front rows under the halo.
     const hood = new THREE.CylinderGeometry(1, 1.06, 1, 20, 1, true), lens = new THREE.CircleGeometry(1, 24), lights = [];
@@ -819,12 +840,12 @@ export function buildCircuit(tr, scene, { profile, team, line } = {}) {
       put(new THREE.BoxGeometry(4.5 * sc, 2.34 * sc, 0.1), box, cx, cy, z + 0.2 * sc);
       for (let k = 0; k < 5; k++) { const x = cx + (2 - k) * 0.88 * sc; put(new RoundedBoxGeometry(0.74 * sc, 2.2 * sc, 0.34 * sc, 2, 0.06 * sc), box, x, cy, z);
         for (const [m, dy] of [[AMB, 0.8], [GRN, 0.27], [RED[k], -0.27], [RED[k], -0.8]]) { const l = put(lens, m, x, cy + dy * sc, z - 0.176 * sc); l.scale.setScalar(0.19 * sc); l.rotation.y = Math.PI; l.castShadow = false; if (m === RED[k] && sc === 1 && dy === -0.27) lights.push(l); const h = put(hood, box, x, cy + dy * sc, z - 0.27 * sc, 0, Math.PI / 2); h.scale.set(0.215 * sc, 0.24 * sc, 0.215 * sc); } } };
-    panel(mid, 7.55, -0.72, 1);
-    panel(xP - pkS * 0.05, 4.7, -0.62, 0.42);
+    panel(mid, 7.55, -0.87, 1);
+    panel(xP - pkS * 0.05, 4.75, -0.82, 0.42);
     // the message screen, to the right of the lights as the drivers see it (their right is -x here): a black LED board in a frame
-    const sx = mid - 4.55, sw = 3.5, sh = 1.75; put(new THREE.BoxGeometry(sw + 0.24, sh + 0.24, 0.3), box, sx, 7.55, -0.66); for (const d of [-1, 1]) tube(sx + d * 1.2, y1, -0.45, sx + d * 1.2, 7.4, -0.5, 0.05);
+    const sx = mid - 4.55, sw = 3.5, sh = 1.75; put(new THREE.BoxGeometry(sw + 0.24, sh + 0.24, 0.3), box, sx, 7.55, -0.81); for (const d of [-1, 1]) tube(sx + d * 1.2, y1, -0.6, sx + d * 1.2, 7.4, -0.65, 0.05);
     const scr = tex(canvas(768, 384, (c, W0, H0) => { c.fillStyle = "#050607"; c.fillRect(0, 0, W0, H0); c.fillStyle = "#FFB52E"; c.font = "700 150px BC, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("RACE", W0 / 2, H0 * 0.3); c.fillText("START", W0 / 2, H0 * 0.72); c.fillStyle = "rgba(4,5,6,.72)"; for (let x = 0; x < W0; x += 8) c.fillRect(x, 0, 2.4, H0); for (let y = 0; y < H0; y += 8) c.fillRect(0, y, W0, 2.4); })), sm = new THREE.MeshStandardMaterial({ name: "rl_start_screen", color: 0x050607, emissive: 0xffffff, emissiveMap: scr, emissiveIntensity: 1.4, roughness: 0.4 });
-    { const q = put(new THREE.PlaneGeometry(sw, sh), sm, sx, 7.55, -0.815); q.rotation.y = Math.PI; q.castShadow = false; }
+    { const q = put(new THREE.PlaneGeometry(sw, sh), sm, sx, 7.55, -0.965); q.rotation.y = Math.PI; q.castShadow = false; }
     g.position.set(X[g8], Y[g8], Z[g8]); g.rotation.y = Math.atan2(TX[g8], TZ[g8]); group.add(g);
     group.userData.startLights = lights;
   }

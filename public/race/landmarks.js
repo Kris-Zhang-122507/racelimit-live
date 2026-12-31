@@ -38,7 +38,7 @@ export class Kit {
 }
 
 // colours: rl_coat_* painted metal, rl_glaze_* glass, rl_conc_* concrete and stone, rl_glow_* lit at night (RLLook dresses them)
-const COL = { white: 0xF1F2F2, grey: 0x9AA0A6, dark: 0x2B2F35, red: 0xB3222B, gold: 0xC9A04E, copper: 0x8C6A4E, green: 0x5E8F7C, brown: 0x6E4B36, sand: 0xD9C7A2, stone: 0xCFC4AE, blue: 0x2F6EA8, black: 0x15171A, teak: 0x9B6B3E, cream: 0xEDE4CF, terracotta: 0xB5694A, pale: 0xC9D3D9 };
+const COL = { white: 0xF1F2F2, grey: 0x9AA0A6, dark: 0x2B2F35, red: 0xB3222B, gold: 0xC9A04E, copper: 0x8C6A4E, green: 0x5E8F7C, brown: 0x6E4B36, sand: 0xD9C7A2, stone: 0xCFC4AE, blue: 0x2F6EA8, black: 0x15171A, teak: 0x9B6B3E, cream: 0xEDE4CF, terracotta: 0xB5694A, pale: 0xC9D3D9, rust: 0x6E3C24 };
 export function materials(night, front, crowd) { const M = new Map(); return (name) => { if (name.startsWith("front:")) return front(name.slice(6)); if (M.has(name)) return M.get(name); const [k, c, x] = name.split("_"), col = COL[c] ?? 0xffffff; let m;
   if (k === "coat") m = new THREE.MeshStandardMaterial({ color: col, roughness: .5, metalness: .1 }); else if (k === "glaze") m = new THREE.MeshStandardMaterial({ color: col, roughness: .08, metalness: .35 }); else if (k === "conc") m = new THREE.MeshStandardMaterial({ color: col, roughness: .85 });
   else if (k === "glow") { const e = { warm: 0xFFD9A0, cool: 0xCFE4FF, amber: 0xFF9A3C, blue: 0x3C7CFF, red: 0xFF3B30, green: 0x39E08A, violet: 0xA45CFF, white: 0xFFFFFF }[c]; m = new THREE.MeshStandardMaterial({ color: night ? 0x222222 : 0xDADDE0, emissive: night ? e : 0x000000, emissiveIntensity: night ? +(x ?? 14) / 10 : 0, roughness: .6 }); }
@@ -83,6 +83,27 @@ function mosque(K, x, y, z, yaw, s = 1) { K.box("conc_white", x, y, z, 26 * s, 1
 // a lattice of slanting bars over a surface f(u, v)
 function lattice(K, mat, f, nu, nv, r) { for (let i = 0; i <= nu; i++) for (let j = 0; j < nv; j++) { const a = f(i / nu, j / nv); if (i < nu) K.bar(mat, a, f((i + 1) / nu, (j + 1) / nv), r, 4); if (i > 0) K.bar(mat, a, f((i - 1) / nu, (j + 1) / nv), r, 4); if (i === 0 || i === nu) K.bar(mat, a, f(i / nu, (j + 1) / nv), r * 1.6, 4); } for (const j of [0, 1]) for (let i = 0; i < nu; i++) K.bar(mat, f(i / nu, j), f((i + 1) / nu, j), r * 1.8, 5); }
 const steps = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n));
+
+// a bull made of steel plates standing side by side, each cut to the animal's outline where it stands: its shape is given by
+// tapered limbs melted together, and each plate is the slice of that. (x along the bull, nose at +x; s metres to one unit)
+function bull(K, X, Y, Z, s, yaw) {
+  const L = []; const limb = (pts, r) => { for (let i = 0; i + 1 < pts.length; i++) L.push([pts[i], pts[i + 1], r[i], r[i + 1]]); };
+  limb([[-3.5, 5.75, 0], [-1, 5.55, 0], [2.3, 5.9, 0]], [1.55, 1.6, 2.0]); limb([[1.2, 7.0, 0], [2.7, 7.1, 0], [4.3, 6.3, 0]], [1.0, 1.35, 1.05]); limb([[3.2, 5.6, 0], [5.0, 4.9, 0], [5.9, 4.3, 0], [6.75, 3.1, 0]], [1.55, 1.15, 0.85, 0.5]); limb([[5.4, 5.1, -0.75], [5.4, 5.1, 0.75]], [0.55, 0.55]);
+  limb([[2.6, 5.0, 1.05], [2.9, 2.75, 1.2], [2.65, 0.75, 1.2], [2.95, 0.2, 1.2]], [1.0, 0.5, 0.32, 0.36]); limb([[2.7, 5.0, -1.05], [4.35, 3.35, -1.2], [3.7, 1.75, -1.2], [3.35, 1.3, -1.2]], [1.0, 0.5, 0.32, 0.36]);
+  limb([[-3.1, 5.3, 0.95], [-3.4, 3.4, 1.15], [-4.7, 2.2, 1.15], [-4.45, 0.7, 1.15], [-4.1, 0.2, 1.15]], [1.35, 0.7, 0.36, 0.3, 0.36]); limb([[-3.0, 5.3, -0.95], [-2.2, 3.3, -1.15], [-3.2, 2.0, -1.15], [-2.8, 0.7, -1.15], [-2.45, 0.2, -1.15]], [1.3, 0.68, 0.36, 0.3, 0.36]);
+  const f = (x, y, z) => { let e = 0; for (const [a, b, ra, rb] of L) { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], t = Math.max(0, Math.min(1, ((x - a[0]) * d[0] + (y - a[1]) * d[1] + (z - a[2]) * d[2]) / (d[0] ** 2 + d[1] ** 2 + d[2] ** 2))), q = Math.hypot(x - a[0] - d[0] * t, y - a[1] - d[1] * t, (z - a[2] - d[2] * t) * 1.12) - (ra + (rb - ra) * t); e += Math.exp(-q * 7); } return Math.log(e) / 7; }; // (above 0 inside)
+  const co = Math.cos(yaw), si = Math.sin(yaw), P = (x, y, z) => V(X + (x * co - z * si) * s, Y + 0.9 + y * s, Z + (x * si + z * co) * s), m = "coat_rust", h = 0.1, nx = 140, ny = 100, x0 = -6.4, th = 0.035;
+  for (let zz = -2.1; zz <= 2.11; zz += 0.2) { const G = []; for (let i = 0; i <= nx; i++) { G.push([]); for (let j = 0; j <= ny; j++) G[i].push(i && j && i < nx && j < ny ? f(x0 + i * h, -0.35 + j * h, zz) : -9); }
+    const next = new Map(), pt = (i, j, a, b) => { const u = G[i][j], v = G[i + a][j + b], t = u / (u - v); return [x0 + (i + a * t) * h, -0.35 + (j + b * t) * h]; }, id = (i, j, a) => i * 1000 + j * 2 + a, pos = new Map(), E = [(i, j) => [i, j, 1, 0, id(i, j, 0)], (i, j) => [i + 1, j, 0, 1, id(i + 1, j, 1)], (i, j) => [i, j + 1, 1, 0, id(i, j + 1, 0)], (i, j) => [i, j, 0, 1, id(i, j, 1)]];
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const k = (G[i][j] > 0) | ((G[i + 1][j] > 0) << 1) | ((G[i + 1][j + 1] > 0) << 2) | ((G[i][j + 1] > 0) << 3); for (const [a, b] of [[], [[3, 0]], [[0, 1]], [[3, 1]], [[1, 2]], [[3, 0], [1, 2]], [[0, 2]], [[3, 2]], [[2, 3]], [[2, 0]], [[0, 1], [2, 3]], [[2, 1]], [[1, 3]], [[1, 0]], [[0, 3]], []][k]) { const q = [a, b].map((e) => { const [I, J, A, B, n] = E[e](i, j); if (!pos.has(n)) pos.set(n, pt(I, J, A, B)); return n; }); next.set(q[0], q[1]); } }
+    while (next.size) { const [st] = next.keys(), ring = []; let c = st; while (next.has(c)) { ring.push(pos.get(c)); const n = next.get(c); next.delete(c); c = n; } let R = ring.filter((p, i) => i % 2 === 0 || ring.length < 24); if (R.length < 8) continue;
+      for (const [a, b, d] of THREE.ShapeUtils.triangulateShape(R.map((p) => new THREE.Vector2(...p)), [])) for (const o of [-1, 1]) { const q = [R[a], R[b], R[d]].map((p) => P(p[0], p[1], zz + o * th)); K.tri(m, ...(o > 0 === (area2([R[a], R[b], R[d]]) < 0) ? q : [q[0], q[2], q[1]])); K.tri(m, ...(o > 0 === (area2([R[a], R[b], R[d]]) < 0) ? [q[0], q[2], q[1]] : q)); }
+      for (let i = 0; i < R.length; i++) { const a = R[i], b = R[(i + 1) % R.length]; K.quad(m, P(...a, zz - th), P(...b, zz - th), P(...b, zz + th), P(...a, zz + th)); K.quad(m, P(...a, zz + th), P(...b, zz + th), P(...b, zz - th), P(...a, zz - th)); } } }
+  // horns, tail, the rods that hold the plates apart, and the block it stands on
+  for (const d of [-1, 1]) { const q = [[5.35, 5.35, 0.9], [5.45, 5.6, 1.7], [5.9, 6.0, 2.25], [6.6, 6.5, 2.35], [7.2, 7.0, 2.1]].map(([a, b, e]) => P(a, b, e * d)), r = [0.3, 0.27, 0.2, 0.12, 0.03]; for (let i = 0; i < 4; i++) K.bar("coat_dark", q[i], q[i + 1], r[i] * s, 8, r[i + 1] * s); K.path("coat_dark", [P(5.0, 5.35, 0.8 * d), P(4.7, 5.25, 1.75 * d)], 0.16 * s, 6); }
+  { const q = [[-4.8, 6.4, 0], [-5.7, 6.9, 0.1], [-6.3, 6.4, 0.3], [-6.4, 5.4, 0.5], [-6.1, 4.6, 0.6]].map((p) => P(...p)); for (let i = 0; i < 4; i++) K.bar(m, q[i], q[i + 1], (0.16 - i * 0.02) * s, 7); K.bar("coat_dark", q[4], P(-5.95, 3.8, 0.6), 0.22 * s, 7, 0.05 * s); }
+  for (const [a, b, w] of [[-3.6, 5.8, 1.2], [-1.4, 5.6, 1.3], [1.4, 6, 1.6], [2.6, 6.6, 1.4], [4.6, 5.2, 0.9], [-0.2, 5.0, 1.1]]) K.bar("tube_steel", P(a, b, -w), P(a, b, w), 0.09 * s, 7);
+  K.box("conc_grey", X, Y - 2, Z, 13.6 * s, 2.95, 6.4 * s, yaw); K.box("conc_pale", X, Y - 2, Z, 15.4 * s, 2.35, 8.2 * s, yaw); }
 
 // Shanghai's main stand from its outline (a long bar with an arm over the road at each end): (metres along it, metres towards the road) -> [x, z]
 function shFrame(p) { const O = p[6], E = p[5], N = p[7], l = Math.hypot(E[0] - O[0], E[1] - O[1]), m = Math.hypot(N[0] - O[0], N[1] - O[1]); return (X, Y) => [O[0] + ((E[0] - O[0]) / l) * X + ((N[0] - O[0]) / m) * Y, O[1] + ((E[1] - O[1]) / l) * X + ((N[1] - O[1]) / m) * Y]; }
@@ -231,9 +252,9 @@ const L = {
         for (let i = 0; i <= n; i += 1) { K.bar("conc_stone", at(i, 4.6, -1.5), at(i, 4.6, 4.9), .28, 4); if (i % 2 === 0) K.bar("coat_grey", at(i, 5.6, 5.9), at(i, 5.6, 6.9), .06, 4); } } run = []; };
       for (let i = 0; i < S.length; i++) if (c.clear(S[i][0], S[i][1], 7.5)) run.push(i); else flush(); flush(); }
   } },
-  spielberg: { build(K, c) {
-    // a piece of steel sculpture on the hill (our own): three rusted arches, one through another
-    const [x, z] = c.at(47.22330, 14.76380), y = c.ground(x, z); if (c.clear(x, z, 20)) for (const [r, h, a, o] of [[17, 26, .3, -3], [13, 19, .75, 2], [9, 12.5, 1.25, 5]]) K.grid("coat_terracotta", 40, 4, (i, j) => { const t = i * PI, q = [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]][Math.round(j * 4)], R = 1 + q[0] * .07, u = r * Math.cos(t) * R, k = h * Math.sin(t) * R; return V(x + u * Math.cos(a) - (o + q[1] * 1.3) * Math.sin(a), y + k - .5, z + u * Math.sin(a) + (o + q[1] * 1.3) * Math.cos(a)); }, { smooth: false, two: true });
+  spielberg: { cut: [[47.22400, 14.76380, 30]], build(K, c) {
+    // the great steel bull on the hill (our own: standing, head down, pawing the ground, cut out of upright plates of rusted steel)
+    const [x, z] = c.at(47.22400, 14.76380); if (c.clear(x, z, 20)) c.block(x, z, 24), bull(K, x, Math.max(...[[-15, 0], [15, 0], [0, 15], [0, -15]].map(([u, v]) => c.ground(x + u, z + v))), z, 2.35, 2.2);
     { const t = c.names["Schloss Spielberg"]; if (t) { const A = axis(t.p), Y = c.ground(A.x, A.z); K.box("front:flats2", A.x, Y - 2, A.z, A.l * 2, 15, A.w * 2, A.a, "conc_terracotta"); K.loft("coat_terracotta", [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [A.x + (u * A.l * Math.cos(A.a) - v * A.w * Math.sin(A.a)) * 1.05, A.z + (u * A.l * Math.sin(A.a) + v * A.w * Math.cos(A.a)) * 1.05]), Y + 13, [[0, 1], [7, .35]]); K.lathe("conc_cream", A.x + A.l * Math.cos(A.a), Y - 2, A.z + A.l * Math.sin(A.a), [[3.4, 0], [3.4, 19], [3.9, 19], [.1, 28]], 12); } }
   } },
   silverstone: { skip: [["Silverstone Wing", 0]], build() {} },
