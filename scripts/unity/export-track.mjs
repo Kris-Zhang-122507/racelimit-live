@@ -145,9 +145,11 @@ const res = await p.evaluate(async () => {
   const besidePit = (k, i) => !!P && k === P.k && P.fromMain[i] >= 0;
   for (const [k, s] of [[0, 1], [1, -1]]) wallStrip(tr.N, (i) => {
     if (besidePit(k, i)) return null;
+    if ((tr.open ?? []).some((q) => q.k === k && i > q.a && i < q.b)) return null; // (its barrier runs its own way: below)
     return wallPt(k, s, i);
   }, true, k ? "RL_Wall_R" : "RL_Wall_L", 0.8);
   if (P) for (const [k, s] of [[0, 1], [1, -1]]) wallStrip(P.N, (i) => { const w = P.wall[k][i]; if (w >= 40) return null; const o = s * w; return [P.X[i] + P.LX[i] * o, P.Y[i], P.Z[i] + P.LZ[i] * o, s * P.LX[i], s * P.LZ[i]]; }, false, k ? "RL_PitWall_R" : "RL_PitWall_L", 0.45);
+  for (const q of tr.open ?? []) wallRuns.push({ name: "RL_Open", thick: 0.8, pts: q.line.map((p) => [p.x, p.y, p.z, p.nx, p.nz]) });
   // the start gantry's pillar, where it stands out in the run-off (trackmesh.js): a solid block, its sides facing outwards
   if (tr.gantry) { const { i, o, along, across } = tr.gantry, c = [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]].map(([a, b]) => [tr.X[i] + tr.LX[i] * (o + b * across) + tr.TX[i] * a * along, tr.Z[i] + tr.LZ[i] * (o + b * across) + tr.TZ[i] * a * along]), y = tr.yAt(i, o), cx = tr.X[i] + tr.LX[i] * o, cz = tr.Z[i] + tr.LZ[i] * o;
     for (let k = 0; k < 4; k++) { const [A, B] = [c[k], c[k + 1]], mx = (A[0] + B[0]) / 2 - cx, mz = (A[1] + B[1]) / 2 - cz, l = Math.hypot(mx, mz); wallRuns.push({ name: "RL_Gantry" + k, thick: 0.5, pts: [A, B].map(([x, z]) => [x, y, z, -mx / l, -mz / l]) }); } }

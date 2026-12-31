@@ -291,6 +291,9 @@ export function buildTrack(raw, cfg, real = null, map = null) {
   for (let i = 0; i < N; i++) { X[i] = pts[i][0]; Z[i] = pts[i][1]; }
   dejag(X, Z, N);
   spreadLegs(X, Z, N, cfg.half ?? 7.5);
+  // (a stretch put right by hand where the source is too soft: Monaco's Nouvelle Chicane, which turns nearly square across the road)
+  if (map?.hand?.flats) map = { ...map, buildings: map.buildings.filter((_, i) => !map.hand.flats.some((f) => f.i === i)) }; // (drawn on their own: trackmesh.js)
+  if (map?.hand?.line) { const [i0, L] = map.hand.line; L.forEach(([x, z], k) => { const i = wrap(i0 + k, N); X[i] = x; Z[i] = z; }); }
   const world = useReal ? (x, y) => { const [a, b] = toPlane(x, y); return [(a - cx) * S, (b - cy) * S]; } : null;
 
   // spatial grid for fast "where am I" lookups (rebuilt by geometry() if the line moves)
@@ -708,6 +711,21 @@ function computeWalls(tr) {
     if (tr.tunnel[i] > 0.99) type[0][i] = type[1][i] = 3; // tunnel walls
     for (const k of [0, 1]) if (tight[k][i] && wall[k][i] < half + 3) type[k][i] = 3; // (two roads side by side: a concrete wall between them, Tecpro would stick out into the other)
     for (const k of [0, 1]) if (escAt[k][i] && !tight[k][i]) type[k][i] = 1; // (Tecpro across the end of an escape road)
+  }
+  // open ground beside the track with a barrier of its own (tr.map.hand.open): the barrier doesn't follow the track there, it
+  // runs along a line across the ground. Per sample: how far it is straight out to that line; its type is 2, so nothing is
+  // drawn along the track (trackmesh.js draws the line, the ground up to it and what's painted on it)
+  tr.open = [];
+  for (const q of tr.map?.hand?.open ?? []) {
+    const s = q.k ? -1 : 1, P = q.p.map((v) => [...v]), [ax, az] = P[0], [bx, bz] = P[P.length - 1], D = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / D, uz = (bz - az) / D, along = (x, z) => (x - ax) * ux + (z - az) * uz;
+    const near = (x, z) => { let b = 0, bd = 1e9; for (let i = 0; i < N; i++) { const d = (X[i] - LX[i] * -s * wall[q.k][i] - x) ** 2 + (Z[i] - LZ[i] * -s * wall[q.k][i] - z) ** 2; if (d < bd) { bd = d; b = i; } } return b; }, a = near(ax, az), b = near(bx, bz);
+    for (const [m, i] of [[0, a], [P.length - 1, b]]) P[m] = [X[i] + LX[i] * s * wall[q.k][i], Z[i] + LZ[i] * s * wall[q.k][i]]; // (joined to the track's own barrier at both ends)
+    for (let i = a + 1; i < b; i++) {
+      let w = 1e9; for (let m = 0; m + 1 < P.length; m++) { const ex = P[m + 1][0] - P[m][0], ez = P[m + 1][1] - P[m][1], dx = LX[i] * s, dz = LZ[i] * s, det = dx * -ez + ex * dz; if (Math.abs(det) < 1e-6) continue; const px = P[m][0] - X[i], pz = P[m][1] - Z[i], t = (px * -ez + ex * pz) / det, f = (dx * pz - dz * px) / det; if (t > half && f >= -0.02 && f <= 1.02) w = Math.min(w, t); }
+      wall[q.k][i] = Math.min(w, 70); type[q.k][i] = 2; surf[q.k][i] = 3; apron[q.k][i] = 0; if (tight) tight[q.k][i] = 0;
+    }
+    if (q.kerb) { const bit = q.k ? 2 : 1; for (let i = q.kerb[0] - 60; i <= q.kerb[1] + 60; i++) kerb[wrapI(i)] &= ~bit; for (let i = q.kerb[0]; i <= q.kerb[1]; i++) kerb[wrapI(i)] |= bit; }
+    tr.open.push({ ...q, p: P, s, a, b, along, len: D });
   }
   tr.wall = wall; tr.wallType = type; tr.apron = apron; tr.surf = surf; tr.esc = escIn;
   tr.wallAt = (i, lat) => wall[lat >= 0 ? 0 : 1][i];

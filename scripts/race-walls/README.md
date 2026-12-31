@@ -31,3 +31,9 @@ The measurements come from **f1-telemetry-viewer** by linuz90 (https://github.co
 > WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
 > COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
 > ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+## Put right by hand
+
+`hand` in the same files (kept by `race-align.mjs`), so far only Monaco's Nouvelle Chicane, from photographs and the map: `line` the
+road's middle over a stretch, `open` ground beside the track with a barrier that runs its own way (a line of points) and what's
+painted on it, `flats` buildings drawn with balconies.
