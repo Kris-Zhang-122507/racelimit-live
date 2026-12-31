@@ -151,3 +151,7 @@ type for the tyres. Barriers are invisible solid boxes that `TrackInfo` stands b
 the **RaceCar** component of `PlayerCar` and can be changed in the Inspector while playing.
 
 Map data © OpenStreetMap contributors (ODbL).
+
+## Where the surfaces come from
+The tarmac, grass, gravel, sand, concrete, brick, plaster and roofs are photo-scanned materials by ambientCG and Poly Haven,
+CC0 (free for anything, no credit needed). `scripts/unity/pbr` turns them into `Runtime/Resources/RL_HD`.

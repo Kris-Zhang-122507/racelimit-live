@@ -7,7 +7,7 @@ using UnityEngine.Rendering.Universal;
 namespace RaceLimit
 {
     // How a circuit looks in Unity, past what the web game's model carries:
-    //  - the ground: high-detail textures (Resources/RL_HD, made by scripts/unity/hdtextures.py) on the tarmac, run-off,
+    //  - the ground: photo-scanned textures (Resources/RL_HD, made by scripts/unity/pbr/ground.py) on the tarmac, run-off,
     //    grass, gravel and terrain, mapped by real metres (the model's own mapping stretched them across the road), with
     //    surface relief, in URP's Lit material;
     //  - the air: a sky with a sun, distance haze, light from the sky;
@@ -19,24 +19,28 @@ namespace RaceLimit
         static readonly string[] Sandy = { "zandvoort", "lusail", "sakhir", "jeddah" };
         public static bool IsSandy(string slug) { return System.Array.IndexOf(Sandy, slug) >= 0; }
 
-        struct Surf { public string tex; public float tile, smooth, bump; public Color tint; public Surf(string t, float ti, float s, float b, Color c) { tex = t; tile = ti; smooth = s; bump = b; tint = c; } }
+        // a surface: its pictures, how many metres the large one and the close-up cover, how strong the close-up and its relief are, how shiny
+        struct Surf { public string tex, det; public float tile, close, strong, bump, smooth; public Color tint; public Surf(string t, string d, float ti, float cl, float st, float b, float s, Color c) { tex = t; det = d; tile = ti; close = cl; strong = st; bump = b; smooth = s; tint = c; } }
 
         static bool For(string mat, bool sandy, out Surf s)
         {
-            s = default(Surf);
-            if (mat.StartsWith("rl_ground_track")) s = new Surf("asphalt", 4f, 0.32f, 0.9f, Color.white);
-            else if (mat.StartsWith("rl_ground_apron")) s = new Surf("apron", 4f, 0.28f, 0.8f, Color.white);
-            else if (mat.StartsWith("rl_ground_runoff")) s = new Surf("runoff", 4f, 0.3f, 0.7f, new Color(0.86f, 0.93f, 1.05f));
-            else if (mat.StartsWith("rl_ground_escape")) s = new Surf("runoff", 4f, 0.3f, 0.7f, Color.white);
-            else if (mat.StartsWith("rl_ground_grass")) s = sandy ? new Surf("sand", 6f, 0.08f, 0.9f, Color.white) : new Surf("grass", 5f, 0.06f, 1f, Color.white);
-            else if (mat.StartsWith("rl_ground_terrain")) s = sandy ? new Surf("sand", 9f, 0.06f, 0.8f, new Color(0.97f, 0.95f, 0.92f)) : new Surf("terrain", 11f, 0.05f, 0.9f, Color.white);
-            else if (mat.StartsWith("rl_ground_gravel")) s = new Surf("gravel", 2.5f, 0.12f, 1.2f, sandy ? new Color(1.05f, 0.97f, 0.85f) : Color.white);
-            else if (mat.StartsWith("rl_concrete")) s = new Surf("concrete", 3f, 0.2f, 0.6f, Color.white);
+            s = default(Surf); Color w = Color.white;
+            if (mat.StartsWith("rl_ground_track")) s = new Surf("asphalt", "asphalt", 28f, 2.4f, 0.9f, 0.8f, 0.3f, w);
+            else if (mat.StartsWith("rl_ground_apron")) s = new Surf("apron", "apron", 26f, 2.6f, 0.8f, 0.7f, 0.26f, w);
+            else if (mat.StartsWith("rl_ground_runoff")) s = new Surf("runoff", "apron", 26f, 2.6f, 0.8f, 0.6f, 0.28f, new Color(0.88f, 0.94f, 1.04f));
+            else if (mat.StartsWith("rl_ground_escape") || mat.StartsWith("rl_ground_street")) s = new Surf("runoff", "apron", 26f, 2.6f, 0.8f, 0.6f, 0.28f, w);
+            else if (mat.StartsWith("rl_ground_grass")) s = sandy ? new Surf("sand", "sand", 40f, 2.2f, 1f, 0.9f, 0.08f, w) : new Surf("grass", "grass", 34f, 1.7f, 0.9f, 0.9f, 0.06f, w);
+            else if (mat.StartsWith("rl_ground_terrain_paved")) s = new Surf("paving", "paving", 24f, 4f, 0.8f, 0.7f, 0.16f, w);
+            else if (mat.StartsWith("rl_ground_terrain")) s = sandy ? new Surf("sand", "sand", 40f, 2.6f, 0.9f, 0.8f, 0.06f, new Color(0.97f, 0.95f, 0.92f)) : new Surf("terrain", "terrain", 64f, 2.4f, 0.8f, 0.8f, 0.05f, w);
+            else if (mat.StartsWith("rl_ground_gravel")) s = new Surf("gravel", "gravel", 20f, 1.5f, 1f, 1.2f, 0.12f, sandy ? new Color(1.05f, 0.97f, 0.85f) : w);
+            else if (mat.StartsWith("rl_concrete")) s = new Surf("concrete", "concrete", 12f, 3f, 0.9f, 0.6f, 0.2f, w);
             else return false;
             return true;
         }
 
-        // The circuit's ground in the high-detail look. Each piece's mesh gets its own copy with texture coordinates
+        // The circuit's ground in the high-detail look: photo-scanned materials (scripts/unity/pbr/ground.py) in two layers, 20
+        // to 60 m of the surface that never visibly repeats, and a close-up a couple of metres across multiplied over it, with
+        // its relief. Each piece's mesh gets its own copy with texture coordinates
         // from where it lies (x, z in metres ÷ the tile size), so the texture keeps its real size on every strip.
         // The material keeps its name: TrackInfo knows each surface (and makes it solid) by that name.
         public static int UpgradeGround(Transform model, string slug, bool night)
@@ -52,17 +56,26 @@ namespace RaceLimit
                 string mn = r.sharedMaterial.name.Replace(" (Instance)", ""); Surf s;
                 if (mn.StartsWith("rl_crowd")) { Crowd(r); continue; }
                 if (!For(mn, sandy, out s)) continue;
-                if (night && !mn.StartsWith("rl_concrete")) continue; // (at night the ground keeps the floodlights' pools of light, painted into the model)
                 var src = mf.sharedMesh; if (!src.isReadable) continue;
+                // (at night the ground keeps the floodlights' pools of light, painted into the model: the model's own material, with
+                // the new picture in it, closer in as it has no second layer)
+                bool lamps = night && !mn.StartsWith("rl_concrete"); if (lamps) s.tile = Mathf.Min(s.tile, 9f);
                 Material m;
                 if (!made.TryGetValue(mn, out m))
                 {
-                    var a = Resources.Load<Texture2D>("RL_HD/" + s.tex + "_a"); var nm = Resources.Load<Texture2D>("RL_HD/" + s.tex + "_n");
-                    if (a == null) continue;
-                    m = new Material(lit) { name = mn };
-                    m.SetTexture("_BaseMap", a); m.SetColor("_BaseColor", s.tint);
-                    if (nm != null) { m.SetTexture("_BumpMap", nm); m.SetFloat("_BumpScale", s.bump); m.EnableKeyword("_NORMALMAP"); }
-                    m.SetFloat("_Smoothness", s.smooth); m.SetFloat("_Metallic", 0f);
+                    var a = Resources.Load<Texture2D>("RL_HD/" + s.tex + "_a"); if (a == null) continue;
+                    if (lamps) { m = new Material(r.sharedMaterial) { name = mn }; Put(m, a, "baseColorTexture", "_BaseMap"); float lift = s.tex == "asphalt" ? 1.75f : s.tex == "paving" ? 0.7f : 1f; foreach (var p in new[] { "baseColorFactor", "_BaseColor" }) if (lift != 1f && m.HasProperty(p)) { Color bc = m.GetColor(p) * lift; bc.a = 1; m.SetColor(p, bc); break; } } // (as bright under the lamps as the picture it replaces)
+                    else
+                    {
+                        m = new Material(lit) { name = mn }; m.SetTexture("_BaseMap", a); m.SetColor("_BaseColor", s.tint);
+                        var d = Resources.Load<Texture2D>("RL_HD/" + s.det + "_d"); var dn = Resources.Load<Texture2D>("RL_HD/" + s.det + "_dn");
+                        if (d != null && dn != null)
+                        {
+                            Vector2 k2 = Vector2.one * (s.tile / s.close); m.SetTexture("_DetailAlbedoMap", d); m.SetTexture("_DetailNormalMap", dn); m.SetTextureScale("_DetailAlbedoMap", k2); m.SetTextureScale("_DetailNormalMap", k2);
+                            m.SetFloat("_DetailAlbedoMapScale", s.strong); m.SetFloat("_DetailNormalMapScale", s.bump); m.EnableKeyword(s.strong == 1f ? "_DETAIL_MULX2" : "_DETAIL_SCALED"); m.EnableKeyword("_NORMALMAP");
+                        }
+                        m.SetFloat("_Smoothness", s.smooth); m.SetFloat("_Metallic", 0f);
+                    }
                     made[mn] = m;
                 }
                 var mesh = Object.Instantiate(src); mesh.name = src.name + " (HD)";
@@ -81,6 +94,44 @@ namespace RaceLimit
                 var mats = r.sharedMaterials; for (int i = 0; i < mats.Length; i++) if (mats[i] != null && mats[i].name.Replace(" (Instance)", "") == mn) mats[i] = m;
                 r.sharedMaterials = mats;
                 n++;
+            }
+            return n;
+        }
+
+        static void Put(Material m, Texture t, params string[] props) { foreach (var p in props) if (m.HasProperty(p)) { m.SetTexture(p, t); return; } }
+        static void Put(Material m, float v, params string[] props) { foreach (var p in props) if (m.HasProperty(p)) { m.SetFloat(p, v); return; } }
+
+        // The towns: detailed fronts for the buildings (rl_facade_<style><version>: scripts/unity/pbr/facades.py), their roofs,
+        // and the kerbs' paint. The model's own materials with better pictures in them, so each building keeps its tint.
+        public static int Facades(Transform model, bool night)
+        {
+            if (model == null || RaceSettings.Graphics == 0) return 0;
+            var made = new System.Collections.Generic.Dictionary<Material, Material>(); int n = 0;
+            foreach (var r in model.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                var mats = r.sharedMaterials; bool changed = false;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    if (mats[i] == null) continue; string mn = mats[i].name.Replace(" (Instance)", ""); bool front = mn.StartsWith("rl_facade_"), roof = mn.StartsWith("rl_roof"), kerb = mn.StartsWith("rl_ground_kerb");
+                    if (!front && !roof && !kerb) continue;
+                    Material m;
+                    if (!made.TryGetValue(mats[i], out m))
+                    {
+                        string key = "RL_HD/" + (front ? mn.Substring(3) : roof ? "roof" : "kerb"); if (key.Length > 6 && front) { int cut = key.IndexOf('.'); if (cut > 0) key = key.Substring(0, cut); }
+                        var a = Resources.Load<Texture2D>(key + "_a"); if (a == null) continue;
+                        m = new Material(mats[i]) { name = mn }; Put(m, a, "baseColorTexture", "_BaseMap", "_MainTex");
+                        if (front)
+                        {
+                            var nm = Resources.Load<Texture2D>(key + "_n"); var mr = Resources.Load<Texture2D>(key + "_m"); var em = night ? Resources.Load<Texture2D>(key + "_e") : null;
+                            if (nm != null) Put(m, nm, "normalTexture", "_BumpMap");
+                            if (mr != null && m.HasProperty("metallicRoughnessTexture")) { m.SetTexture("metallicRoughnessTexture", mr); Put(m, 1f, "roughnessFactor"); Put(m, 1f, "metallicFactor"); }
+                            if (em != null) Put(m, em, "emissiveTexture", "_EmissionMap");
+                        }
+                        made[mats[i]] = m;
+                    }
+                    mats[i] = m; changed = true;
+                }
+                if (changed) { r.sharedMaterials = mats; n++; }
             }
             return n;
         }

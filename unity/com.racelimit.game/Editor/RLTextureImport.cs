@@ -19,7 +19,9 @@ namespace RaceLimit.EditorTools
             }
             if (!path.Contains("/RL_HD/")) return;
             var ti = (TextureImporter)assetImporter;
-            if (assetPath.EndsWith("_n.png")) ti.textureType = TextureImporterType.NormalMap;
+            // (*_n and *_dn: relief; *_d: the close-up's light and dark, half grey meaning no change, and *_m: roughness and metal: numbers, not colours)
+            if (assetPath.EndsWith("_n.png") || assetPath.EndsWith("_n.jpg") || assetPath.EndsWith("_dn.jpg")) ti.textureType = TextureImporterType.NormalMap;
+            if (assetPath.EndsWith("_d.jpg") || assetPath.EndsWith("_m.jpg")) ti.sRGBTexture = false;
             ti.wrapMode = TextureWrapMode.Repeat; ti.anisoLevel = 8; ti.mipmapEnabled = true; ti.maxTextureSize = 2048;
             ti.textureCompression = TextureImporterCompression.CompressedHQ;
         }

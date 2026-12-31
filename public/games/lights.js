@@ -1,7 +1,7 @@
 // Lights Out: five red lights come on one a second, hold for a random moment, then go out.
 // React as fast as you can. Too early is a jump start.
-import { load, save } from "./common.js?v=my5xj1d1";
-import { sfx } from "./sfx.js?v=my5xj1d1";
+import { load, save } from "./common.js?v=myazury0";
+import { sfx } from "./sfx.js?v=myazury0";
 
 const VERDICTS = [
   [150, "Lightning! That's F1 level — or a very good guess", "good"],

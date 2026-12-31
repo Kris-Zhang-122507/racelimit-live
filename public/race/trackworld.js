@@ -18,20 +18,27 @@ export const FACADES = {
   brick: { bg: "#8E5A45", win: (g, x, y) => { g.fillStyle = "#2E3440"; g.fillRect(x + 3, y + 6, 10, 15); g.fillStyle = "#C9B79F"; g.fillRect(x + 2, y + 21, 12, 2); }, dx: 21, dy: 32 },
   metal: { bg: "#C3C8CE", win: (g, x, y) => { if (rnd() < 0.25) { g.fillStyle = "#56606E"; g.fillRect(x, y + 8, 18, 8); } g.fillStyle = "rgba(0,0,0,.08)"; g.fillRect(x + 19, y, 2, 32); }, dx: 21, dy: 32 },
 };
+// (each style in a few versions, so a street doesn't repeat; Unity puts its own detailed fronts on them by name: RLLook.Facades)
+export const FACADE_KINDS = { glass: 2, office: 2, flats: 3, brick: 2, metal: 1 };
+const FACADE_BG = { flats1: "#E6E4DF", flats2: "#D9C2AC", brick1: "#6E4438", glass1: "#46525F", office1: "#D5D8DB" };
 export function facadeMaterials({ tex, canvas, isNight, dusk }) {
-  const facTex = (k, lit) => tex(canvas(256, 512, (g, w, h) => {
-    const F = FACADES[k]; g.fillStyle = lit ? "#000" : F.bg; g.fillRect(0, 0, w, h);
+  // 24 m × 24 m: 8 floors
+  const facTex = (k, v, lit) => tex(canvas(256, 256, (g, w, h) => {
+    const F = FACADES[k], bg = FACADE_BG[k + v] ?? F.bg; g.fillStyle = lit ? "#000" : bg; g.fillRect(0, 0, w, h);
     if (!lit && k === "brick") for (let y = 0; y < h; y += 6) for (let x = (y / 6) % 2 ? 0 : 6; x < w; x += 12) { g.fillStyle = `rgba(0,0,0,${0.05 + rnd() * 0.1})`; g.fillRect(x, y, 11, 5); }
     for (let y = 8; y < h; y += F.dy) for (let x = 6; x < w - 8; x += F.dx) {
       if (lit) { if (k !== "metal" && rnd() < (k === "glass" ? 0.4 : 0.5)) { g.fillStyle = k === "glass" ? `rgba(200,225,255,${0.6 + rnd() * 0.4})` : `rgba(255,${200 + rnd() * 40},${120 + rnd() * 60},1)`; g.fillRect(x + 1, y + 1, F.dx - 8, 18); } }
       else F.win(g, x, y);
     }
-    if (!lit) { g.fillStyle = F.bg; g.fillRect(w - 4, h - 4, 4, 4); } // (the corner the roofs use: plain)
+    if (!lit) { g.fillStyle = bg; g.fillRect(w - 4, h - 4, 4, 4); } // (the corner the made-up buildings' roofs use: plain)
   }));
-  const mats = {};
-  for (const k of Object.keys(FACADES)) {
-    const day = facTex(k, false), nightT = isNight || dusk ? facTex(k, true) : null;
-    mats[k] = new THREE.MeshStandardMaterial({ map: day, vertexColors: true, color: isNight ? 0x3A3F48 : 0xFFFFFF, roughness: k === "glass" ? 0.25 : 0.75, metalness: k === "glass" ? 0.5 : k === "metal" ? 0.3 : 0.05, emissiveMap: nightT, emissive: nightT ? 0xFFFFFF : 0x000000, emissiveIntensity: isNight ? 1.5 : nightT ? 0.45 : 0 });
+  // (a flat relief map and an even roughness map, tiny: they're there so Unity's importer gives the material places for both)
+  const flatN = tex(canvas(4, 4, (g) => { g.fillStyle = "rgb(128,128,255)"; g.fillRect(0, 0, 4, 4); }), false), mats = {};
+  for (const k of Object.keys(FACADES)) for (let v = 0; v < FACADE_KINDS[k]; v++) {
+    const day = facTex(k, v, false), nightT = isNight || dusk ? facTex(k, v, true) : null, rough = k === "glass" ? 0.25 : 0.75, metal = k === "glass" ? 0.5 : k === "metal" ? 0.3 : 0.05;
+    const flatM = tex(canvas(4, 4, (g) => { g.fillStyle = "#FFFFFF"; g.fillRect(0, 0, 4, 4); }), false);
+    const m = new THREE.MeshStandardMaterial({ map: day, normalMap: flatN, roughnessMap: flatM, metalnessMap: flatM, vertexColors: true, color: isNight ? 0x3A3F48 : 0xFFFFFF, roughness: rough, metalness: metal, emissiveMap: nightT, emissive: nightT ? 0xFFFFFF : 0x000000, emissiveIntensity: isNight ? 1.5 : nightT ? 0.45 : 0 });
+    m.name = "rl_facade_" + k + v; mats[k + v] = m;
   }
   return mats;
 }
@@ -105,6 +112,8 @@ export function buildMap(ctx) {
     return ["office", "flats", "brick", "office", "flats"][Math.floor(hash(x, z) * 5)];
   };
   const city = tr.cfg.scenery === "city";
+  { const rt = tex(canvas(128, 128, (g, w, h) => { g.fillStyle = "#77767A"; g.fillRect(0, 0, w, h); for (let i = 0; i < 1500; i++) { g.fillStyle = `rgba(${rnd() < 0.5 ? "0,0,0" : "255,255,255"},${rnd() * 0.08})`; g.fillRect(rnd() * w, rnd() * h, 2, 2); } }));
+    mats.roof = new THREE.MeshStandardMaterial({ map: rt, vertexColors: true, color: isNight ? 0x3A3F48 : 0xFFFFFF, roughness: 0.95 }); mats.roof.name = "rl_roof"; }
   const parts = new Map(); // style → list of {pos, nor, uv, col}
   const get = (k) => { if (!parts.has(k)) parts.set(k, []); return parts.get(k); };
   const bd = [];
@@ -114,6 +123,15 @@ export function buildMap(ctx) {
     const [cx, cz] = centroid(P), ar = area(P);
     // never on the pits, the garages, the stands or the pit road
     if (inKeepOut(cx, cz, 2) || P.some(([x, z]) => inKeepOut(x, z, 1) || !clearOfPit(x, z, 2))) continue;
+    // nor on the track, its run-off or the pit lane anywhere along its walls, or with any of them passing through it (only the
+    // corners were looked at, so a long building could cross the road, and one stood in the run-off at La Source). A
+    // building over a tunnel, or raised on stilts, stays.
+    if (!b.tun && !(b.mh > 4)) {
+      let bad = false;
+      for (let i = 0; i < P.length && !bad; i++) { const [x0, z0] = P[i], [x1, z1] = P[(i + 1) % P.length], n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 1.5)); for (let k = 0; k < n && !bad; k++) if (!ctx.clearOfTrack(x0 + ((x1 - x0) * k) / n, z0 + ((z1 - z0) * k) / n, 0.7)) bad = true; }
+      if (!bad) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of P) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } for (let i = 0; i < N && !bad; i += 3) if (X[i] > x0 && X[i] < x1 && Z[i] > z0 && Z[i] < z1 && !tr.tunnel?.[i] && pointInPoly(X[i], Z[i], P)) bad = true; }
+      if (bad) { (tr.dropped ??= []).push([Math.round(cx), Math.round(cz), Math.round(ar)]); continue; }
+    }
     let h = b.h ?? TYPE_H[b.b] ?? (ar < 80 ? 5 : ar < 300 ? (city ? 14 : 8) : city ? 22 : 11);
     if (!b.h) h *= 0.8 + hash(cx, cz) * 0.45;
     let base = Math.min(...P.map(([x, z]) => groundAt(x, z).h)) - 0.2;
@@ -121,29 +139,40 @@ export function buildMap(ctx) {
     if (b.tun) { let bi = 0, bdd = Infinity; for (let i = 0; i < N; i += 2) { const d = (X[i] - cx) ** 2 + (Z[i] - cz) ** 2; if (d < bdd) { bdd = d; bi = i; } } base = Math.max(base, Y[bi] + 7.6); }
     const slab = b.b === "roof" || b.b === "carport";
     const bottom = slab ? base + Math.max(2.8, h - 1) : base - 3, top = base + h;
-    const style = STYLE(b, h, cx, cz), L = get(Math.floor(cx / 450) * 10007 + Math.floor(cz / 450) + "|" + style);
+    const st0 = STYLE(b, h, cx, cz), style = st0 + Math.floor(hash(cx * 1.7, cz * 2.3) * FACADE_KINDS[st0]), L = get(Math.floor(cx / 450) * 10007 + Math.floor(cz / 450) + "|" + style);
     // tint: the map's colour if it has one, otherwise a little variety
     const tint = new THREE.Color(1, 1, 1); if (b.c) { try { tint.set(b.c); tint.lerp(new THREE.Color(1, 1, 1), 0.35); } catch {} } else tint.setHSL(0.08 + hash(cz, cx) * 0.5, 0.06 + hash(cx * 3, cz) * 0.1, 0.8 + hash(cx, cz * 7) * 0.18);
     // make the outline counter-clockwise seen from above, so the walls face out
     let sa = 0; for (let i = 0, j = P.length - 1; i < P.length; j = i++) sa += (P[j][0] - P[i][0]) * (P[j][1] + P[i][1]);
     if (sa > 0) P = P.slice().reverse();
-    const pos = [], nor = [], uv = [], col = []; let u = 0;
+    const pos = [], nor = [], uv = [], col = []; let u = 3 * Math.floor(hash(cx * 5.1, cz) * 8); const v0 = 3 * Math.floor(hash(cx, cz * 3.7) * 8); // (each starts at another window of the pattern)
+    const roofL = get(Math.floor(cx / 450) * 10007 + Math.floor(cz / 450) + "|roof"), rp = [], rn = [], ru = [], rc = [];
     for (let i = 0; i < P.length; i++) {
       const [x0, z0] = P[i], [x1, z1] = P[(i + 1) % P.length], dx = x1 - x0, dz = z1 - z0, L2 = Math.hypot(dx, dz); if (L2 < 0.05) continue;
       let nx = -dz / L2, nz = dx / L2; if (pointInPoly((x0 + x1) / 2 + nx * 0.2, (z0 + z1) / 2 + nz * 0.2, P)) { nx = -nx; nz = -nz; }
       const quad = [[x0, bottom, z0, u, 0], [x1, bottom, z1, u + L2, 0], [x1, top, z1, u + L2, top - bottom], [x0, top, z0, u, top - bottom]];
       // two triangles, wound to face (nx, nz)
       const ex = x1 - x0, ez = z1 - z0, cxn = -ez * (top - bottom), czn = ex * (top - bottom), ok = cxn * nx + czn * nz > 0;
-      for (const t of ok ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { const q = quad[t]; pos.push(q[0], q[1], q[2]); nor.push(nx, 0, nz); uv.push(q[3] / 24, (q[4] + (bottom - base)) / 48); col.push(tint.r, tint.g, tint.b); }
+      for (const t of ok ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { const q = quad[t]; pos.push(q[0], q[1], q[2]); nor.push(nx, 0, nz); uv.push(q[3] / 24, (q[4] + (bottom - base) + v0) / 24); col.push(tint.r, tint.g, tint.b); }
       u += L2;
     }
     // the roof (and, for a canopy, its underside)
     const tri = THREE.ShapeUtils.triangulateShape(P.map(([x, z]) => new THREE.Vector2(x, z)), []);
     for (const [a, b2, c] of tri) {
       const A = P[a], B = P[b2], Cc = P[c], up = (B[0] - A[0]) * (Cc[1] - A[1]) - (B[1] - A[1]) * (Cc[0] - A[0]) < 0; // (y-up normal when the 2D cross product in x/z is negative)
-      for (const q of up ? [A, B, Cc] : [A, Cc, B]) { pos.push(q[0], top, q[1]); nor.push(0, 1, 0); uv.push(0.995, 0.995); col.push(0.42, 0.43, 0.45); }
-      if (slab) for (const q of up ? [A, Cc, B] : [A, B, Cc]) { pos.push(q[0], bottom, q[1]); nor.push(0, -1, 0); uv.push(0.995, 0.995); col.push(0.5, 0.5, 0.52); }
+      for (const q of up ? [A, B, Cc] : [A, Cc, B]) { rp.push(q[0], top, q[1]); rn.push(0, 1, 0); ru.push(q[0] / 24, q[1] / 24); rc.push(tint.r, tint.g, tint.b); }
+      if (slab) for (const q of up ? [A, Cc, B] : [A, B, Cc]) { rp.push(q[0], bottom, q[1]); rn.push(0, -1, 0); ru.push(q[0] / 24, q[1] / 24); rc.push(0.8, 0.8, 0.82); }
     }
+    // a low wall round the edge of a flat roof
+    if (!slab && ar > 60) for (let i = 0; i < P.length; i++) {
+      const [x0, z0] = P[i], [x1, z1] = P[(i + 1) % P.length], dx = x1 - x0, dz = z1 - z0, L2 = Math.hypot(dx, dz); if (L2 < 0.4) continue;
+      let nx = -dz / L2, nz = dx / L2; if (pointInPoly((x0 + x1) / 2 + nx * 0.2, (z0 + z1) / 2 + nz * 0.2, P)) { nx = -nx; nz = -nz; }
+      const ph = 0.9, t = 0.35, a = [x0, z0], b2 = [x1, z1], ai = [x0 - nx * t, z0 - nz * t], bi = [x1 - nx * t, z1 - nz * t];
+      const face = (A, B, y0, y1, n3) => { const ok = (-(B[1] - A[1]) * n3[0] + (B[0] - A[0]) * n3[2]) > 0; const q = [[A[0], y0, A[1]], [B[0], y0, B[1]], [B[0], y1, B[1]], [A[0], y1, A[1]]]; for (const w of ok ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { rp.push(...q[w]); rn.push(...n3); ru.push((q[w][0] + q[w][2]) / 24, q[w][1] / 24); rc.push(tint.r * 1.02, tint.g * 1.02, tint.b * 1.02); } };
+      face(a, b2, top, top + ph, [nx, 0, nz]); face(ai, bi, top, top + ph, [-nx, 0, -nz]);
+      const q = [a, b2, bi, ai], cr = (q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[1][1] - q[0][1]) * (q[2][0] - q[0][0]) < 0; for (const w of cr ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { rp.push(q[w][0], top + ph, q[w][1]); rn.push(0, 1, 0); ru.push(q[w][0] / 24, q[w][1] / 24); rc.push(1, 1, 1); }
+    }
+    roofL.push({ pos: rp, nor: rn, uv: ru, col: rc });
     L.push({ pos, nor, uv, col }); nB++;
     block(cx, cz, Math.sqrt(ar / Math.PI) + 2); bd.push([cx, cz]);
   }
@@ -279,8 +308,16 @@ export function buildMap(ctx) {
     const foot = ["footway", "path", "steps", "cycleway", "pedestrian", "bridleway"].includes(c.k); if (!foot) continue; // (roads are drawn above)
     const w = 3, y = Y[c.i] + 6.2, t = 0.6;
     // the deck as a box ribbon along the road, only over the circuit (and a little beyond its barriers)
-    const keep = c.p.filter(([x, z]) => { let bd2 = Infinity, bi = 0; for (let i = 0; i < N; i += 2) { const d = (X[i] - x) ** 2 + (Z[i] - z) ** 2; if (d < bd2) { bd2 = d; bi = i; } } return Math.sqrt(bd2) < Math.max(W[0][bi], W[1][bi]) + 10; });
+    const dense = []; for (let k = 0; k < c.p.length - 1; k++) { const [x0, z0] = c.p[k], [x1, z1] = c.p[k + 1], n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 3)); for (let j = 0; j < n; j++) dense.push([x0 + ((x1 - x0) * j) / n, z0 + ((z1 - z0) * j) / n]); } dense.push(c.p[c.p.length - 1]);
+    const keep = dense.filter(([x, z]) => { let bd2 = Infinity, bi = 0; for (let i = 0; i < N; i += 2) { const d = (X[i] - x) ** 2 + (Z[i] - z) ** 2; if (d < bd2) { bd2 = d; bi = i; } } return Math.sqrt(bd2) < Math.max(W[0][bi], W[1][bi]) + 10; });
     if (keep.length < 2) continue;
+    // (the map's path can stop at the edge of the road, or in the pit lane, and that's where the pillar stood: Monza, Las
+    // Vegas, Madrid. The bridge carries on straight until its pillar is clear of both.)
+    for (const first of [true, false]) {
+      const e = first ? keep[0] : keep[keep.length - 1], f = first ? keep[Math.min(2, keep.length - 1)] : keep[Math.max(0, keep.length - 3)], L = Math.hypot(e[0] - f[0], e[1] - f[1]) || 1, ux = (e[0] - f[0]) / L, uz = (e[1] - f[1]) / L;
+      let t = 0; while (t < 60 && !ctx.clearOfTrack(e[0] + ux * t, e[1] + uz * t, 1.6)) t += 1;
+      if (t > 0 && t < 60) { const q = [e[0] + ux * t, e[1] + uz * t]; if (first) keep.unshift(q); else keep.push(q); }
+    }
     const pos = []; const quad = (a, b, c2, d) => pos.push(...a, ...b, ...c2, ...a, ...c2, ...d);
     for (let k = 0; k < keep.length - 1; k++) {
       const [x0, z0] = keep[k], [x1, z1] = keep[k + 1], L = Math.hypot(x1 - x0, z1 - z0) || 1, nx = (-(z1 - z0) / L) * (w / 2), nz = ((x1 - x0) / L) * (w / 2);

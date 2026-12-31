@@ -4,10 +4,10 @@
 // start gantry and brake boards. Everything is generated, nothing is downloaded.
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { addProps } from "./trackprops.js?v=my5xj1d1";
-import { pitKit, pitBuilding, pitStand, heap } from "./pits.js?v=my5xj1d1";
-import { TEAMS } from "./car.js?v=my5xj1d1";
-import { prepareMap, settleWater, buildMap } from "./trackworld.js?v=my5xj1d1";
+import { addProps } from "./trackprops.js?v=myazury0";
+import { pitKit, pitBuilding, pitStand, heap } from "./pits.js?v=myazury0";
+import { TEAMS } from "./car.js?v=myazury0";
+import { prepareMap, settleWater, buildMap } from "./trackworld.js?v=myazury0";
 
 const smoothstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -27,7 +27,8 @@ function textures() {
   const grass = tex(canvas(256, 256, (g, w, h) => { const img = g.createImageData(w, h); for (let i = 0; i < w * h; i++) { const y = Math.floor(i / w), stripe = Math.floor(y / 64) % 2 ? 3 : -2, n = (grassH[i] - 0.5) * 22; img.data[i * 4] = 60 + n * 0.6 + stripe * 0.5; img.data[i * 4 + 1] = 106 + n + stripe; img.data[i * 4 + 2] = 46 + n * 0.4; img.data[i * 4 + 3] = 255; } g.putImageData(img, 0, 0); }));
   const grassN = tex(normalFrom(grassH, 256, 256, 2.5), false);
   const runoff = tex(canvas(256, 256, (g, w, h) => { const img = g.createImageData(w, h); for (let i = 0; i < w * h; i++) { const v = (Math.random() - 0.5) * 16 + agg[i] * 22; img.data[i * 4] = 64 + v; img.data[i * 4 + 1] = 76 + v; img.data[i * 4 + 2] = 88 + v; img.data[i * 4 + 3] = 255; } g.putImageData(img, 0, 0); }));
-  const fence = tex(canvas(64, 64, (g) => { g.strokeStyle = "rgba(170,175,180,1)"; g.lineWidth = 2; for (let k = -64; k < 128; k += 16) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + 64, 64); g.stroke(); g.beginPath(); g.moveTo(k + 64, 0); g.lineTo(k, 64); g.stroke(); } }));
+  // (catch fencing: a fine mesh of wire on steel cables, 3 m of it; it used to be drawn with half-metre holes)
+  const fence = tex(canvas(512, 512, (g) => { g.strokeStyle = "rgba(168,173,179,1)"; g.lineWidth = 3.4; for (let k = -512; k < 1024; k += 32) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + 512, 512); g.stroke(); g.beginPath(); g.moveTo(k + 512, 0); g.lineTo(k, 512); g.stroke(); } g.fillStyle = "rgba(146,151,157,1)"; for (const x of [2, 172, 342]) g.fillRect(x, 0, 7, 512); }));
   const needle = tex(canvas(128, 128, (g, w, h) => { g.fillStyle = "#2E4A26"; g.fillRect(0, 0, w, h); for (let i = 0; i < 1600; i++) { const x = Math.random() * w, y = Math.random() * h, l = 3 + Math.random() * 7, v = 30 + Math.random() * 60; g.strokeStyle = `rgb(${v * 0.55},${v + 20},${v * 0.45})`; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (Math.random() - 0.5) * 3, y + l); g.stroke(); } }));
   // one row of a grandstand seen from the track: seats, and people in them (about 2/3 full)
   const crowd = tex(canvas(1024, 64, (g, w, h) => {
@@ -67,7 +68,7 @@ function textures() {
 
 // (materials the Unity export classifies by name: rl_ground_* get colliders and a surface type)
 const named = (n, m) => { m.name = n; return m; };
-export function buildCircuit(tr, scene, { profile, team } = {}) {
+export function buildCircuit(tr, scene, { profile, team, line } = {}) {
   const T = textures(), { N, X, Y, Z, LX, LZ, TX, TZ, dist, kerb } = tr, half = tr.half;
   const at = tr.wrap, W = tr.wall, WT = tr.wallType, pit = tr.pit;
   const sideK = (s) => (s > 0 ? 0 : 1); // +1 = left → wall[0], −1 = right → wall[1]
@@ -77,13 +78,17 @@ export function buildCircuit(tr, scene, { profile, team } = {}) {
   // so two run-offs never lie over each other at different heights (in Unity the wheels ride the higher one: steps of up
   // to 65 cm at La Source) and they meet without a step. (A leg more than 5 m above or below is another level — a
   // bridge — and is left alone.)
+  // (how far past the barrier's face the ground carries on: under a wall's foot, and under all of a Tecpro barrier, whose
+  // rows squash up to 2 m deep. It stopped 60 cm in, so a car that went in dropped its front wheels 45 cm, and was thrown
+  // up as it came back out.)
+  const under = [0, 1].map((k) => Float32Array.from({ length: N }, (_, i) => { let v = 0.6; for (let d = -3; d <= 3; d++) if (WT[k][at(i + d)] === 1) v = 2.6; return v; }));
   const PR = tr.pitRoad, REACH = [new Float32Array(N), new Float32Array(N)], MEET = [new Float32Array(N).fill(NaN), new Float32Array(N).fill(NaN)];
   for (const s of [1, -1]) {
     const k = s > 0 ? 0 : 1;
     for (let i = 0; i < N; i++) {
       // (on the inside of a tight corner, no further than 85% of its radius: beyond that the rows of run-off cross over each other)
       let kk = 0; for (let w = -6; w <= 6; w++) { const q = tr.K[at(i + w)]; if ((k === 1 && q > 0) || (k === 0 && q < 0)) kk = Math.max(kk, Math.abs(q)); }
-      const lim = Math.min(W[k][i] + 0.6, kk > 0 ? Math.max(half + 1, 0.85 / kk) : Infinity); REACH[k][i] = lim;
+      const lim = Math.min(W[k][i] + under[k][i], kk > 0 ? Math.max(half + 1, 0.85 / kk) : Infinity); REACH[k][i] = lim;
       const pr = PR && PR.fromMain ? PR.fromMain[i] : -1;
       for (let o = half + 1; o <= lim + 0.01; o += 0.5) {
         const x = X[i] + LX[i] * s * o, z = Z[i] + LZ[i] * s * o;
@@ -181,6 +186,29 @@ export function buildCircuit(tr, scene, { profile, team } = {}) {
     for (let p = 0; p < 20; p++) { const i = at(-14 - p * 8), o = (p % 2 ? -1 : 1) * half * 0.45; const m = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.18), box); m.rotation.set(-Math.PI / 2, 0, Math.atan2(TX[i], TZ[i])); m.position.set(X[i] + LX[i] * o, Y[i] + 0.055, Z[i] + LZ[i] * o); group.add(m); }
   }
 
+  // ---------- the racing line, dark with rubber: a soft-edged strip along the line the quick cars take, darkest where they
+  // brake and turn, with the tyres' own streaks in it ----------
+  if (line && profile) {
+    const rt = tex(canvas(128, 1024, (g, w, h) => {
+      const img = g.createImageData(w, h), st = Float32Array.from({ length: w }, (_, x) => 0.72 + 0.28 * Math.sin(x * 1.7) * Math.sin(x * 0.53 + 1) + (Math.random() - 0.5) * 0.35);
+      for (let x = 0; x < w; x++) { const u = Math.abs(x / (w - 1) * 2 - 1), body = 1 - smoothstep(0.35, 1, u), wheel = Math.exp(-(((u - 0.52) / 0.13) ** 2)) * 0.45, a0 = Math.min(1, body * 0.75 + wheel) * st[x] * (1 - smoothstep(0.86, 1, u));
+        for (let y = 0; y < h; y++) { const i = (y * w + x) * 4, wob = 0.86 + 0.14 * Math.sin((y / h) * Math.PI * 4 + x * 0.21) + (Math.random() - 0.5) * 0.16; img.data[i] = 13; img.data[i + 1] = 13; img.data[i + 2] = 15; img.data[i + 3] = Math.max(0, Math.min(255, 255 * a0 * wob)); } }
+      g.putImageData(img, 0, 0);
+    }));
+    const m = named("rl_rubber", new THREE.MeshStandardMaterial({ map: rt, transparent: true, depthWrite: false, vertexColors: true, roughness: 0.72, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+    const camber = (o) => { const a = Math.min(half + 0.6, Math.abs(o)); return a < half / 2 ? 0.05 - (0.015 * a) / (half / 2) : 0.035 * (1 - (a - half / 2) / (half / 2 + 0.6)); };
+    // how much rubber: a little everywhere, more the harder they brake or turn, eased along the lap
+    const amt = new Float32Array(N); for (let i = 0; i < N; i++) { const brake = Math.max(0, (profile[i] ** 2 - profile[at(i + 6)] ** 2) / 12) / 35, turn = Math.abs(line.K[i]) * profile[i] ** 2 / 38; amt[i] = Math.min(1, 0.34 + 0.55 * Math.min(1, brake) + 0.42 * Math.min(1, turn)); }
+    { const c = Float32Array.from(amt); let a = 0; for (let d = -18; d <= 18; d++) a += c[at(d)]; for (let i = 0; i < N; i++) { amt[i] = a / 37; a += c[at(i + 19)] - c[at(i - 18)]; } }
+    const P = 300; for (let a = 0; a < N; a += P) { // (in pieces, so only what's in view is drawn)
+      const b = Math.min(N, a + P), pos = [], nor = [], uv = [], colR = [], idx = [], M = 9;
+      for (let k = a; k <= b; k++) { const i = at(k), wd = 1.55 + 0.5 * amt[i], lt = lit ? lightAt(X[i], Z[i]) : 1; for (let q = 0; q < M; q++) { const u = q / (M - 1), o = Math.max(-half - 0.3, Math.min(half + 0.3, line.off[i] + (u * 2 - 1) * wd)); pos.push(X[i] + LX[i] * o, hAt(i, o) + camber(o) + 0.008, Z[i] + LZ[i] * o); nor.push(0, 1, 0); uv.push(u, dist[i] / 14 + (k >= N ? tr.len / 14 : 0)); colR.push(lt, lt, lt, amt[i]); } }
+      for (let k = 0; k < b - a; k++) for (let q = 0; q < M - 1; q++) { const o = k * M + q; idx.push(o, o + M, o + 1, o + 1, o + M, o + M + 1); }
+      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute("color", new THREE.Float32BufferAttribute(colR, 4)); g.setIndex(idx);
+      const r = new THREE.Mesh(g, m); r.receiveShadow = true; r.renderOrder = 1; group.add(r);
+    }
+  }
+
   // ---------- kerbs ----------
   const kerbMat = named("rl_ground_kerb", new THREE.MeshStandardMaterial({ map: T.kerb, roughness: 0.55 }));
   const kerbProf = (side) => { const pts = []; for (let k = 0; k <= 6; k++) { const u = k / 6; pts.push([side * (half - 0.05 + u * 1.55), 0.008 + 0.07 * Math.sin(Math.min(1, u * 1.15) * Math.PI / 2) ** 0.8 - (u > 0.9 ? (u - 0.9) * 0.6 : 0)]); } return side > 0 ? pts : pts.reverse(); };
@@ -204,11 +232,11 @@ export function buildCircuit(tr, scene, { profile, team } = {}) {
     // last metre, which left holes a car dropped through — onto Unity's safety ground, 33 cm down)
     for (const [a, b] of runs((i) => ap(i) > 0.05 && SF?.[k][i] !== 3, 2)) strip(a - 1, b + 1, (i) => sided(s, [[e0, -0.005], [e0 + Math.max(0.01, ap(i)), -0.008]]), apronMat, { vScale: 8, hf: rAt });
     for (let code = 0; code < 4; code++) {
-      const h = code === 2 ? -0.06 : -0.02, end = (i) => Math.max(e0 + ap(i) + 0.15, Math.min(RC[i], es(i) > e0 + ap(i) + 0.5 ? es(i) : es(i) ? e0 + ap(i) + 0.5 : W[k][i] + 0.6));
+      const h = code === 2 ? -0.06 : -0.02, end = (i) => Math.max(e0 + ap(i) + 0.15, Math.min(RC[i], es(i) > e0 + ap(i) + 0.5 ? es(i) : es(i) ? e0 + ap(i) + 0.5 : W[k][i] + under[k][i]));
       const prof = (i) => sided(s, [[e0 + ap(i), code === 2 ? -0.01 : -0.008], [Math.min(end(i) - 0.05, e0 + ap(i) + (code === 2 ? 0.35 : 0.01)), h], [end(i), h - 0.01]]);
       for (const [a, b] of runs((i) => (SF ? SF[k][i] : WT[k][i] === 3 ? 3 : WT[k][i] === 0 ? 0 : 1) === code, 2)) strip(a - 1, b + 1, prof, SURF_MAT[code], { vScale: code === 0 ? 8 : code === 2 ? 5 : 12, uScale: code === 0 ? 3 : code === 2 ? 2 : 1, hf: rAt });
     }
-    if (ESC) for (const [a, b] of runs((i) => es(i) > 0, 4)) strip(a - 1, b + 1, (i) => { const e1 = Math.min(RC[i] - 0.2, Math.max(es(i), e0 + ap(i) + 0.5)); return sided(s, [[e1, -0.012], [Math.max(e1 + 0.1, Math.min(RC[i], W[k][i] + 0.6)), -0.022]]); }, escMat, { vScale: 10, hf: rAt });
+    if (ESC) for (const [a, b] of runs((i) => es(i) > 0, 4)) strip(a - 1, b + 1, (i) => { const e1 = Math.min(RC[i] - 0.2, Math.max(es(i), e0 + ap(i) + 0.5)); return sided(s, [[e1, -0.012], [Math.max(e1 + 0.1, Math.min(RC[i], W[k][i] + under[k][i])), -0.022]]); }, escMat, { vScale: 10, hf: rAt });
   }
 
   // ---------- barriers ----------
@@ -296,7 +324,7 @@ export function buildCircuit(tr, scene, { profile, team } = {}) {
       mesh.receiveShadow = true; group.add(mesh, spacers); tec.chunks.push(ch);
     }
     // concrete wall behind the rows
-    const conc = new THREE.MeshStandardMaterial({ map: T.concrete, roughness: 0.85, side: THREE.DoubleSide });
+    const conc = named("rl_concrete", new THREE.MeshStandardMaterial({ map: T.concrete, roughness: 0.85, side: THREE.DoubleSide }));
     for (const s of [1, -1]) { const k = sideK(s); for (const [a, b] of runs((i) => WT[k][i] === 1, 2)) strip(a, b, (i) => sided(s, [[W[k][i] + tecBack(k, i) + 0.06, 0], [W[k][i] + tecBack(k, i) + 0.06, 1.3], [W[k][i] + tecBack(k, i) + 0.36, 1.3]]), conc, { vScale: 4 }); }
     // the banner across the front row: made-up sponsors
     const sponsors = [["NORTHWIND", "#1D4E89", "#F2F4F7"], ["ARCLIGHT", "#F2F4F7", "#E2502B"], ["TIDELINE", "#0E7C7B", "#F2F4F7"], ["QUILLON", "#16181D", "#F5C518"], ["BLUEFERN", "#F2F4F7", "#2E7D4F"], ["RACELIMIT", "#16181D", "#FFA51F"]];
@@ -351,12 +379,12 @@ export function buildCircuit(tr, scene, { profile, team } = {}) {
   }
   // street circuits: concrete walls (painted, with the sponsor band) and a tall catch fence on top
   {
-    const sw = new THREE.MeshStandardMaterial({ map: T.concrete, color: 0xF0F1F3, roughness: 0.8, side: THREE.DoubleSide });
+    const sw = named("rl_concrete_wall", new THREE.MeshStandardMaterial({ map: T.concrete, color: 0xF0F1F3, roughness: 0.8, side: THREE.DoubleSide }));
     for (const s of [1, -1]) { const k = sideK(s); for (const [a, b] of runs((i) => WT[k][i] === 3, 2)) strip(a, b, (i) => sided(s, [[W[k][i], 0], [W[k][i], 1.05], [W[k][i] + 0.6, 1.05], [W[k][i] + 0.6, 0]]), sw, { vScale: 4 }); }
   }
   // catch fence behind every barrier (the pit wall has its own)
   {
-    const fenceMat = named("rl_fence", new THREE.MeshStandardMaterial({ map: T.fence, alphaTest: 0.45, side: THREE.DoubleSide, metalness: 0.6, roughness: 0.5 }));
+    const fenceMat = named("rl_fence", new THREE.MeshStandardMaterial({ map: T.fence, alphaTest: 0.3, side: THREE.DoubleSide, metalness: 0.6, roughness: 0.5 }));
     const posts = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.07, 4.2, 4, 1, true), new THREE.MeshStandardMaterial({ color: 0x8A9098, metalness: 0.8, roughness: 0.35 }), 6000); let np = 0;
     for (const s of [1, -1]) {
       const k = sideK(s);
@@ -391,7 +419,7 @@ export function buildCircuit(tr, scene, { profile, team } = {}) {
     };
     const order = (pts) => (pts[0][0] <= pts[pts.length - 1][0] ? pts : pts.slice().reverse()); // right to left, so faces point up
     const prunsP = (test) => { const out = []; let a = -1; for (let i = 0; i <= M; i++) { const ok = i < M && test(i); if (ok && a < 0) a = i; if (!ok && a >= 0) { if (i - a > 1) out.push([a, i - 1]); a = -1; } } return out; };
-    const conc = new THREE.MeshStandardMaterial({ map: T.concrete, roughness: 0.85, side: THREE.DoubleSide });
+    const conc = named("rl_concrete", new THREE.MeshStandardMaterial({ map: T.concrete, roughness: 0.85, side: THREE.DoubleSide }));
     // the teams, in the game's order; on the web your team gets the first garage (nearest the pit entry)
     const crews = TEAMS.map((t) => ({ team: t.team, body: t.body, accent: t.accent })); if (team && team.team !== crews[0].team) { const k = crews.findIndex((t) => t.team === team.team); if (k > 0) [crews[0], crews[k]] = [crews[k], crews[0]]; }
     const SP = [["NORTHWIND", "#1D4E89", "#F2F4F7"], ["ARCLIGHT", "#F2F4F7", "#E2502B"], ["TIDELINE", "#0E7C7B", "#F2F4F7"], ["QUILLON", "#16181D", "#F5C518"], ["BLUEFERN", "#F2F4F7", "#2E7D4F"], ["RACELIMIT", "#16181D", "#FFA51F"]];
@@ -407,7 +435,8 @@ export function buildCircuit(tr, scene, { profile, team } = {}) {
     pstrip(0, M - 1, (i) => order(garTrack ? [[ts * (tIn(i) + (inGar(i) ? 2.5 : 0)), 0.0], [-ts * gOut(i), 0.0]] : [[ts * tIn(i), 0.0], [-ts * (gOut(i) + (inGar(i) ? 5 : 0)), 0.0]]), asphaltMat, { vScale: 6, lift: 0.012 });
     // white lines: along the edge on the track side where they merge (you mustn't cross it), the fast
     // lane / working lane line by the garages, and the speed-limit lines across the lane
-    for (const [a, b] of prunsP((i) => !R.bar[i])) pstrip(a, b, (i) => order([[ts * (R.hw[i] + 0.05), 0.02], [ts * (R.hw[i] + 0.3), 0.02]]), lineMat, { lift: 0.012 });
+    const yellowM = new THREE.MeshStandardMaterial({ color: 0xE9B91E, roughness: 0.75 });
+    for (const [a, b] of prunsP((i) => !R.bar[i])) pstrip(a, b, (i) => order([[ts * (R.hw[i] + 0.05), 0.02], [ts * (R.hw[i] + 0.3), 0.02]]), tr.cfg.pitExitLine && R.dist[a] > R.limitTo ? yellowM : lineMat, { lift: 0.012 });
     const gIdx = []; for (let i = 0; i < M; i++) if (R.mj[i] >= R.garages[0] && R.mj[i] <= R.garages[1]) gIdx.push(i);
     if (gIdx.length) pstrip(gIdx[0], gIdx[gIdx.length - 1], order([[GS * (R.hw[gIdx[0]] - 0.05), 0.02], [GS * (R.hw[gIdx[0]] + 0.15), 0.02]]), lineMat, { lift: 0.012 });
     const limitLine = (d, label) => {
@@ -445,7 +474,7 @@ export function buildCircuit(tr, scene, { profile, team } = {}) {
     const teams = crews.map((t) => t.team), cols = crews.map((t) => t.body);
     const [g0, g1] = pit.garages, segLen = (g1 - g0) / 10;
     // (on the track side the garages are only as deep as the room between the track's barrier and the lane allows)
-    const depthAt = (pg) => (garTrack ? Math.max(7, Math.min(18, R.off[pg] - gDoor(pg) - (W[pit.k][at(Math.round(R.mj[pg]))] + 1.2))) : 18), depth = 18;
+    const depthAt = (pg) => (garTrack ? Math.max(7, Math.min(18, R.off[pg] - gDoor(pg) - (W[pit.k][at(Math.round(R.mj[pg]))] + 1.8))) : 18), depth = 18;
     pitInfo.garageRow = { at: [], out: [], depth, cols, len: g1 - g0, trackSide: garTrack };
     const pitAt = (j) => { let pi = 0, bd = Infinity; for (let n = 0; n < M; n++) { const q2 = Math.abs(R.mj[n] - j); if (q2 < bd) { bd = q2; pi = n; } } return pi; };
     // The pit building: one straight building for all ten teams, following the lane's slope end to end (pits.js).
@@ -456,7 +485,7 @@ export function buildCircuit(tr, scene, { profile, team } = {}) {
       const pm = pgs[5], zAxis = new THREE.Vector3(-GS * R.LX[pm], 0, -GS * R.LZ[pm]); zAxis.sub(xAxis.clone().multiplyScalar(zAxis.dot(xAxis))).normalize();
       const yAxis = new THREE.Vector3().crossVectors(zAxis, xAxis).normalize(); let dir = 1;
       if (yAxis.y < 0) { xAxis.negate(); yAxis.negate(); dir = -1; } // (keep it the right way up: then the row runs the other way along x)
-      const seg = span / 9, depth = Math.min(...pgs.map(depthAt));
+      const seg = span / 9, depth = Math.min(...pgs.map(depthAt), ...(garTrack ? [-16, 16].map((d) => depthAt(pitAt((d < 0 ? g0 : g1) + d))) : []));
       const g = pitBuilding(kit, { seg, depth, order: dir });
       for (let t = 0; t < 10; t++) { pitInfo.garageRow.at.push(pgs[t]); pitInfo.garageRow.out.push(gOut(pgs[t])); }
       const mid = A.clone().add(B).multiplyScalar(0.5);
@@ -547,7 +576,7 @@ export function buildCircuit(tr, scene, { profile, team } = {}) {
     for (let i = 0; i < pos.count; i++) { const x = pos.getX(i) + (minX + maxX) / 2, z = pos.getZ(i) + (minZ + maxZ) / 2, ix = Math.round((x - x0) / STEP), iz = Math.round((z - z0) / STEP), h = H[iz * (nx + 1) + ix]; pos.setY(i, h); uv.setXY(i, x / 5, z / 5); const v = (0.88 + Math.sin(x * 0.03) * Math.cos(z * 0.025) * 0.08 + (Math.random() - 0.5) * 0.05) * (lit ? lightAt(x, z) : 1); colA.push(v * 0.97, v, v * 0.92); }
     g.setAttribute("color", new THREE.Float32BufferAttribute(colA, 3)); g.computeVertexNormals();
     // (in a city the ground between the buildings is paved, not grass)
-    const m = new THREE.Mesh(g, named("rl_ground_terrain", new THREE.MeshStandardMaterial({ map: SC === "city" ? T.apron : sandy ? T.sand : T.grass, normalMap: SC === "city" ? T.asphaltN : sandy ? T.sandN : T.grassN, vertexColors: true, roughness: 1, color: SC === "city" ? 0xD8D6D0 : 0xFFFFFF })));
+    const m = new THREE.Mesh(g, named(SC === "city" ? "rl_ground_terrain_paved" : "rl_ground_terrain", new THREE.MeshStandardMaterial({ map: SC === "city" ? T.apron : sandy ? T.sand : T.grass, normalMap: SC === "city" ? T.asphaltN : sandy ? T.sandN : T.grassN, vertexColors: true, roughness: 1, color: SC === "city" ? 0xD8D6D0 : 0xFFFFFF })));
     m.position.set((minX + maxX) / 2, 0, (minZ + maxZ) / 2); m.receiveShadow = true; group.add(m);
     const skirt = new THREE.Mesh(new THREE.RingGeometry(Math.max(maxX - minX, maxZ - minZ) * 0.55, 9000, 64, 1), new THREE.MeshStandardMaterial({ color: sandy ? 0xB59A6E : 0x3E5A34, roughness: 1 }));
     skirt.rotation.x = -Math.PI / 2; skirt.position.set((minX + maxX) / 2, coarseAt((minX + maxX) / 2, (minZ + maxZ) / 2) - 6, (minZ + maxZ) / 2); group.add(skirt);
@@ -683,9 +712,12 @@ export function buildCircuit(tr, scene, { profile, team } = {}) {
 
   // ---------- start gantry with the five lights ----------
   {
-    const g = new THREE.Group(), w = half * 2 + 6, mat = new THREE.MeshStandardMaterial({ color: 0x1A1C22, metalness: 0.5, roughness: 0.4 });
-    for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.5, 7.5, 0.5), mat); p.position.set(s * w / 2, 3.75, 0); g.add(p); }
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(w, 1.0, 0.6), mat); beam.position.set(0, 7.2, 0); g.add(beam);
+    // (its legs behind the barrier on each side; beside the pits, on the pit wall. Three metres from the edge of the road,
+    // where they were, was in the pit lane at some circuits.)
+    const g8 = at(8), leg = (k) => (WT[k][g8] === 2 ? W[k][g8] + 0.25 : fo(k, g8) + 0.5), oL = leg(0), oR = leg(1);
+    const g = new THREE.Group(), w = oL + oR, mid = (oL - oR) / 2, mat = new THREE.MeshStandardMaterial({ color: 0x1A1C22, metalness: 0.5, roughness: 0.4 });
+    for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.5, 7.5, 0.5), mat); p.position.set(mid + s * w / 2, 3.75, 0); g.add(p); }
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(w, 1.0, 0.6), mat); beam.position.set(mid, 7.2, 0); g.add(beam);
     const lights = [];
     for (let k = 0; k < 5; k++) { const l = new THREE.Mesh(new THREE.CircleGeometry(0.2, 20), new THREE.MeshStandardMaterial({ color: 0x220000, emissive: 0xFF1A1A, emissiveIntensity: 0 })); l.position.set(-1.2 + k * 0.6, 7.2, -0.31); l.rotation.y = Math.PI; g.add(l); lights.push(l); }
     g.position.set(X[at(8)], Y[at(8)], Z[at(8)]); g.rotation.y = Math.atan2(TX[0], TZ[0]); group.add(g);
@@ -702,7 +734,7 @@ export function buildCircuit(tr, scene, { profile, team } = {}) {
         let j = i; while (profile[at(j + 1)] < profile[at(j)] && j - i < 600) j++;
         if (v0 - profile[at(j)] < 25) continue;
         const s = Math.sign(tr.K[at(j)]) > 0 ? 1 : -1; // on the outside of the approach
-        for (const d of [150, 100, 50]) { const kk = at(i + Math.max(0, (j - i) - d)), b = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.5, 0.08), mats[d]); const o = s * (half + 2.2); b.position.set(X[kk] + LX[kk] * o, hAt(kk, o) + 1.1, Z[kk] + LZ[kk] * o); b.rotation.y = Math.atan2(TX[kk], TZ[kk]) + Math.PI; group.add(b); }
+        for (const d of [150, 100, 50]) { const kk = at(i + Math.max(0, (j - i) - d)), b = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.5, 0.08), mats[d]); const o = s * (half + 2.2); if (!clearOfPit(X[kk] + LX[kk] * o, Z[kk] + LZ[kk] * o, 0.3)) continue; b.position.set(X[kk] + LX[kk] * o, hAt(kk, o) + 1.1, Z[kk] + LZ[kk] * o); b.rotation.y = Math.atan2(TX[kk], TZ[kk]) + Math.PI; group.add(b); }
         i = j;
       }
     }

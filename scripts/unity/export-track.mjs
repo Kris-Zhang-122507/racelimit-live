@@ -14,6 +14,8 @@ const id = process.argv[2] || "spa", BASE = process.env.BASE || "http://localhos
 const THREE_EX = process.env.THREE_EX; // folder holding three r160 examples/jsm (GLTFExporter.js and utils/)
 const b = await chromium.launch({ executablePath: process.env.CHROMIUM || "/opt/pw-browsers/chromium", args: ["--headless=new", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const p = await b.newPage({ viewport: { width: 800, height: 450 } });
+// (the same "random" speckles in the drawn textures every time, so a file only changes where the circuit did)
+await p.addInitScript(() => { let s = 20261231; Math.random = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; });
 p.on("pageerror", (e) => console.log("ERR", e.message));
 await p.route("**/vendor/three/addons/exporters/GLTFExporter.js", (r) => r.fulfill({ contentType: "text/javascript", body: readFileSync(THREE_EX + "/exporters/GLTFExporter.js") }));
 await p.route("**/vendor/three/addons/utils/BufferGeometryUtils.js", (r) => r.fulfill({ contentType: "text/javascript", body: readFileSync(THREE_EX + "/utils/BufferGeometryUtils.js") }));
@@ -164,7 +166,7 @@ const res = await p.evaluate(async () => {
   // ---- the track data ----
   // (flat arrays, so Unity's JsonUtility can read them)
   const A = (n, f) => Array.from({ length: n }, (_, i) => f(i));
-  const reachOf = (k, i) => Math.min(tr.reach ? tr.reach[k][i] : Infinity, Math.max(tr.half + 1, tr.wall[k][i] + 2)), gy = (i, o) => (tr.runoffY ? tr.runoffY(i, o) : tr.yAt(i, o));
+  const reachOf = (k, i) => Math.min(tr.reach ? tr.reach[k][i] : Infinity, Math.max(tr.half + 1, tr.wall[k][i] + 3)), gy = (i, o) => (tr.runoffY ? tr.runoffY(i, o) : tr.yAt(i, o));
   const pk = P ? A(Math.ceil(P.N / 2), (k) => k * 2) : [];
   const data = {
     trees: trees.map((t) => [t[0], r2(t[1]), r2(t[2]), r2(t[3]), r2(t[4]), r2(t[5]), r2(t[6]), r2(t[7])]).flat(),
@@ -189,7 +191,7 @@ const res = await p.evaluate(async () => {
     carEyeZ: Math.round(ck * 1000) / 1000, wheelRadius: 0.352,
     note: "x,y,z in three.js metres: Unity maps them with the RL_O/X/Y/Z markers in the .glb. wallL/wallR: barrier distance from the centre line.",
   };
-  return { glb: toB64(glb), car: toB64(carGlb), data: JSON.stringify(data), banner: bannerPng, info: { tris: (() => { let t = 0; G.traverse((o) => { if (o.isMesh) t += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); }); return Math.round(t); })(), dropped: drop.length } };
+  return { glb: toB64(glb), car: toB64(carGlb), data: JSON.stringify(data), banner: bannerPng, info: { gone: (window.__race.tr.dropped ?? []).length, tris: (() => { let t = 0; G.traverse((o) => { if (o.isMesh) t += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); }); return Math.round(t); })(), dropped: drop.length } };
 });
 const slug = JSON.parse(res.data).slug, dir = OUT + "Tracks/" + slug + "/";
 mkdirSync(dir, { recursive: true }); mkdirSync(OUT + "Cars", { recursive: true });

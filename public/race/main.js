@@ -1,15 +1,15 @@
 // RaceLimit Race — step 1: one car at Spa. Drive with the keyboard or a controller.
 import * as THREE from "three";
 import { Sky } from "three/addons/objects/Sky.js";
-import { CIRCUITS, buildTrack, speedProfile, racingLine } from "./trackdata.js?v=my5xj1d1";
-import { newCar, stepCar, resetCar, ENVELOPE, CAR, COMPOUNDS, fitTyres, TYRE_NAMES } from "./physics.js?v=my5xj1d1";
-import { buildCircuit } from "./trackmesh.js?v=my5xj1d1";
-import { createInput } from "./input.js?v=my5xj1d1";
-import { createHud } from "./hud.js?v=my5xj1d1";
-import { createEngineAudio } from "./audio.js?v=my5xj1d1";
-import { mergeCar } from "./optimize.js?v=my5xj1d1";
-import { sfx } from "../games/sfx.js?v=my5xj1d1";
-import { load, save } from "../games/common.js?v=my5xj1d1";
+import { CIRCUITS, buildTrack, speedProfile, racingLine } from "./trackdata.js?v=myazury0";
+import { newCar, stepCar, resetCar, ENVELOPE, CAR, COMPOUNDS, fitTyres, TYRE_NAMES } from "./physics.js?v=myazury0";
+import { buildCircuit } from "./trackmesh.js?v=myazury0";
+import { createInput } from "./input.js?v=myazury0";
+import { createHud } from "./hud.js?v=myazury0";
+import { createEngineAudio } from "./audio.js?v=myazury0";
+import { mergeCar } from "./optimize.js?v=myazury0";
+import { sfx } from "../games/sfx.js?v=myazury0";
+import { load, save } from "../games/common.js?v=myazury0";
 
 const q = new URLSearchParams(location.search);
 const settings = Object.assign({ auto: true, abs: true, tc: true, stability: true, line: "full", camera: "chase", quality: "high", engine: "raw", hud: "normal", hudInfo: "full" }, load("race.settings", {}));
@@ -20,10 +20,10 @@ const applyHud = () => document.documentElement.style.setProperty("--hud", { nor
 applyHud();
 const saveSettings = () => save("race.settings", settings);
 // ---------- what to drive: the menus (skipped when the address says what, for testing) ----------
-const { f1car, drawWheelScreen, TEAMS, setTyreLook } = await import("./car.js?v=my5xj1d1");
+const { f1car, drawWheelScreen, TEAMS, setTyreLook } = await import("./car.js?v=myazury0");
 let choice;
 if (q.get("track") || q.get("place") || q.get("auto")) choice = { track: q.get("track") && CIRCUITS[q.get("track")] ? q.get("track") : "spa", session: q.get("session") || (q.get("auto") ? "grid" : "practice") };
-else { document.getElementById("loading").hidden = true; const { openMenus } = await import("./menu.js?v=my5xj1d1"); choice = await openMenus({ CIRCUITS, settings, saveSettings, TEAMS }); document.getElementById("loading").hidden = false; }
+else { document.getElementById("loading").hidden = true; const { openMenus } = await import("./menu.js?v=myazury0"); choice = await openMenus({ CIRCUITS, settings, saveSettings, TEAMS }); document.getElementById("loading").hidden = false; }
 const circuitId = choice.track, CFG = CIRCUITS[circuitId], SESSION = choice.session;
 document.title = `${CFG.short} · Race — RaceLimit Live`;
 const $ = (id) => document.getElementById(id);
@@ -87,7 +87,7 @@ const raw = await (await fetch(`../data/tracks/${CFG.slug}.json`)).json();
 // the real shape, heights and pit lane (from F1's position data), if we have them for this circuit
 const real = await fetch(`../data/race/${CFG.slug}.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 // and its real surroundings from OpenStreetMap, lined up with the track (buildings, water, tunnels, gravel traps…)
-const map = await fetch(`../data/race-world/${CFG.slug}.json?v=my5xj1d1`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+const map = await fetch(`../data/race-world/${CFG.slug}.json?v=myazury0`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 const tr = buildTrack(raw, CFG, real, map);
 const line = racingLine(tr);
 const vp = speedProfile({ ...tr, K: line.K }, ENVELOPE, 0.95);
@@ -97,7 +97,7 @@ const vp = speedProfile({ ...tr, K: line.K }, ENVELOPE, 0.95);
 const vpCue = speedProfile({ ...tr, K: line.K }, { ...ENVELOPE, accel: () => 1e4, brake: (v) => ENVELOPE.brake(v) * 0.72 }, 0.93);
 await status("Building the track…");
 const myTeam = TEAMS.find((t) => t.team === load("race.team", "RACELIMIT")) ?? TEAMS[0];
-const circuit = buildCircuit(tr, scene, { profile: vp, team: myTeam });
+const circuit = buildCircuit(tr, scene, { profile: vp, team: myTeam, line });
 
 // racing line: a thin strip on the asphalt, coloured green / yellow / red by how fast you're going
 const crown = (o) => { const a = Math.abs(o), h = tr.half; return a < h / 2 ? 0.05 - (a / (h / 2)) * 0.015 : Math.max(0, 0.035 - ((a - h / 2) / (h / 2 + 0.6)) * 0.035); };

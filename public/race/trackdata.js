@@ -17,6 +17,8 @@
 // line (at), in degrees. tunnel: the circuit has a tunnel (where it is comes from the map data).
 // garages: "track" where the garages stand between the track and the pit lane (Monaco: cars go into the
 // pit lane with the garages on their left — motorsport.com, "New pits for an old track").
+// pitExitLine: once past the end of the speed limit there's only a painted line between the pit exit and the track, no
+// wall (Monaco: the yellow line down to Sainte Dévote).
 export const CIRCUITS = {
   melbourne: { slug: "melbourne", name: "Albert Park", short: "Melbourne", country: "Australia", cc: "AU", lengthM: 5278, laps: 58, half: 6.2, run: 6, street: true, runoff: "gravel", scenery: "park", time: "day" },
   shanghai: { slug: "shanghai", name: "Shanghai International Circuit", short: "Shanghai", country: "China", cc: "CN", lengthM: 5451, laps: 56, half: 7.5, run: 16, scenery: "plains", time: "day", runoff: "tarmac",
@@ -28,7 +30,7 @@ export const CIRCUITS = {
   miami: { slug: "miami", name: "Miami International Autodrome", short: "Miami", country: "USA", cc: "US", lengthM: 5412, laps: 57, half: 6.5, run: 4, street: true, scenery: "tropical", time: "day", runoff: "tarmac" },
   montreal: { slug: "montreal", name: "Circuit Gilles Villeneuve", short: "Montreal", country: "Canada", cc: "CA", lengthM: 4361, laps: 70, half: 5.8, run: 4, street: true, scenery: "park", time: "day", runoff: "gravel",
     names: { 1: "Virage Senna", 10: "L'Épingle", 14: "Wall of Champions" } },
-  "monte-carlo": { slug: "monte-carlo", name: "Circuit de Monaco", short: "Monaco", country: "Monaco", cc: "MC", lengthM: 3337, laps: 78, half: 4.6, run: 1.6, street: true, scenery: "city", time: "day", tunnel: true, tunnelOpen: "left", garages: "track",
+  "monte-carlo": { slug: "monte-carlo", name: "Circuit de Monaco", short: "Monaco", country: "Monaco", cc: "MC", lengthM: 3337, laps: 78, half: 4.6, run: 1.6, street: true, scenery: "city", time: "day", tunnel: true, tunnelOpen: "left", garages: "track", pitExitLine: true,
     names: { 1: "Sainte Dévote", 3: "Massenet", 4: "Casino", 5: "Mirabeau", 6: "Grand Hotel Hairpin", 8: "Portier", 9: "Tunnel", 10: "Nouvelle Chicane", 12: "Tabac", 13: "Swimming Pool", 17: "La Rascasse", 19: "Anthony Noghès" } },
   catalunya: { slug: "catalunya", name: "Circuit de Barcelona-Catalunya", short: "Barcelona", country: "Spain", cc: "ES", lengthM: 4657, laps: 66, half: 6.5, run: 14, scenery: "plains", time: "day" },
   spielberg: { slug: "spielberg", name: "Red Bull Ring", short: "Spielberg", country: "Austria", cc: "AT", lengthM: 4318, laps: 71, half: 7, run: 14, scenery: "alpine", time: "day", names: { 1: "Niki Lauda" } },
@@ -96,6 +98,29 @@ function smoothLoop(pts, r) {
 // (a metre long, up to 45°) where another road joins it, usually the pit exit: the track's cross-sections there
 // twisted into each other, a bump of up to a third of a metre. Such samples are pulled into line with their
 // neighbours; real corners (turning the same way sample after sample) are left alone.
+// Two parts of the lap side by side need room for both roads and a barrier each. Baku's run along the avenue: our lines
+// for the two carriageways lay 9 m apart, so with 11 m of road on each they overlapped and each had the other's barrier
+// standing in it. They're eased apart, half each. (Only where they run alongside: a crossover's legs meet at an angle.)
+function spreadLegs(X, Z, N, half) {
+  const need = 2 * half + 4.2;
+  for (let pass = 0; pass < 6; pass++) {
+    const mx = new Float32Array(N), mz = new Float32Array(N); let any = false;
+    const cell = 30, grid = new Map(), key = (a, b) => a * 100003 + b;
+    for (let i = 0; i < N; i++) { const k = key(Math.floor(X[i] / cell), Math.floor(Z[i] / cell)); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i); }
+    for (let i = 0; i < N; i++) {
+      const gx = Math.floor(X[i] / cell), gz = Math.floor(Z[i] / cell); let b = -1, bd = need * need;
+      for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) for (const j of grid.get(key(gx + a, gz + c)) ?? []) { const g = Math.abs(i - j); if (Math.min(g, N - g) < 150) continue; const d = (X[i] - X[j]) ** 2 + (Z[i] - Z[j]) ** 2; if (d < bd) { bd = d; b = j; } }
+      if (b < 0) continue;
+      const t = (q) => { const p = wrap(q - 2, N), n = wrap(q + 2, N), x = X[n] - X[p], z = Z[n] - Z[p], l = Math.hypot(x, z) || 1; return [x / l, z / l]; }, [ax, az] = t(i), [bx, bz] = t(b);
+      if (Math.abs(ax * bx + az * bz) < 0.94) continue;
+      const d = Math.sqrt(bd) || 0.1, by = (need - d) / 2; mx[i] = ((X[i] - X[b]) / d) * by; mz[i] = ((Z[i] - Z[b]) / d) * by; any = any || by > 0.05;
+    }
+    if (!any) return;
+    // (in and out of it over about 60 m, so the road has no kink)
+    for (const m of [mx, mz]) for (let q = 0; q < 3; q++) { const c = Float32Array.from(m); let a = 0; for (let d = -20; d <= 20; d++) a += c[wrap(d, N)]; for (let i = 0; i < N; i++) { m[i] = a / 41; a += c[wrap(i + 21, N)] - c[wrap(i - 20, N)]; } }
+    for (let i = 0; i < N; i++) { X[i] += mx[i]; Z[i] += mz[i]; }
+  }
+}
 function dejag(X, Z, N) {
   const turn = new Float32Array(N), w = (i) => wrap(i, N);
   for (let pass = 0; pass < 40; pass++) {
@@ -265,6 +290,7 @@ export function buildTrack(raw, cfg, real = null, map = null) {
   const X = new Float32Array(N), Z = new Float32Array(N), Y = new Float32Array(N), tr0 = {};
   for (let i = 0; i < N; i++) { X[i] = pts[i][0]; Z[i] = pts[i][1]; }
   dejag(X, Z, N);
+  spreadLegs(X, Z, N, cfg.half ?? 7.5);
   const world = useReal ? (x, y) => { const [a, b] = toPlane(x, y); return [(a - cx) * S, (b - cy) * S]; } : null;
 
   // spatial grid for fast "where am I" lookups (rebuilt by geometry() if the line moves)
@@ -621,18 +647,21 @@ function computeWalls(tr) {
     }
   }
   // limits: other parts of the track nearby, and the inside of tight corners
-  const lim = [new Float32Array(N).fill(1e9), new Float32Array(N).fill(1e9)];
+  const lim = [new Float32Array(N).fill(1e9), new Float32Array(N).fill(1e9)], tight = [new Uint8Array(N), new Uint8Array(N)]; // (tight: no room behind the barrier for more than a wall)
   const lapGap = (a, b) => { const d = Math.abs(a - b); return Math.min(d, N - d); };
   for (let i = 0; i < N; i += 2) {
     for (const [k, s] of [[0, 1], [1, -1]]) {
       for (let o = half + 2; o < want[k][i] * 2 + half; o += 1.5) {
         const n = tr.nearestGlobal(X[i] + LX[i] * o * s, Z[i] + LZ[i] * o * s, 1);
-        if (n.i >= 0 && lapGap(n.i, i) > 120 && n.d2 < half * half) { lim[k][i] = Math.max(half + 2, (o + half) / 2 - 0.5); break; }
+        if (n.i >= 0 && lapGap(n.i, i) > 120 && n.d2 < half * half) { lim[k][i] = Math.max(half + 1.1, (o + half) / 2 - 0.9); if ((o + half) / 2 - lim[k][i] < 2.6) tight[k][i] = 1; break; }
       }
       // the inside of a bend (K > 0 turns right: the inside is the right, k = 1)
       const ins = K[i] > 0 ? 1 : 0;
       if (k === ins && kmax[i] > 0.004) lim[k][i] = Math.min(lim[k][i], Math.max(Math.min(half + tr.run + 0.6, half + 2.2), 0.8 / kmax[i] - 3.5));
-      if (i + 1 < N) lim[k][i + 1] = lim[k][i];
+      // (a corner tighter than the barrier's distance, Monaco's hairpin: the barrier comes in to the kerb and is a plain wall;
+      // Tecpro's rows and the fence behind them crossed over each other and stuck up in spikes at the apex)
+      if (k === ins && 0.82 / Math.max(1e-6, kmax[i]) < half + 5) { lim[k][i] = Math.min(lim[k][i], Math.max(half + 0.8, 0.82 / kmax[i] - 0.9)); tight[k][i] = 1; }
+      if (i + 1 < N) { lim[k][i + 1] = lim[k][i]; tight[k][i + 1] = tight[k][i]; }
     }
   }
   for (const l of lim) { const m = Float32Array.from(l); for (let i = 0; i < N; i++) { let v = m[i]; for (let k = -25; k <= 25; k++) v = Math.min(v, m[wrapI(i + k)]); l[i] = v; } }
@@ -660,7 +689,8 @@ function computeWalls(tr) {
     if (street) { type[0][i] = near && outL ? 1 : 3; type[1][i] = near && outR ? 1 : 3; }
     else if (near) type[0][i] = type[1][i] = 1;
     if (tr.tunnel[i] > 0.99) type[0][i] = type[1][i] = 3; // tunnel walls
-    for (const k of [0, 1]) if (escAt[k][i]) type[k][i] = 1; // (Tecpro across the end of an escape road)
+    for (const k of [0, 1]) if (tight[k][i] && wall[k][i] < half + 3) type[k][i] = 3; // (two roads side by side: a concrete wall between them, Tecpro would stick out into the other)
+    for (const k of [0, 1]) if (escAt[k][i] && !tight[k][i]) type[k][i] = 1; // (Tecpro across the end of an escape road)
   }
   tr.wall = wall; tr.wallType = type; tr.apron = apron; tr.surf = surf; tr.esc = escIn;
   tr.wallAt = (i, lat) => wall[lat >= 0 ? 0 : 1][i];
@@ -765,10 +795,21 @@ function buildPitRoad(tr, P0) {
     const boxD = P.box ? distAtMain(P.box.j) : (distAtMain(P.garages[0]) + distAtMain(P.garages[1])) / 2;
     const at = (d) => { let i = 0; while (i < M - 1 && dist[i] < d) i++; return i; };
     let pick = null;
+    // (garages between the track and the lane, Monaco: one straight building has to stand clear of both, all along it and
+    // past each end, where race control is. Where the lane swings back to the track it stuck 5 m out into the road.)
+    const between = P.garageSide === "track", tsg = s > 0 ? -1 : 1;
+    const fits = (a, b) => {
+      if (!between) return true;
+      const D = HW + 5.5, ax = PX[a] + PLX[a] * tsg * D, az = PZ[a] + PLZ[a] * tsg * D, bx = PX[b] + PLX[b] * tsg * D, bz = PZ[b] + PLZ[b] * tsg * D, L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L;
+      let nx = uz, nz = -ux; if (nx * PLX[a] * tsg + nz * PLZ[a] * tsg < 0) { nx = -nx; nz = -nz; }
+      for (let t = -17; t <= L + 17; t += 3) { const x = ax + ux * t + nx * 9, z = az + uz * t + nz * 9, n = tr.nearestGlobal(x, z, 3); if (n.i >= 0 && Math.sqrt(n.d2) < half + 3) return false; }
+      for (let i = a; i <= b; i += 3) if (Math.abs((PX[i] - ax) * nx + (PZ[i] - az) * nz) < HW + 3) return false;
+      return true;
+    };
     for (const L of [320, 290, 260, 230, 200, 175, 150, 130]) {
       const Lg = Math.max(110, Math.min(L, span)); let best = null;
       for (let d0 = limitFrom + room; d0 + Lg <= Math.max(limitFrom + room + Lg, limitTo - room) + 0.01; d0 += 4) {
-        const a = at(d0), b = at(d0 + Lg); let turn = 0, kk = 0, km = 0; for (let i = a; i <= b; i++) { turn += K[i] * (i > a ? dist[i] - dist[i - 1] : 0); kk = Math.max(kk, Math.abs(K[i])); km += Math.abs(tr.K[wrap(Math.round(mj[i]), N)]); }
+        const a = at(d0), b = at(d0 + Lg); if (!fits(a, b)) continue; let turn = 0, kk = 0, km = 0; for (let i = a; i <= b; i++) { turn += K[i] * (i > a ? dist[i] - dist[i - 1] : 0); kk = Math.max(kk, Math.abs(K[i])); km += Math.abs(tr.K[wrap(Math.round(mj[i]), N)]); }
         // (and beside a straight bit of the track, so they don't look like they're round a corner from the car)
         const score = Math.abs(turn) * 60 + kk * 400 + km * 25 + Math.abs(d0 + Lg / 2 - boxD) / 80;
         if (!best || score < best.score) best = { score, a, b, turn: Math.abs(turn) + km * 0.5 };
@@ -795,6 +836,7 @@ function buildPitRoad(tr, P0) {
     let km = 0; for (let d = -30; d <= 30; d += 5) km = Math.max(km, Math.abs(tr.K[wrap(jt + d, N)]));
     bar[i] = o - hw - WALL - half >= (inLane ? (km < 0.011 ? 0.5 : 2.4) : 3) || (garTrack && inG(mj[i])) ? 1 : 0;
   }
+  if (tr.cfg.pitExitLine) for (let i = 0; i < M; i++) if (dist[i] > limitTo + 3) bar[i] = 0;
   // (no short scraps of wall, and no short gaps in one)
   // (a gap is only filled where a wall fits)
   for (const want of [1, 0]) for (let i = 0; i < M;) { let e = i; while (e < M && bar[e] === bar[i]) e++; if (bar[i] === want && e - i < 30 && i > 0 && e < M) { let fits = true; if (want === 0) for (let q = i; q < e; q++) if (PO[q] - (pts[q].hw ?? HW) - WALL - half < 0.3) fits = false; if (fits) bar.fill(1 - want, i, e); } i = e; }
@@ -822,6 +864,17 @@ function buildPitRoad(tr, P0) {
     if (garTrack && inG(mj[p])) { tr.wall[k][wj] = Math.max(half + 1.5, Math.min(tr.wall[k][wj], PO[p] - doorsT - 9)); tr.wallType[k][wj] = 3; } // (the garages' backs are behind the track's own barrier)
     else { tr.wall[k][wj] = bar[p] ? PO[p] - hws[p] - WALL : Math.max(half + 1.5, PO[p] + wall[gk][p]); tr.wallType[k][wj] = 2; }
     tr.apron[k][wj] = 0; tr.surf[k][wj] = tr.street ? 3 : 1; tr.esc[k][wj] = 0;
+  }
+  // (Where the lane cuts the inside of a corner, some metres of track have no bit of lane beside them. Left alone, each
+  // kept the track's own barrier: a tangle of short pieces across the lane at Montreal's and Spielberg's pit entry.)
+  for (let j = j0; j <= j1;) {
+    if (fromMain[wrap(j, N)] >= 0) { j++; continue; }
+    let e = j; while (e <= j1 && fromMain[wrap(e, N)] < 0) e++;
+    if (j > j0 && e <= j1 && e - j <= 32) {
+      const a = wrap(j - 1, N), b = wrap(e, N);
+      for (let q = j; q < e; q++) { const w = wrap(q, N), f = (q - j + 1) / (e - j + 1); fromMain[w] = Math.round(fromMain[a] + (fromMain[b] - fromMain[a]) * f); tr.wall[k][w] = tr.wall[k][a] + (tr.wall[k][b] - tr.wall[k][a]) * f; tr.wallType[k][w] = 2; tr.apron[k][w] = 0; tr.surf[k][w] = tr.street ? 3 : 1; tr.esc[k][w] = 0; }
+    }
+    j = e;
   }
   // no kerb on the pit side where the cars cross between the track and the pit lane (they'd have to drive
   // over it), from a little before the pit lane leaves the track to a little after it joins again
@@ -903,6 +956,21 @@ function buildPitRoad(tr, P0) {
     tr.pitRoad._raw = (i, o) => { dbg = []; const r = rawY(i, o); const d = dbg; dbg = null; return { r, legs: d }; }; // (for checking: scripts/race-dev)
     for (let i = 0; i < M; i++) PY[i] = groundY(i, 0);
     for (let i = 0; i < M; i++) { const a = cl(i - 1), b = cl(i + 1); slope[i] = (PY[b] - PY[a]) / Math.max(0.1, dist[b] - dist[a]); }
+  }
+  // No other part of the track's barriers may stand in the pit lane: at the end of an escape road or a wide run-off the
+  // barrier ran straight across the lane (Montreal and Spielberg, on the way in). There it comes in to this side of it.
+  for (const kk of [0, 1]) {
+    const lim = new Float32Array(N).fill(1e9), sg = kk === 0 ? 1 : -1; let any = false;
+    for (let i = 0; i < N; i++) {
+      if (kk === k && fromMain[i] >= 0) continue;
+      for (let o = half + 1; o < tr.wall[kk][i] + 1.6; o += 0.5) {
+        const x = X[i] + LX[i] * o * sg, z = Z[i] + LZ[i] * o * sg; let hit = false;
+        for (let p = 0; p < M && !hit; p++) { const dx = PX[p] - x, dz = PZ[p] - z; if (dx * dx + dz * dz < (hws[p] + 1.2) ** 2 && Math.abs(PY[p] - Y[i]) < 3) hit = true; else { const d = Math.sqrt(dx * dx + dz * dz); if (d > 12) p += Math.floor(d - 10); } }
+        if (hit) { lim[i] = Math.max(half + 1.1, o - 1.2); any = true; break; }
+      }
+    }
+    if (!any) continue;
+    const w = tr.wall[kk]; for (let i = 0; i < N; i++) { let v = w[i]; for (let d = -30; d <= 30; d++) v = Math.min(v, lim[wrap(i + d, N)] + Math.abs(d) * 0.7); if (v < w[i]) { w[i] = v; tr.apron[kk][i] = Math.min(tr.apron[kk][i], Math.max(0, v - half - 1.6)); if (tr.esc[kk][i] && v - tr.esc[kk][i] < 5.5) tr.esc[kk][i] = 0; } }
   }
   // the simple description scenery placement uses (how far out from the track the pit buildings reach)
   let reach = 0; for (let i = 0; i < M; i++) if (inG(mj[i])) reach = Math.max(reach, PO[i] + wall[gk][i]);

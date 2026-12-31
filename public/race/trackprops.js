@@ -3,7 +3,7 @@
 // track, TV camera towers, the paddock behind the garages, street lamps, barns and rocks. Everything is
 // generated and drawn with instancing; `ctx` comes from buildCircuit (trackmesh.js).
 import * as THREE from "three";
-import { facadeMaterials } from "./trackworld.js?v=my5xj1d1";
+import { facadeMaterials, FACADE_KINDS } from "./trackworld.js?v=myazury0";
 
 let seed = 911; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), Sv = new THREE.Vector3(), col = new THREE.Color();
@@ -18,7 +18,7 @@ function boxes(list) {
     for (let v = 0; v < P.count; v++) {
       pos.push(P.getX(v), P.getY(v), P.getZ(v)); nor.push(Nn.getX(v), Nn.getY(v), Nn.getZ(v));
       const top = Math.abs(Nn.getY(v)) > 0.5, side = Math.abs(Nn.getX(v)) > 0.5 ? b.d : b.w;
-      uv.push(top ? 0.995 : U.getX(v) * side / (b.uw ?? 24) + (b.u0 ?? 0), top ? 0.995 : U.getY(v) * b.h / (b.vh ?? 48));
+      uv.push(top ? 0.995 : U.getX(v) * side / (b.uw ?? 24) + (b.u0 ?? 0), top ? 0.995 : U.getY(v) * b.h / (b.vh ?? 24));
       const c = top ? b.roof ?? 0.42 : b.shade ?? 1; colA.push(c, c, c);
     }
   }
@@ -129,7 +129,7 @@ export function addProps(ctx) {
     for (const cell of cellsOf(placed, 450)) {
       const by = new Map(); for (const p of cell) { if (!by.has(p.key)) by.set(p.key, []); by.get(p.key).push(p); }
       for (const [key, ls] of by) {
-        const { g, kind } = geoms.get(key), m = new THREE.InstancedMesh(g, mats[kind.st], ls.length);
+        const { g, kind } = geoms.get(key), m = new THREE.InstancedMesh(g, mats[kind.st + ((KINDS.indexOf(kind) + key) % FACADE_KINDS[kind.st])], ls.length);
         ls.forEach((p, j) => { q.setFromAxisAngle(up, p.ang); m4.compose(V.set(p.x, groundAt(p.x, p.z).h - 0.4, p.z), q, Sv.set(p.sc, 1, p.sc)); m.setMatrixAt(j, m4); col.setHSL(0.06 + p.r * 0.5, 0.05 + p.r * 0.1, 0.78 + (1 - p.r) * 0.2); m.setColorAt(j, col); });
         m.receiveShadow = true; add(m, 80);
       }

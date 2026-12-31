@@ -171,7 +171,7 @@ namespace RaceLimit
         // how far the run-off reaches (to the barrier, or the halfway line to another part of the track: older exports don't say)
         float Reach(int side, int i)
         {
-            float w = Mathf.Max(data.half + 1f, (side == 0 ? data.wallL[i] : data.wallR[i]) + 2f);
+            float w = Mathf.Max(data.half + 1f, (side == 0 ? data.wallL[i] : data.wallR[i]) + 3f);
             var r = side == 0 ? data.reachL : data.reachR;
             return r != null && r.Length == N ? Mathf.Min(w, Mathf.Max(data.half + 1f, r[i])) : w;
         }
