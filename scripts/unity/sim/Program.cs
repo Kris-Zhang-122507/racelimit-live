@@ -100,6 +100,22 @@ public static class Program
             Make(); inp.brake = 1; Step(1f, (t) => { if (inp.brake > 0 && Kmh < -0.5f) inp.brake = 0.2f; return false; }); rb.linearVelocity = Vector3.zero; inp.throttle = 0; inp.brake = 0; Step(0.3f); var q0 = car.transform.position; Step(5f); Console.WriteLine(string.Format("PARKED   slope {0:0.00}: moved {1:0.00} m in 5 s with no pedals", sl, Vector3.Distance(q0, car.transform.position)));
         }
         Physics.ground = (x, z) => 0f;
+        // 15. a dip and a climb at speed (Eau Rouge: 10% down, 16% up, turning over 45 m) and a crest: how deep it's squashed, how far it lifts off
+        foreach (var v1 in new[] { 180f, 300f })
+        {
+            Func<float, float> g15 = (z) => { z -= 60; if (z < 0) return -0.10f * z; if (z < 45) return -0.10f * z + 0.26f * z * z / 90f; if (z < 200) return -0.10f * 45 + 0.26f * 22.5f + 0.16f * (z - 45); float c = z - 200, y0 = -4.5f + 5.85f + 24.8f; return c < 60 ? y0 + 0.16f * c - 0.16f * c * c / 120f : y0 + 4.8f; };
+            Physics.ground = (x, z) => g15(z); Make(); car.transform.position = new Vector3(0, g15(0), 0); rb.linearVelocity = new Vector3(0, -0.1f * v1 / 3.6f, v1 / 3.6f); car.gear = 7; inp.throttle = 1; float lo = 9, hi = -9;
+            Step(320 / (v1 / 3.6f), (t) => { var q = car.transform.position; float e = q.y - g15(q.z); if (t > 0) { lo = Math.Min(lo, e); hi = Math.Max(hi, e); } return false; });
+            Console.WriteLine(string.Format("DIP      {0} km/h: lowest {1:0.000} m, highest {2:0.000} m above its place on the road  {3}", v1, lo, hi, State()));
+        }
+        Physics.ground = (x, z) => 0f;
+        // 16. the tow and the dirty air: from 200 km/h flat out on a straight for 1 km, and the speed through a fast corner on full lock
+        foreach (var tw in new[] { 0f, 0.5f, 1f })
+        {
+            Make(); rb.linearVelocity = new Vector3(0, 0, 200 / 3.6f); car.gear = 6; Step(0.3f); inp.throttle = 1; car.tow = tw; T = 0; float z0 = car.transform.position.z, t1 = 0; Step(30f, (t) => { t1 = t; return car.transform.position.z - z0 > 1000; }); float k1 = Kmh; Step(20f);
+            float top = Kmh; Make(); rb.linearVelocity = new Vector3(0, 0, 230 / 3.6f); car.gear = 6; car.dirtyAir = tw; Step(0.3f); inp.analog = true; inp.steer = 1; float g = 0; int n = 0; Step(3f, (t) => { inp.throttle = Mathf.Clamp((230 - Kmh) * 0.2f, 0, 1); n++; if (n > 300) g += Math.Abs(Vector3.Dot(rb.linearVelocity, car.transform.forward) * rb.angularVelocity.y) / 9.81f; return false; });
+            Console.WriteLine(string.Format("WAKE     {0:0.0}: 1 km from 200 km/h in {1:0.00} s at {2:0} km/h, top {3:0} km/h; fast corner {4:0.00} g", tw, t1, k1, top, g / (n - 300)));
+        }
         // 13. how quickly the car answers the steering: time from pressing the key to 63 % and 90 % of the turning it settles at
         foreach (var ana in new[] { false, true }) foreach (var v1 in new[] { 80f, 150f, 230f, 290f })
         {

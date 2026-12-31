@@ -364,6 +364,7 @@ namespace RaceLimit
                 }
                 if (touching == 0) break;
             }
+            if (carInFoam) car.Shoved();
             if (carInFoam) { body.angularVelocity *= Mathf.Max(0, 1 - dt * 1.6f); if (foamAge < 0.4f) foamDv += (body.linearVelocity - before).magnitude; }
         }
 

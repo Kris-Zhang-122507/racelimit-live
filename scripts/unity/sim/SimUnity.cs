@@ -110,7 +110,7 @@ namespace UnityEngine
         public static bool Raycast(Vector3 o, Vector3 d, out RaycastHit h, float max, int mask, QueryTriggerInteraction q)
         {
             h = new RaycastHit(); float gy = ground(o.x, o.z); float ex0 = extra(o.x, o.z); if (!float.IsNaN(ex0) && ex0 > gy && ex0 < o.y && !noExtraInRaycast) gy = ex0; if (d.y >= -1e-4f) return false; float t = (gy - o.y) / d.y; if (t < 0 || t > max) return false;
-            h.point = o + d * t; h.normal = Vector3.up; h.distance = t; h.collider = groundCollider; return true;
+            h.point = o + d * t; h.normal = gy == ground(o.x, o.z) ? new Vector3(-(ground(o.x + .05f, o.z) - ground(o.x - .05f, o.z)) / .1f, 1, -(ground(o.x, o.z + .05f) - ground(o.x, o.z - .05f)) / .1f).normalized : Vector3.up; h.distance = t; h.collider = groundCollider; return true;
         }
         // (a second surface can be added for tests: `extra` returns its height there, or NaN. Raycast meets whichever is
         //  higher first, like Unity; RaycastNonAlloc returns both.)

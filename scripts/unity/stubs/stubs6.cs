@@ -32,7 +32,7 @@ namespace UnityEditor
     public class AssetImporter { }
     public enum TextureImporterType { Default, NormalMap }
     public enum TextureImporterCompression { Uncompressed, Compressed, CompressedHQ, CompressedLQ }
-    public class TextureImporter : AssetImporter { public TextureImporterType textureType; public UnityEngine.TextureWrapMode wrapMode; public int anisoLevel, maxTextureSize; public bool mipmapEnabled; public TextureImporterCompression textureCompression; }
+    public class TextureImporter : AssetImporter { public bool sRGBTexture; public TextureImporterType textureType; public UnityEngine.TextureWrapMode wrapMode; public int anisoLevel, maxTextureSize; public bool mipmapEnabled; public TextureImporterCompression textureCompression; }
     public class AssetPostprocessor { public string assetPath; public AssetImporter assetImporter; }
 }
 

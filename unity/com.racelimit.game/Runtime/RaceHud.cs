@@ -98,6 +98,7 @@ namespace RaceLimit
             switch (k) { case SurfaceKind.Track: return "TRK"; case SurfaceKind.Line: return "LINE"; case SurfaceKind.Kerb: return "KERB"; case SurfaceKind.Apron: return "APR"; case SurfaceKind.Runoff: return "RUN"; case SurfaceKind.Escape: return "ESC"; case SurfaceKind.Street: return "ROAD"; case SurfaceKind.Grass: return "GRS"; case SurfaceKind.Gravel: return "GRV"; default: return "DIRT"; }
         }
 
+        bool airOn, airDirty; float airShow;
         void Fill()
         {
             var s = session; var c = car;
@@ -121,6 +122,10 @@ namespace RaceLimit
             float soc = c.batteryJ > 0 ? c.ers / c.batteryJ : 0; st.soc = soc; st.battPct = Mathf.RoundToInt(soc * 100) + "%";
             st.mode = c.overtake ? "Overtake" : c.clipping ? "Clipping" : c.deploying && c.deployW > 1000 ? "Deploy" : c.harvesting && c.harvestW_now > 1000 ? "Harvest" : "Hold";
             st.modeKw = st.mode == "Deploy" || st.mode == "Overtake" ? "+" + Mathf.RoundToInt(c.deployW / 1000) + " kW" : st.mode == "Harvest" || st.mode == "Clipping" ? "−" + Mathf.RoundToInt(c.harvestW_now / 1000) + " kW" : "";
+            // (the tow, shown once it's worth something and until it's gone: it doesn't come and go at the edge of it)
+            airOn = c.kmh > 100 && Mathf.Max(c.tow, c.dirtyAir) > (airOn ? 0.06f : 0.18f); airShow = Mathf.MoveTowards(airShow, airOn ? 1 : 0, Time.unscaledDeltaTime * 4f);
+            bool turning = Mathf.Abs(c.lateralG) > (airDirty ? 1.0f : 1.7f); if (c.dirtyAir < 0.04f) airDirty = false; else if (turning) airDirty = true; else if (c.tow > 0.1f) airDirty = false;
+            st.air = airShow; st.airDirty = airDirty; st.airLevel = airDirty ? c.dirtyAir : c.tow;
             st.barCls = c.overtake || c.deploying ? 1 : c.harvesting ? 2 : 0;
             st.lapEnergy = "This lap: " + (lapDep / 1e6f).ToString("0.0") + " out, " + (lapHarv / 1e6f).ToString("0.0") + " MJ in"; st.hasBattery = GameData.Era(s.era).battery;
             st.overtake = c.overtake ? "ON" : c.pitLimiter ? "–" : soc > 0.08f ? "Ready" : "Low battery"; st.overtakeCls = c.overtake ? 2 : soc > 0.08f && !c.pitLimiter ? 1 : 0;

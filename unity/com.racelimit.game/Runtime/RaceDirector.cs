@@ -169,6 +169,8 @@ namespace RaceLimit
             me.s = session.lap <= 0 ? (along > L / 2 ? along - L : along) : lapsDone * L + along;
             me.lat = track.Lateral(pp, pi); me.v = Vector3.Dot(player.body.linearVelocity, track.forward[pi]);
             me.inPit = session.onPit || session.inStop; me.compound = player.compound; me.wear = player.wear; me.damage = player.damage;
+            // (the hole in the air behind the cars ahead: eased in and out, as you move across it)
+            { float tw, da; g.Wake(me, out tw, out da); float ke = 1f - Mathf.Exp(-dt * 6f); player.tow = Mathf.Lerp(player.tow, tw, ke); player.dirtyAir = Mathf.Lerp(player.dirtyAir, da, ke); }
             Clutch();
             // too much damage: out of the race (only with Damage: Full, and it says why)
             if (g.damageFull && player.damage >= 1f && !me.retired && g.phase == RaceLogic.Phase.Racing)

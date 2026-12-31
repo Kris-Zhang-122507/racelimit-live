@@ -137,6 +137,7 @@ static class Program
             rpm = 11000, throttle = 0.9f, brake = 0, soc = 0.64f, battPct = "64%", mode = "Deploy", modeKw = "+260 kW", lapEnergy = "This lap: 1.8 out, 1.2 MJ in", barCls = 1, gear = "7", speed = "301", rpmText = "11,000", delta2 = "−0.214", delta2Cls = 1, bias = "62.0%", top = "318 km/h", overtake = "Ready", overtakeCls = 1, tyreSub = "38% worn", wear = 0.38f, compound = 1,
             hint = "W throttle, S brake\nA D steer, E / Q gears\nSpace overtake, C camera\nR back on the track, Esc pause", hintAlpha = what == "practice" ? 1 : 0 };
         st.secTimes = new[] { "31.884", "––.–––", "––.–––" }; st.secCls = new[] { 1, 0, 0 }; st.tyres = new[] { "TRK", "TRK", "TRK", "KERB" }; st.tyreCls = new[] { 1, 1, 1, 2 }; st.tc = 1; st.sc = 2;
+        float air; if (float.TryParse(Environment.GetEnvironmentVariable("AIR") ?? "", out air)) { st.air = 1; st.airLevel = Math.Abs(air); st.airDirty = air < 0; } // (AIR=0.7: in a slipstream; −0.7: dirty air)
         if (what == "sc") { st.message = "Safety car: no overtaking, close up behind the car ahead"; st.delta = ""; }
         if (what == "lights") { st.message = "Hold W to rev. The car goes when the lights go out"; st.gear = "1"; st.speed = "0"; st.delta = ""; st.delta2 = "–"; st.cur = "0:00.000"; st.last = st.best = "–:––.–––"; }
         var p = new Svg(); if (File.Exists("drive.jpg")) p.sb.Append("<image xlink:href='drive.jpg' width='" + W + "' height='" + H + "' preserveAspectRatio='xMidYMid slice'/>");

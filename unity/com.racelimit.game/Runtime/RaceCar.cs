@@ -70,6 +70,11 @@ namespace RaceLimit
         public bool reverse, deploying, harvesting, overtake, clipping, straightMode, pitLimiter;
         public bool absActive, tcActive, stabilityActive, lockFront, lockRear, wheelspin;
         public float deployW, harvestW_now;
+        // Behind another car (RaceDirector says how close, from RaceLogic.Wake): `tow` is the hole it leaves in the air, less drag
+        // on the straights; `dirtyAir` is how stirred up that air is, less grip from the wings in the fast corners, the front
+        // wing's most of all. Both 0 to 1.
+        [System.NonSerialized] public float tow, dirtyAir;
+        const float TOW_DRAG = 0.28f, DIRTY_CL = 0.09f, DIRTY_FRONT = 0.02f; // (the tow is worth what the other cars get from it)
         [System.NonSerialized] public float rpmShown = 1f; // (older engines rev higher: what the display shows is rpm × this)
         public SurfaceKind[] wheelSurface = new SurfaceKind[4];
         public bool offTrack;
@@ -155,7 +160,7 @@ namespace RaceLimit
         {
             body.position = pose.position; body.rotation = pose.rotation;
             transform.SetPositionAndRotation(pose.position, pose.rotation);
-            body.linearVelocity = Vector3.zero; body.angularVelocity = Vector3.zero; preVel = preSpin = Vector3.zero; touchT = -9f; hitT = -1f;
+            body.linearVelocity = Vector3.zero; body.angularVelocity = Vector3.zero; preVel = preSpin = Vector3.zero; touchT = -9f; hitT = -1f; tow = dirtyAir = 0;
             gear = 1; rpm = idleRpm; reverse = false; steerAngle = 0; throttle = brake = 0;
         }
 
@@ -242,6 +247,7 @@ namespace RaceLimit
             float q = 0.5f * RHO * u * u;
             Vector3 frontAxle = transform.TransformPoint(new Vector3(0, 0.2f, body.centerOfMass.z + aDist)), rearAxle = transform.TransformPoint(new Vector3(0, 0.2f, body.centerOfMass.z - bDist));
             cl *= 1f - 0.3f * Mathf.Clamp01(damage); cd *= 1f + 0.15f * Mathf.Clamp01(damage);
+            cd *= 1f - TOW_DRAG * Mathf.Clamp01(tow); cl *= 1f - DIRTY_CL * Mathf.Clamp01(dirtyAir); float aeroFront = this.aeroFront - DIRTY_FRONT * Mathf.Clamp01(dirtyAir);
             body.AddForceAtPosition(-up * q * cl * aeroFront * (1f - 0.55f * Mathf.Clamp01(wingDamage)), frontAxle);
             body.AddForceAtPosition(-up * q * cl * (1 - aeroFront), rearAxle);
             if (body.linearVelocity.sqrMagnitude > 0.01f) body.AddForceAtPosition(-body.linearVelocity.normalized * 0.5f * RHO * body.linearVelocity.sqrMagnitude * cd, transform.TransformPoint(body.centerOfMass + Vector3.up * 0.15f));
@@ -290,6 +296,11 @@ namespace RaceLimit
                 cvel = Mathf.Clamp(cvel, -5f, 5f); w.lastCompression = w.compression;
                 float fz = Mathf.Max(0, springRate * w.compression + damping * cvel);
                 if (w.compression > bumpStop) fz += 400000f * (w.compression - bumpStop);
+                // (a wheel shoved a long way up, by a step in the ground or by the car being knocked down on it, holds enough
+                // in its spring to throw the car over the barriers. It lifts the car back to its height, no faster: the
+                // force fades out as the car comes up at more than about 1 m/s. Kerbs and bumps never get near that.)
+                float rise = w.compression > bumpStop ? Mathf.Max(-cvel, Vector3.Dot(body.GetPointVelocity(w.hit.point), w.hit.normal)) : -cvel; // (past its travel the spring reads the same however deep it is, so there the car's own speed says)
+                if (rise > 0.8f) fz *= Mathf.Clamp01(1f - (rise - 0.8f) / 0.6f);
                 w.load = fz;
                 body.AddForceAtPosition(up * fz, w.hit.point + up * wheelRadius * 0.5f);
                 var surf = w.hit.collider ? w.hit.collider.GetComponent<RLSurface>() : null;
@@ -417,7 +428,8 @@ namespace RaceLimit
         Vector3 preVel, preSpin, roadUp = Vector3.up, mostSpin; float mostUp, touchT = -9f;
         void Calm(bool touching)
         {
-            Vector3 v = body.linearVelocity; float vu = Vector3.Dot(v, roadUp), low = touching ? Mathf.Min(-HIT_LIFT, Vector3.Dot(preVel, roadUp)) : vu; // (nor pushed down into the road)
+            Vector3 v = body.linearVelocity; float vu = Vector3.Dot(v, roadUp); if (touching && vu > mostUp) body.position -= roadUp * ((vu - mostUp) * Time.fixedDeltaTime); // (and back down what this step already lifted it)
+            float low = touching ? Mathf.Min(-HIT_LIFT, Vector3.Dot(preVel, roadUp)) : vu; // (nor pushed down into the road)
             body.linearVelocity = v + roadUp * (Mathf.Clamp(vu, low, Mathf.Max(low, mostUp)) - vu);
             Vector3 w = transform.InverseTransformDirection(body.angularVelocity);
             body.angularVelocity = transform.TransformDirection(new Vector3(Mathf.Clamp(w.x, -mostSpin.x, mostSpin.x), Mathf.Clamp(w.y, -mostSpin.y, mostSpin.y), Mathf.Clamp(w.z, -mostSpin.z, mostSpin.z)));
@@ -429,18 +441,37 @@ namespace RaceLimit
         void KeepDown(Collision c)
         {
             if (c.collider == null || c.collider.GetComponent<RLSurface>() != null) return; // (the ground)
+            Settle(); Calm(true);
+        }
+        void Settle()
+        {
             if (Time.time - touchT > HIT_CALM)
             {
                 Vector3 w = transform.InverseTransformDirection(preSpin); mostUp = Mathf.Max(HIT_LIFT, Vector3.Dot(preVel, roadUp));
                 mostSpin = new Vector3(Mathf.Max(HIT_TIP, Mathf.Abs(w.x)), Mathf.Max(HIT_SPIN, Mathf.Abs(w.y)), Mathf.Max(HIT_TIP, Mathf.Abs(w.z)));
             }
-            touchT = Time.time; Calm(true);
+            touchT = Time.time;
         }
-        void OnCollisionStay(Collision c) { KeepDown(c); Feel(c); }
+        // something else that shoved the car: the Tecpro
+        public void Shoved() { Settle(); }
+        // the car's own floor or nose on the ground, after a knock has tipped it or where the ground steps up: it's pushed
+        // clear, but doesn't bounce off it
+        void OffGround(Collision c)
+        {
+            if (c.collider == null || c.collider.GetComponent<RLSurface>() == null) return;
+            Vector3 n = Vector3.zero; foreach (var ct in c.contacts) n += ct.normal; if (n.sqrMagnitude < 1e-4f) return; n.Normalize();
+            if (n.y < 0) n = -n; if (n.y < 0.5f) n = roadUp;   // (caught on an edge: up from the road, not back off it)
+            Vector3 v = body.linearVelocity; float vn = Vector3.Dot(v, n), most = Mathf.Max(HIT_LIFT, Vector3.Dot(preVel, n));
+            if (vn > most) { body.linearVelocity = v - n * (vn - most); body.position -= n * ((vn - most) * Time.fixedDeltaTime * 0.5f); }
+            Vector3 w = transform.InverseTransformDirection(body.angularVelocity), w0 = transform.InverseTransformDirection(preSpin); const float T = 1.5f;
+            body.angularVelocity = transform.TransformDirection(new Vector3(Mathf.Clamp(w.x, Mathf.Min(w0.x, -T), Mathf.Max(w0.x, T)), w.y, Mathf.Clamp(w.z, Mathf.Min(w0.z, -T), Mathf.Max(w0.z, T))));
+        }
+        void OnCollisionStay(Collision c) { KeepDown(c); OffGround(c); Feel(c); }
 
         // a hit: how hard (the change of speed it caused) and where
         void OnCollisionEnter(Collision c)
         {
+            OffGround(c);
             if (c.collider == null || c.collider.GetComponent<RLSurface>() != null) return;   // (the ground)
             KeepDown(c);
             if (hitT < 0) { hitT = Time.time; hitSum = Vector3.zero; hitFront = false; hitOther = c.rigidbody != null; }

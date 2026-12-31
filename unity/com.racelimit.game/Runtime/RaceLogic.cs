@@ -75,6 +75,19 @@ namespace RaceLimit
         // ======================================================================================== setup
         public void SlotPose(int k, out float s, out float lat) { s = -(8f + 8f * k); lat = (k % 2 == 0 ? 1f : -1f) * Mathf.Min(2.9f, half - 2.2f); }
         public int IndexAt(float s) { float m = s % L; if (m < 0) m += L; return Mathf.Clamp((int)(m / L * N), 0, N - 1); }
+        // the air the cars ahead leave for this one: the tow (0–1, by time behind, as the other cars get it) and how dirty the
+        // air is (0–1, only right behind). Both fade to the side: a car length to the side there's little left of either.
+        public void Wake(Car c, out float tow, out float dirty)
+        {
+            tow = dirty = 0; if (phase != Phase.Racing && phase != Phase.Formation || c.inPit || c.v < 22f) return;
+            foreach (var o in road)
+            {
+                if (o == c || o.inPit || o.retired || o.v < 22f) continue;
+                float gap = Wrapped(o.s - c.s) - LEN; if (gap < -1f || gap > 170f) continue; gap = Mathf.Max(0, gap);
+                float secs = gap / Mathf.Max(10f, c.v), ad = Mathf.Abs(o.lat - c.lat), side = Mathf.Clamp01(1f - (ad - 0.8f) / (1.4f + 0.02f * gap));
+                tow = Mathf.Max(tow, Mathf.Clamp01((1.9f - secs) / 1.0f) * side); dirty = Mathf.Max(dirty, Mathf.Clamp01(1f - secs / 0.8f) * side);
+            }
+        }
         public float Wrapped(float gap) { gap %= L; if (gap > L / 2) gap -= L; else if (gap < -L / 2) gap += L; return gap; }
         float Pos(float s) { float m = s % L; return m < 0 ? m + L : m; }
         float R() { return (float)rnd.NextDouble(); }

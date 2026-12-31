@@ -70,6 +70,9 @@ into the barrier and out of the race: more on Easy, fewer on Expert, more on wor
 full physics; they lose pace, and break, when you hit them. The order down the left shows each car's tyre and PIT or OUT;
 the map shows everyone; the results table shows stops, penalties and who retired.
 
+**Slipstream:** close behind another car on a straight you get less drag, up to about 20 km/h more at the end of a long
+one. Right behind it in a fast corner the air is dirty: about 7% less grip. A small sign over the tyre panel shows which, and how much.
+
 **Damage:** hitting a barrier or a car breaks your front wing (less grip at the front: the car pushes wide) and bends the
 car (less downforce, more drag). A message says how bad. A pit stop fits a new nose (5 s more). **Light**: a hit
 costs you speed but never ends your race. **Full**: past 100%, or one very big crash, you're out, and the screen says why.

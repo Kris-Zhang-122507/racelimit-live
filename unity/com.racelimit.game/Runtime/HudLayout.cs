@@ -73,6 +73,7 @@ namespace RaceLimit
         public string[] tyres = { "–", "–", "–", "–" }; public int[] tyreCls = new int[4]; // 0 plain, 1 ok, 2 off track
         public string compLetter = "M", compName = "Medium", tyreSub = ""; public int compound = 1; public float wear; public bool hasBattery = true;
         public string gear = "N", speed = "0", rpmText = "0", delta2 = "–"; public int delta2Cls;
+        public float air, airLevel; public bool airDirty; // (behind another car: how much of the sign shows, how strong, and whether it's costing grip rather than giving speed)
         public bool straightMode, onPit, pitLimiter; public int dial; // (which speedometer: DialNames)
         public int abs, tc, sc; // 0 standing by, 1 working, 2 off
         public string gearMode = "AUTO", bias = "62.0% front", top = "–", overtake = "–"; public int overtakeCls; // 0 muted, 1 ready, 2 on
@@ -246,6 +247,14 @@ namespace RaceLimit
             // the car from above, a colour on each tyre, and what's set
             const float pw = 262; float x = W - 24 - used - 14 - pw, h = full ? 150 : 74, y = H - 24 - h; if (x < 250) return; // (a narrow window: no room)
             p.Fill(new Rect(x, y, pw, h), glass, 6);
+            // behind another car: the slipstream, or in a corner the dirty air, and how strong it is
+            if (s.air > 0.01f)
+            {
+                float o = p.Opacity, ay = y - 8 - 30; p.Opacity = o * s.air; Color ac = s.airDirty ? Yellow : Harvest;
+                p.Fill(new Rect(x, ay, pw, 30), glass, 6); p.Text(new Rect(x + 14, ay, 110, 30), s.airDirty ? "Dirty air" : "Slipstream", HudFont.B700, 15, Text, TextAnchor.MiddleLeft);
+                p.Fill(new Rect(x + 118, ay + 12, pw - 132, 6), new Color(1, 1, 1, 0.18f), 3); if (s.airLevel > 0.04f) p.Fill(new Rect(x + 118, ay + 12, Mathf.Max(6, (pw - 132) * Mathf.Clamp01(s.airLevel)), 6), ac, 3);
+                p.Opacity = o;
+            }
             float wr = Mathf.Clamp01(s.wear); Color tc = wr > 0.75f ? Bad : wr > 0.5f ? Yellow : Good; Color cc = CompCol[Mathf.Clamp(s.compound, 0, 2)]; float kx = x + 100;
             if (full)
             {
