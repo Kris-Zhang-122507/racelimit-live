@@ -604,8 +604,8 @@ function computeWalls(tr) {
   if (R8) for (const k of [0, 1]) {
     const Q = R8["LR"[k]]; for (let q = 0; q < Q.length; q++) { const [a, wa] = Q[q], [b, wb] = Q[q + 1] ?? [N, Q[0][1]]; for (let i = a; i < b && i < N; i++) want[k][i] = wa + ((wb - wa) * (i - a)) / Math.max(1, b - a); }
     for (let i = 0; i < N; i++) { let kb = false; for (let d = -6; d <= 6 && !kb; d++) kb = !!(kerb[wrapI(i + d)] & (k === 0 ? 1 : 2)); want[k][i] = Math.max(want[k][i], half + (street ? (kb ? 1.35 : 0.9) : kb ? 2.2 : 1.5)); }
-    let pits = 0; for (const [, n, c] of R8["s" + "LR"[k]]) if (c === 2) pits += n;
-    for (const [a, n, c, ap] of R8["s" + "LR"[k]]) for (let i = a; i < a + n && i < N; i++) { const osm = surf[k][i] === 2 && ro && !street; surf[k][i] = c === 2 ? 2 : c === 1 ? (street ? 3 : 1) : osm && !pits ? 2 : street && style !== "gravel" ? 3 : 0; if (!(osm && !pits && c === 0)) apron[k][i] = surf[k][i] === 3 ? 0 : ap; }
+    // (gravel that's on the map stays where the measurements say nothing but grass)
+    for (const [a, n, c, ap] of R8["s" + "LR"[k]]) for (let i = a; i < a + n && i < N; i++) { const osm = surf[k][i] === 2 && ro; if (c === 0 && osm) continue; surf[k][i] = c === 2 ? 2 : c === 1 ? (street ? 3 : 1) : street && style !== "gravel" ? 3 : 0; apron[k][i] = surf[k][i] === 3 ? 0 : ap; }
   }
   // in a tunnel: no run-off, the tunnel walls
   for (let i = 0; i < N; i++) if (tr.tunnel[i] > 0.99) for (const k of [0, 1]) { want[k][i] = Math.min(want[k][i], half + 1.4); surf[k][i] = 3; apron[k][i] = 0; }
