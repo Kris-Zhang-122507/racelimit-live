@@ -15,7 +15,7 @@ const THREE_EX = process.env.THREE_EX; // folder holding three r160 examples/jsm
 const b = await chromium.launch({ executablePath: process.env.CHROMIUM || "/opt/pw-browsers/chromium", args: ["--headless=new", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const p = await b.newPage({ viewport: { width: 800, height: 450 } });
 // (the same "random" speckles in the drawn textures every time, so a file only changes where the circuit did)
-await p.addInitScript(() => { let s = 20261231; Math.random = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; });
+await p.addInitScript(() => { globalThis.RL_DENSE = true; let s = 20261231; Math.random = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; });
 p.on("pageerror", (e) => console.log("ERR", e.message));
 await p.route("**/vendor/three/addons/exporters/GLTFExporter.js", (r) => r.fulfill({ contentType: "text/javascript", body: readFileSync(THREE_EX + "/exporters/GLTFExporter.js") }));
 await p.route("**/vendor/three/addons/utils/BufferGeometryUtils.js", (r) => r.fulfill({ contentType: "text/javascript", body: readFileSync(THREE_EX + "/utils/BufferGeometryUtils.js") }));
@@ -149,7 +149,7 @@ const res = await p.evaluate(async () => {
   if (P) for (const [k, s] of [[0, 1], [1, -1]]) wallStrip(P.N, (i) => { const w = P.wall[k][i]; if (w >= 40) return null; const o = s * w; return [P.X[i] + P.LX[i] * o, P.Y[i], P.Z[i] + P.LZ[i] * o, s * P.LX[i], s * P.LZ[i]]; }, false, k ? "RL_PitWall_R" : "RL_PitWall_L", 0.45);
   const marks = [["RL_O", 0, 0, 0], ["RL_X", 100, 0, 0], ["RL_Y", 0, 100, 0], ["RL_Z", 0, 0, 100]].map(([n, x, y, z]) => { const o = new THREE.Object3D(); o.name = n; o.position.set(x, y, z); G.add(o); return o; });
   const ex = new GLTFExporter(), toB64 = (buf) => { const u = new Uint8Array(buf); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
-  const glb = await ex.parseAsync(G, { binary: true, onlyVisible: false, maxTextureSize: 1024 });
+  const glb = await ex.parseAsync(G, { binary: true, onlyVisible: false, maxTextureSize: 4096 });
   // ---- the car, at the origin facing +Z, wheels named ----
   const car = window.__car, saved = { p: car.position.clone(), q: car.quaternion.clone() };
   car.position.set(0, 0, 0); car.quaternion.identity(); car.updateMatrixWorld(true);

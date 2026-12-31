@@ -9,7 +9,7 @@ namespace RaceLimit
     // Sandy circuits get dry, sparse tufts. Not where something else (run-off, gravel, a kerb) lies over the grass.
     public class RLGrass : MonoBehaviour
     {
-        const float CELL = 32f;
+        const float CELL = 32f, SIZE = 0.3f; // (SIZE: mown grass, not a meadow)
         class Cell { public Bounds b; public Matrix4x4[] m; }
         readonly List<Cell> cells = new List<Cell>(); Mesh tuft; Material mat; float range; int layer;
         readonly Plane[] planes = new Plane[6];
@@ -25,8 +25,8 @@ namespace RaceLimit
         bool Setup(TrackInfo track, bool sandy, int g)
         {
             var tex = Resources.Load<Texture2D>("RL_HD/tuft_a"); if (tex == null) return false;
-            layer = track.model.gameObject.layer; range = g == 1 ? 55f : 85f;
-            float density = (g == 1 ? 0.35f : 0.7f) * (sandy ? 0.35f : 1f), reach = track.data.half + 24f;
+            layer = track.model.gameObject.layer; range = g == 1 ? 55f : g == 2 ? 85f : 120f;
+            float density = (g == 1 ? 1.6f : g == 2 ? 3f : 4f) * (sandy ? 0.35f : 1f), reach = track.data.half + (g == 1 ? 9f : 13f);
             // the track's middle on a coarse grid, to find how far a point is from it
             var grid = new Dictionary<long, List<int>>(); const float G = 24f;
             for (int i = 0; i < track.N; i += 3) { var c = track.centre[i]; long k = Key(c, G); List<int> l; if (!grid.TryGetValue(k, out l)) grid[k] = l = new List<int>(); l.Add(i); }
@@ -51,11 +51,11 @@ namespace RaceLimit
                         // nothing else lying over the grass here
                         RaycastHit hit; if (Physics.Raycast(p + Vector3.up * 1.2f, Vector3.down, out hit, 1.6f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                         { var sf = hit.collider.GetComponent<RLSurface>(); if (sf != null && sf.kind != SurfaceKind.Grass && hit.point.y > p.y + 0.05f) continue; }
-                        float sc = 0.6f + (float)rnd.NextDouble() * 0.8f;
+                        float sc = (0.6f + (float)rnd.NextDouble() * 0.8f) * SIZE;
                         var m = Matrix4x4.TRS(p - Vector3.up * 0.03f, Quaternion.Euler(0, (float)rnd.NextDouble() * 360f, 0), new Vector3(sc, sc * (0.8f + (float)rnd.NextDouble() * 0.5f), sc));
                         long k = Key(p, CELL); List<Matrix4x4> l; if (!byCell.TryGetValue(k, out l)) byCell[k] = l = new List<Matrix4x4>(); l.Add(m); n++;
                     }
-                    if (n > 400000) break;
+                    if (n > 900000) break;
                 }
             }
             if (n == 0) return false;
@@ -103,7 +103,7 @@ namespace RaceLimit
         static Material Mat(Texture2D tex, bool sandy)
         {
             var sh = Shader.Find("Universal Render Pipeline/Lit"); bool urp = sh != null; if (!urp) sh = Shader.Find("Standard");
-            var m = new Material(sh) { name = "rl_grass_tuft", enableInstancing = true }; Color c = sandy ? new Color(1.05f, 0.95f, 0.7f) : new Color(0.85f, 0.95f, 0.78f);
+            var m = new Material(sh) { name = "rl_grass_tuft", enableInstancing = true }; Color c = sandy ? new Color(1.1f, 0.98f, 0.76f) : new Color(1f, 1f, 1f);
             if (urp) { m.SetTexture("_BaseMap", tex); m.SetColor("_BaseColor", c); m.SetFloat("_Smoothness", 0.05f); m.SetFloat("_AlphaClip", 1); m.SetFloat("_Cutoff", 0.45f); m.SetFloat("_Cull", 0); m.EnableKeyword("_ALPHATEST_ON"); }
             else { m.SetTexture("_MainTex", tex); m.SetColor("_Color", c); m.SetFloat("_Mode", 1); m.SetFloat("_Cutoff", 0.45f); m.EnableKeyword("_ALPHATEST_ON"); }
             m.renderQueue = 2450; return m;

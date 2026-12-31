@@ -141,7 +141,7 @@ export function buildMap(ctx) {
     const bottom = slab ? base + Math.max(2.8, h - 1) : base - 3, top = base + h;
     const st0 = STYLE(b, h, cx, cz), style = st0 + Math.floor(hash(cx * 1.7, cz * 2.3) * FACADE_KINDS[st0]), L = get(Math.floor(cx / 450) * 10007 + Math.floor(cz / 450) + "|" + style);
     // tint: the map's colour if it has one, otherwise a little variety
-    const tint = new THREE.Color(1, 1, 1); if (b.c) { try { tint.set(b.c); tint.lerp(new THREE.Color(1, 1, 1), 0.35); } catch {} } else tint.setHSL(0.08 + hash(cz, cx) * 0.5, 0.06 + hash(cx * 3, cz) * 0.1, 0.8 + hash(cx, cz * 7) * 0.18);
+    const tint = new THREE.Color(1, 1, 1); if (b.c) { try { tint.set(b.c); const q = {}; tint.getHSL(q); tint.setHSL(q.h, q.s * 0.45, Math.max(q.l, 0.5)); /* (the map's colours are paint names: no wall is that bright) */ tint.lerp(new THREE.Color(1, 1, 1), 0.35); } catch {} } else tint.setHSL(0.08 + hash(cz, cx) * 0.5, 0.06 + hash(cx * 3, cz) * 0.1, 0.8 + hash(cx, cz * 7) * 0.18);
     // make the outline counter-clockwise seen from above, so the walls face out
     let sa = 0; for (let i = 0, j = P.length - 1; i < P.length; j = i++) sa += (P[j][0] - P[i][0]) * (P[j][1] + P[i][1]);
     if (sa > 0) P = P.slice().reverse();
@@ -187,8 +187,8 @@ export function buildMap(ctx) {
   // ---------- water: lakes, rivers, harbours and pools; the sea ----------
   const waterN = tex(canvas(256, 256, (g, w, h) => { const img = g.createImageData(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, a = Math.sin(x * 0.11 + Math.sin(y * 0.05) * 2) * 0.5 + Math.sin(y * 0.17 + x * 0.03) * 0.5; img.data[i] = 128 + a * 22; img.data[i + 1] = 128 + Math.cos(x * 0.07 + y * 0.09) * 22; img.data[i + 2] = 255; img.data[i + 3] = 255; } g.putImageData(img, 0, 0); }), false);
   waterN.repeat.set(0.05, 0.05);
-  const waterM = new THREE.MeshStandardMaterial({ color: isNight ? 0x0C2235 : 0x2C5E78, roughness: 0.12, metalness: 0.25, normalMap: waterN, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 1.2 });
-  const poolM = new THREE.MeshStandardMaterial({ color: 0x3FB5D8, roughness: 0.1, metalness: 0.1, normalMap: waterN, normalScale: new THREE.Vector2(0.15, 0.15) });
+  const waterM = new THREE.MeshStandardMaterial({ name: "rl_water", color: isNight ? 0x0C2235 : 0x2C5E78, roughness: 0.12, metalness: 0.25, normalMap: waterN, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 1.2 });
+  const poolM = new THREE.MeshStandardMaterial({ name: "rl_pool", color: 0x3FB5D8, roughness: 0.1, metalness: 0.1, normalMap: waterN, normalScale: new THREE.Vector2(0.15, 0.15) });
   const rimM = new THREE.MeshStandardMaterial({ color: 0xE9ECEF, roughness: 0.7 });
   // a competition pool seen from above: bright water over a pale floor, dark lane lines with T-ends
   const lanesT = tex(canvas(512, 256, (g2, w, h) => { const gr = g2.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, "#45C3E4"); gr.addColorStop(0.5, "#5ACDE8"); gr.addColorStop(1, "#45C3E4"); g2.fillStyle = gr; g2.fillRect(0, 0, w, h); g2.fillStyle = "#1E5C8C"; for (let k = 1; k < 8; k++) { const y = (k / 8) * h; g2.fillRect(w * 0.06, y - 3, w * 0.88, 6); g2.fillRect(w * 0.06, y - 10, 6, 20); g2.fillRect(w * 0.94 - 6, y - 10, 6, 20); } g2.fillRect(w * 0.06, 0, 4, h); g2.fillRect(w * 0.94 - 4, 0, 4, h); }));
@@ -211,7 +211,7 @@ export function buildMap(ctx) {
       const outP = P.map((q, i) => { const a = P[(i + n - 1) % n], b = P[(i + 1) % n], n1 = [q[1] - a[1], a[0] - q[0]], n2 = [b[1] - q[1], q[0] - b[0]], l1 = Math.hypot(...n1) || 1, l2 = Math.hypot(...n2) || 1, nx = n1[0] / l1 + n2[0] / l2, nz = n1[1] / l1 + n2[1] / l2, l = Math.hypot(nx, nz) || 1; return [q[0] - (cw * nx / l) * o, q[1] - (cw * nz / l) * o]; });
       for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n], c = outP[(i + 1) % n], d = outP[i]; for (const q of [a, b, c, a, c, d]) deck.push(q[0], w.level + 0.32, q[1]); }
       const gd = new THREE.BufferGeometry(); gd.setAttribute("position", new THREE.Float32BufferAttribute(deck, 3)); gd.computeVertexNormals();
-      group.add(new THREE.Mesh(gd, new THREE.MeshStandardMaterial({ color: 0xD9D6CF, roughness: 0.85, side: THREE.DoubleSide })));
+      group.add(new THREE.Mesh(gd, new THREE.MeshStandardMaterial({ name: "rl_conc_quay", color: 0xD9D6CF, roughness: 0.85, side: THREE.DoubleSide })));
     }
     const m = new THREE.Mesh(g, big ? poolLanesM : w.pool ? poolM : waterM); m.receiveShadow = true; group.add(m);
     if (w.pool) { // a white edge round the pool
@@ -232,7 +232,7 @@ export function buildMap(ctx) {
   // ---------- tunnels: walls up to a roof, lights along the roof, the portals ----------
   if (M.tunnels?.length) {
     const lightG = new THREE.BoxGeometry(0.5, 0.08, 1.6), lightM = new THREE.MeshStandardMaterial({ color: 0xFFFFFF, emissive: 0xFFE9C4, emissiveIntensity: 2.2 }), spots = [];
-    const tunM = new THREE.MeshStandardMaterial({ color: 0xBFC3C8, roughness: 0.85, side: THREE.DoubleSide });
+    const tunM = new THREE.MeshStandardMaterial({ name: "rl_conc_tunnel", color: 0xBFC3C8, roughness: 0.85, side: THREE.DoubleSide });
     // (Monaco's tunnel is open on the harbour side: a row of square pillars under the roof's edge instead of a wall)
     const open = tr.cfg.tunnelOpen, pillars = [];
     for (const [a, b] of M.tunnels) {
@@ -255,7 +255,7 @@ export function buildMap(ctx) {
   }
 
   // ---------- bridges: the track's own (decks under it), and roads and footpaths crossing over it ----------
-  const deckM = new THREE.MeshStandardMaterial({ color: 0x9EA3A8, roughness: 0.8, side: THREE.DoubleSide }), railM = new THREE.MeshStandardMaterial({ color: 0x6B7078, metalness: 0.5, roughness: 0.5 });
+  const deckM = new THREE.MeshStandardMaterial({ name: "rl_conc_deck", color: 0x9EA3A8, roughness: 0.8, side: THREE.DoubleSide }), railM = new THREE.MeshStandardMaterial({ color: 0x6B7078, metalness: 0.5, roughness: 0.5 });
   const trackBridges = [...(M.bridges ?? [])];
   for (const c of tr.crossings) if (!trackBridges.some(([a, b]) => c.up >= a - 20 && c.up <= b + 20)) trackBridges.push([c.up - 30, c.up + 30]);
   for (const [a, b] of trackBridges) {
@@ -267,7 +267,7 @@ export function buildMap(ctx) {
   // bridges among them raised on piers (high enough over the track)
   if (M.roads?.length) {
     const roadM = new THREE.MeshStandardMaterial({ color: isNight ? 0x2E3136 : 0x4A4D53, roughness: 0.93, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-    const bridgeM = new THREE.MeshStandardMaterial({ color: isNight ? 0x5C6066 : 0x9A9FA5, roughness: 0.85, side: THREE.DoubleSide });
+    const bridgeM = new THREE.MeshStandardMaterial({ name: "rl_conc_bridge", color: isNight ? 0x5C6066 : 0x9A9FA5, roughness: 0.85, side: THREE.DoubleSide });
     const ground = new Map(), deck = [], piers = [];
     const dens = (pts, step) => { const out = []; for (let k = 0; k < pts.length - 1; k++) { const [x0, z0] = pts[k], [x1, z1] = pts[k + 1], n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / step)); for (let j = 0; j < n; j++) out.push([x0 + ((x1 - x0) * j) / n, z0 + ((z1 - z0) * j) / n]); } out.push(pts[pts.length - 1]); return out; };
     const ribbon = (pts, ys, w, list, thick = 0) => {
@@ -327,7 +327,7 @@ export function buildMap(ctx) {
       for (const s of [1, -1]) { const ox = nx * s, oz = nz * s; quad([x0 + ox, y, z0 + oz], [x1 + ox, y, z1 + oz], [x1 + ox, y + (foot ? 1.3 : 1.0), z1 + oz], [x0 + ox, y + (foot ? 1.3 : 1.0), z0 + oz]); }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: foot ? 0x8F959C : 0xA3A8AD, roughness: 0.8, side: THREE.DoubleSide })); m.castShadow = true; m.receiveShadow = true; group.add(m);
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ name: "rl_conc_foot", color: foot ? 0x8F959C : 0xA3A8AD, roughness: 0.8, side: THREE.DoubleSide })); m.castShadow = true; m.receiveShadow = true; group.add(m);
     // piers at the ends of the span (outside the barriers)
     for (const [x, z] of [keep[0], keep[keep.length - 1]]) { const gy = groundAt(x, z).h, h = y - t - gy; if (h > 0.5) { const p = new THREE.Mesh(new THREE.BoxGeometry(foot ? 0.6 : 1.6, h, foot ? 0.6 : w * 0.8), railM); p.position.set(x, gy + h / 2, z); p.rotation.y = Math.atan2(keep[1][0] - keep[0][0], keep[1][1] - keep[0][1]); group.add(p); } }
   }
@@ -337,5 +337,5 @@ export function buildMap(ctx) {
   const woods = M.areas.filter((a) => a.k === "wood" || a.k === "scrub").map((a) => ({ ...a, ar: area(a.p) }));
   const totalWood = woods.reduce((s, a) => s + a.ar, 0);
   for (const w of woods) { const xs = w.p.map((p) => p[0]), zs = w.p.map((p) => p[1]), n = Math.min(3000, Math.round((w.ar / Math.max(totalWood, 1)) * Math.min(9000, totalWood / 70))); let got = 0, tries = 0; while (got < n && tries++ < n * 6) { const x = Math.min(...xs) + rnd() * (Math.max(...xs) - Math.min(...xs)), z = Math.min(...zs) + rnd() * (Math.max(...zs) - Math.min(...zs)); if (pointInPoly(x, z, w.p)) { treeSpots.push({ x, z, scrub: w.k === "scrub" }); got++; } } }
-  return { blocked, buildings: nB, treeSpots };
+  return { blocked, buildings: nB, treeSpots, woods, inPoly: pointInPoly };
 }

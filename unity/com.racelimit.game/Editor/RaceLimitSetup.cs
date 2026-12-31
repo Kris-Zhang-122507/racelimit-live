@@ -86,7 +86,7 @@ namespace RaceLimit.EditorTools
                     { var mapF = rd.GetType().GetField("m_RendererFeatureMap", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance); var map = mapF != null ? mapF.GetValue(rd) as List<long> : null; if (map != null) map.Add(id); }
                     var validate = rd.GetType().GetMethod("ValidateRendererFeatures", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public); if (validate != null) validate.Invoke(rd, null);
                     EditorUtility.SetDirty(rd); AssetDatabase.SaveAssets();
-                    Debug.Log("RaceLimit: ambient occlusion added to " + rd.name + " (it's on with Graphics: High)");
+                    Debug.Log("RaceLimit: ambient occlusion added to " + rd.name + " (it's on with Graphics: High and Ultra)");
                 }
             }
             catch (Exception e) { Debug.Log("RaceLimit: couldn't add ambient occlusion (" + e.Message + "). To add it by hand: the URP Renderer asset → Add Renderer Feature → Screen Space Ambient Occlusion."); }
@@ -244,7 +244,7 @@ namespace RaceLimit.EditorTools
         public static Scene NewScene()
         {
             Directory.CreateDirectory(OUT + "/Scenes"); Directory.CreateDirectory(OUT + "/Generated"); Directory.CreateDirectory(OUT + "/Resources");
-            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single); KeepShaders();
             var sunGo = new GameObject("Sun"); var sun = sunGo.AddComponent<Light>();
             sun.type = LightType.Directional; sun.intensity = 1.7f; sun.color = new Color(1f, 0.96f, 0.9f); sun.shadows = LightShadows.Soft; sun.shadowStrength = 0.85f;
             sunGo.transform.rotation = Quaternion.Euler(42f, -40f, 0f);
@@ -260,6 +260,23 @@ namespace RaceLimit.EditorTools
             RenderSettings.ambientSkyColor = new Color(0.62f, 0.7f, 0.82f); RenderSettings.ambientEquatorColor = new Color(0.52f, 0.54f, 0.52f); RenderSettings.ambientGroundColor = new Color(0.28f, 0.27f, 0.24f);
             RenderSettings.fog = true; RenderSettings.fogMode = FogMode.ExponentialSquared; RenderSettings.fogDensity = 0.00045f; RenderSettings.fogColor = new Color(0.74f, 0.79f, 0.85f);
             return scene;
+        }
+
+        // Materials the game makes while it runs (RLLook, RLSky, RLTrees) use shaders that a built game would leave out, as no
+        // asset asks for them: one saved material for each, with the switches they use, keeps them in.
+        static void KeepShaders()
+        {
+            Keep("Universal Render Pipeline/Complex Lit", "RL_Keep_Lacquer", "_CLEARCOAT");
+            Keep("Universal Render Pipeline/Lit", "RL_Keep_Ground", "_NORMALMAP", "_DETAIL_SCALED", "_METALLICSPECGLOSSMAP");
+            Keep("Universal Render Pipeline/Lit", "RL_Keep_Steel", "_NORMALMAP", "_DETAIL_SCALED");
+            Keep("Universal Render Pipeline/Lit", "RL_Keep_Water", "_NORMALMAP", "_DETAIL_MULX2");
+            Keep("Universal Render Pipeline/Lit", "RL_Keep_Leaves", "_ALPHATEST_ON");
+            Keep("Skybox/Panoramic", "RL_Keep_Sky");
+        }
+        static void Keep(string shader, string name, params string[] on)
+        {
+            string path = OUT + "/Resources/" + name + ".mat"; if (File.Exists(path)) return; var sh = Shader.Find(shader); if (sh == null) return;
+            var m = new Material(sh) { name = name, enableInstancing = true }; foreach (var k in on) m.EnableKeyword(k); SaveAsset(m, path);
         }
 
         // the car on the grid, the game (input, timing, display, Tecpro) and the camera

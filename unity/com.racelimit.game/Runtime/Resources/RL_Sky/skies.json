@@ -1,0 +1,194 @@
+{
+ "skies": [
+  {
+   "name": "clear",
+   "night": false,
+   "range": 4.0,
+   "sunU": 0.6003,
+   "sunHeight": 43.0,
+   "sun": 2.1,
+   "colour": [
+    1.0,
+    0.946,
+    0.871
+   ],
+   "haze": [
+    0.507,
+    0.609,
+    0.758
+   ],
+   "cloud": 0.22
+  },
+  {
+   "name": "noon",
+   "night": false,
+   "range": 4.0,
+   "sunU": 0.6003,
+   "sunHeight": 49.8,
+   "sun": 2.1,
+   "colour": [
+    1.0,
+    0.961,
+    0.911
+   ],
+   "haze": [
+    0.786,
+    0.91,
+    1.066
+   ],
+   "cloud": 0.22
+  },
+  {
+   "name": "cumulus",
+   "night": false,
+   "range": 4.0,
+   "sunU": 0.595,
+   "sunHeight": 47.9,
+   "sun": 1.7,
+   "colour": [
+    1.0,
+    0.982,
+    0.9
+   ],
+   "haze": [
+    0.423,
+    0.436,
+    0.506
+   ],
+   "cloud": 0.27
+  },
+  {
+   "name": "summer",
+   "night": false,
+   "range": 4.0,
+   "sunU": 0.6003,
+   "sunHeight": 43.0,
+   "sun": 1.66,
+   "colour": [
+    1.0,
+    0.86,
+    0.638
+   ],
+   "haze": [
+    0.484,
+    0.528,
+    0.519
+   ],
+   "cloud": 0.26
+  },
+  {
+   "name": "wisps",
+   "night": false,
+   "range": 4.0,
+   "sunU": 0.5999,
+   "sunHeight": 37.9,
+   "sun": 1.5,
+   "colour": [
+    1.0,
+    0.952,
+    0.871
+   ],
+   "haze": [
+    0.412,
+    0.433,
+    0.455
+   ],
+   "cloud": 0.3
+  },
+  {
+   "name": "heavy",
+   "night": false,
+   "range": 4.0,
+   "sunU": 0.6003,
+   "sunHeight": 58.6,
+   "sun": 1.05,
+   "colour": [
+    1.0,
+    0.98,
+    0.936
+   ],
+   "haze": [
+    0.289,
+    0.303,
+    0.319
+   ],
+   "cloud": 0.33
+  },
+  {
+   "name": "evening",
+   "night": false,
+   "range": 4.0,
+   "sunU": 0.6375,
+   "sunHeight": 12.7,
+   "sun": 1.8,
+   "colour": [
+    1.0,
+    0.917,
+    0.711
+   ],
+   "haze": [
+    0.802,
+    1.057,
+    1.1
+   ],
+   "cloud": 0.28
+  },
+  {
+   "name": "dusk",
+   "night": true,
+   "range": 1.0,
+   "sunU": 0.5999,
+   "sunHeight": 2.2,
+   "sun": 0.0,
+   "colour": [
+    1.0,
+    0.491,
+    0.396
+   ],
+   "haze": [
+    0.053,
+    0.067,
+    0.085
+   ],
+   "cloud": 0.28
+  },
+  {
+   "name": "night_city",
+   "night": true,
+   "range": 0.5,
+   "sunU": 0.5,
+   "sunHeight": 0,
+   "sun": 0,
+   "colour": [
+    1,
+    1,
+    1
+   ],
+   "haze": [
+    0.0698,
+    0.0572,
+    0.0617
+   ],
+   "cloud": 0.4
+  },
+  {
+   "name": "night_clear",
+   "night": true,
+   "range": 0.5,
+   "sunU": 0.5,
+   "sunHeight": 0,
+   "sun": 0,
+   "colour": [
+    1,
+    1,
+    1
+   ],
+   "haze": [
+    0.0292,
+    0.0283,
+    0.0408
+   ],
+   "cloud": 0.0
+  }
+ ]
+}

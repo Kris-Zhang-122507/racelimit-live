@@ -162,4 +162,4 @@ def crowd():
     save(s, "crowd_a", alpha=False)
 
 if __name__ == "__main__":
-    leaves(); needles(); frond(); bark(); tuft(); carbon(); crowd()
+    carbon(); crowd() # (leaves, needles, fronds, bark and tufts are photographed ones now: pbr/plants.py)

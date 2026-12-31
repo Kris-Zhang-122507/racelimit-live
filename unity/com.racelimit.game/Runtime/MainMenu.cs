@@ -314,12 +314,12 @@ namespace RaceLimit
             else if (tab == 2)
             {
                 c = MenuUi.Row(p, x, y, w, "Quality", RaceSettings.GraphicsNames, RaceSettings.Graphics); if (c >= 0) { RaceSettings.Graphics = c; RLCore.Get().ApplyGraphics(); } y += rh;
-                Note(x, ref y, w, RaceSettings.GraphicsAbout[Mathf.Clamp(RaceSettings.Graphics, 0, 2)]);
+                Note(x, ref y, w, RaceSettings.GraphicsAbout[Mathf.Clamp(RaceSettings.Graphics, 0, 3)]);
                 c = MenuUi.Row(p, x, y, w, "Drawn at", RaceSettings.RenderScaleNames, RaceSettings.RenderScale); if (c >= 0) { RaceSettings.RenderScale = c; RLCore.Get().ApplyGraphics(); } y += rh;
                 Note(x, ref y, w, "A share of your screen's resolution: lower is smoother, higher is sharper.");
                 c = MenuUi.Row(p, x, y, w, "Frame rate", new[] { "Match the screen", "As fast as it can" }, RaceSettings.VSync ? 0 : 1); if (c >= 0) { RaceSettings.VSync = c == 0; RLCore.Get().ApplyGraphics(); } y += rh;
                 c = MenuUi.Row(p, x, y, w, "Motion blur", OffOn, RaceSettings.MotionBlur ? 1 : 0); if (c >= 0) { RaceSettings.MotionBlur = c == 1; RLCore.Get().ApplyGraphics(); } y += rh;
-                Note(x, ref y, w, "Only with quality on High.");
+                Note(x, ref y, w, "Only with quality on High or Ultra.");
                 c = MenuUi.Row(p, x, y, w, "Safety and medical car lights", new[] { "Steady", "Flashing" }, RaceSettings.SafetyCarFlash ? 1 : 0); if (c >= 0) RaceSettings.SafetyCarFlash = c == 1; y += rh;
                 Note(x, ref y, w, "Flashing is how the real one does it: about twice a second. Nothing else in the game flashes.");
                 c = MenuUi.Row(p, x, y, w, "Show frames per second", OffOn, RaceSettings.ShowFps ? 1 : 0); if (c >= 0) RaceSettings.ShowFps = c == 1; y += rh;

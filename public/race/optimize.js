@@ -8,7 +8,7 @@ const matKey = (m) => {
   const a = m.material;
   if (Array.isArray(a)) return null;
   const tex = (t) => (t ? t.uuid : "");
-  return [a.type, a.color?.getHexString(), a.emissive?.getHexString(), a.emissiveIntensity, a.roughness, a.metalness, a.clearcoat, a.clearcoatRoughness, a.envMapIntensity, a.side, a.transparent, a.opacity, a.depthWrite, a.alphaTest, a.vertexColors, a.polygonOffset, tex(a.map), tex(a.normalMap), tex(a.emissiveMap), tex(a.roughnessMap), a.iridescence ?? ""].join(",");
+  return [a.type, a.color?.getHexString(), a.emissive?.getHexString(), a.emissiveIntensity, a.roughness, a.metalness, a.clearcoat, a.clearcoatRoughness, a.envMapIntensity, a.side, a.transparent, a.opacity, a.depthWrite, a.alphaTest, a.vertexColors, a.polygonOffset, tex(a.map), tex(a.normalMap), tex(a.emissiveMap), tex(a.roughnessMap), a.iridescence ?? "", /^rl_/.test(a.name) ? a.name : ""].join(",");
 };
 
 export function mergeCar(car, keepOut = []) {

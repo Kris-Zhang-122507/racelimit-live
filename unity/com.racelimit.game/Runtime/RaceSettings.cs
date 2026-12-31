@@ -48,7 +48,7 @@ namespace RaceLimit
         public static string LastTrack { get { return PlayerPrefs.GetString("RaceLimit.lastTrack", ""); } set { PlayerPrefs.SetString("RaceLimit.lastTrack", value); } }
         public static int TimeOfDay { get { return I("timeOfDay", 0); } set { I_("timeOfDay", value); } } // 0 as in real life, 1 day, 2 night
         // graphics and sound
-        public static int Graphics { get { return I("graphics", 1); } set { I_("graphics", value); } }   // 0 low, 1 medium, 2 high
+        public static int Graphics { get { return I("graphics", 1); } set { I_("graphics", value); } }   // 0 low, 1 medium, 2 high, 3 ultra
         public static bool ShowFps { get { return I("fps", 0) == 1; } set { I_("fps", value ? 1 : 0); } }
         public static bool VSync { get { return I("vsync", 1) == 1; } set { I_("vsync", value ? 1 : 0); } }
         // the resolution the 3D picture is drawn at, against the screen's (the menus and display stay sharp either way):
@@ -57,17 +57,18 @@ namespace RaceLimit
         static readonly float[] RenderScales = { 0f, 0.7f, 0.85f, 1f, 1.25f };
         public static int RenderScale { get { return Mathf.Clamp(I("renderScale", 0), 0, 4); } set { I_("renderScale", value); } }
         public static float RenderScaleFor(int graphics) { int r = RenderScale; return r > 0 ? RenderScales[r] : graphics == 0 ? 0.7f : graphics == 1 ? 0.85f : 1f; }
-        public static bool MotionBlur { get { return I("motionBlur", 0) == 1; } set { I_("motionBlur", value ? 1 : 0); } } // (High only)
+        public static bool MotionBlur { get { return I("motionBlur", 0) == 1; } set { I_("motionBlur", value ? 1 : 0); } } // (High and Ultra)
         public static int MusicVolume { get { return I("music", 7); } set { I_("music", Mathf.Clamp(value, 0, 10)); } } // 0–10
         public static int SoundVolume { get { return I("sound", 8); } set { I_("sound", Mathf.Clamp(value, 0, 10)); } } // 0–10
 
         // the graphics presets: Low and Medium are meant for a laptop's built-in graphics
-        public static readonly string[] GraphicsNames = { "Low", "Medium", "High" };
+        public static readonly string[] GraphicsNames = { "Low", "Medium", "High", "Ultra" };
         public static readonly string[] GraphicsAbout =
         {
             "No shadows or mirrors, plainer ground and trees. The smoothest on a laptop.",
             "Shadows near the car, detailed ground and cars. A good balance on a laptop.",
             "Shadows far out, soft shading in corners, reflections in the paint. For a graphics card.",
+            "High, plus drifting 3D cloud, real bumps in the gravel and more grass and trees. For a fast graphics card.",
         };
 
         public static readonly string[] LevelNames = { "Easy", "Medium", "Hard", "Expert" };

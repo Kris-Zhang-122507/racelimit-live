@@ -4,10 +4,10 @@
 // start gantry and brake boards. Everything is generated, nothing is downloaded.
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { addProps } from "./trackprops.js?v=myazury0";
-import { pitKit, pitBuilding, pitStand, heap } from "./pits.js?v=myazury0";
-import { TEAMS } from "./car.js?v=myazury0";
-import { prepareMap, settleWater, buildMap } from "./trackworld.js?v=myazury0";
+import { addProps } from "./trackprops.js?v=myb3ahdy";
+import { pitKit, pitBuilding, pitStand, heap } from "./pits.js?v=myb3ahdy";
+import { TEAMS } from "./car.js?v=myb3ahdy";
+import { prepareMap, settleWater, buildMap } from "./trackworld.js?v=myb3ahdy";
 
 const smoothstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -328,10 +328,10 @@ export function buildCircuit(tr, scene, { profile, team, line } = {}) {
     for (const s of [1, -1]) { const k = sideK(s); for (const [a, b] of runs((i) => WT[k][i] === 1, 2)) strip(a, b, (i) => sided(s, [[W[k][i] + tecBack(k, i) + 0.06, 0], [W[k][i] + tecBack(k, i) + 0.06, 1.3], [W[k][i] + tecBack(k, i) + 0.36, 1.3]]), conc, { vScale: 4 }); }
     // the banner across the front row: made-up sponsors
     const sponsors = [["NORTHWIND", "#1D4E89", "#F2F4F7"], ["ARCLIGHT", "#F2F4F7", "#E2502B"], ["TIDELINE", "#0E7C7B", "#F2F4F7"], ["QUILLON", "#16181D", "#F5C518"], ["BLUEFERN", "#F2F4F7", "#2E7D4F"], ["RACELIMIT", "#16181D", "#FFA51F"]];
-    const bannerTex = tex(canvas(2048, 128, (g, w, h) => {
+    const bannerTex = tex(canvas(4096, 256, (g, w, h) => {
       const seg = w / sponsors.length;
-      sponsors.forEach(([name, bg, fg], n) => { g.fillStyle = bg; g.fillRect(n * seg, 0, seg, h); g.fillStyle = fg; g.font = "700 76px BC, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(name, n * seg + seg / 2, h / 2 + 3); g.fillRect(n * seg + 18, h - 16, seg - 36, 5); });
-      g.fillStyle = "rgba(0,0,0,.25)"; for (let n = 0; n <= sponsors.length; n++) g.fillRect(n * seg - 1, 0, 2, h);
+      sponsors.forEach(([name, bg, fg], n) => { g.fillStyle = bg; g.fillRect(n * seg, 0, seg, h); g.fillStyle = fg; g.font = "700 152px BC, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(name, n * seg + seg / 2, h / 2 + 6); g.fillRect(n * seg + 36, h - 32, seg - 72, 10); });
+      g.fillStyle = "rgba(0,0,0,.25)"; for (let n = 0; n <= sponsors.length; n++) g.fillRect(n * seg - 2, 0, 4, h);
     }));
     const bannerM = new THREE.MeshStandardMaterial({ map: bannerTex, roughness: 0.75, side: THREE.DoubleSide });
     const BANNER_LEN = 42; // metres for one run of all the sponsors
@@ -425,7 +425,7 @@ export function buildCircuit(tr, scene, { profile, team, line } = {}) {
     const SP = [["NORTHWIND", "#1D4E89", "#F2F4F7"], ["ARCLIGHT", "#F2F4F7", "#E2502B"], ["TIDELINE", "#0E7C7B", "#F2F4F7"], ["QUILLON", "#16181D", "#F5C518"], ["BLUEFERN", "#F2F4F7", "#2E7D4F"], ["RACELIMIT", "#16181D", "#FFA51F"]];
     const kit = pitKit({ tex, canvas, teams: crews, sponsors: SP });
     // (the boards again, turned to run along the pit road's own strips: they repeat along v)
-    kit.boardsV = new THREE.MeshStandardMaterial({ map: tex(canvas(128, 2048, (g, w, h) => { g.translate(w, 0); g.rotate(Math.PI / 2); if (ts < 0) { g.translate(h, w); g.rotate(Math.PI); } g.drawImage(kit.M.boards.map.image, 0, 0); })), roughness: 0.6, side: THREE.DoubleSide });
+    kit.boardsV = new THREE.MeshStandardMaterial({ map: tex(canvas(256, 4096, (g, w, h) => { g.translate(w, 0); g.rotate(Math.PI / 2); if (ts < 0) { g.translate(h, w); g.rotate(Math.PI); } g.drawImage(kit.M.boards.map.image, 0, 0); })), roughness: 0.6, side: THREE.DoubleSide });
     // (garTrack: the garages stand on the track's side of the lane — Monaco; GS is the garages' side, gDoor where their doors are)
     const garTrack = !!R.garTrack, GS = garTrack ? ts : -ts, inGar = (i) => R.mj[i] >= R.garages[0] - 24 && R.mj[i] <= R.garages[1] + 24;
     const gOut = (i) => R.wall[R.gk][i], gDoor = (i) => (garTrack ? R.wall[R.tk][i] : gOut(i));
@@ -595,12 +595,12 @@ export function buildCircuit(tr, scene, { profile, team, line } = {}) {
     const ct = T.crowd.clone(); ct.needsUpdate = true; ct.repeat.set(len / 40, rows);
     const slopeLen = Math.hypot(H, D), face = new THREE.Mesh(new THREE.PlaneGeometry(len, slopeLen), new THREE.MeshStandardMaterial({ name: "rl_crowd", map: ct, roughness: 0.9 }));
     face.position.set(0, 1 + H / 2, D / 2); face.rotation.set(Math.atan2(D, H), Math.PI, 0); g.add(face); // slopes up and back, facing the track
-    const shell = new THREE.MeshStandardMaterial({ color: 0x2A2E36, roughness: 0.8 });
+    const shell = new THREE.MeshStandardMaterial({ name: "rl_conc_stand", color: 0x2A2E36, roughness: 0.8 });
     const front = new THREE.Mesh(new THREE.BoxGeometry(len, 1, 0.3), new THREE.MeshStandardMaterial({ map: T.concrete, roughness: 0.85 })); front.position.set(0, 0.5, 0); g.add(front);
     const back = new THREE.Mesh(new THREE.BoxGeometry(len, H + 4, 0.4), shell); back.position.set(0, (H + 4) / 2, D + 0.3); g.add(back);
     const sideShape = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(D, 0), new THREE.Vector2(D, H + 1), new THREE.Vector2(0, 1)]);
     for (const sx of [-1, 1]) { const sw = new THREE.Mesh(new THREE.ExtrudeGeometry(sideShape, { depth: 0.3, bevelEnabled: false }), shell); sw.rotation.y = -Math.PI / 2; sw.position.set(sx * len / 2 + (sx > 0 ? 0.3 : 0), 0, 0); g.add(sw); }
-    const roofM = new THREE.MeshStandardMaterial({ color: 0xE3E6EA, metalness: 0.5, roughness: 0.35 });
+    const roofM = new THREE.MeshStandardMaterial({ name: "rl_panel_roof", color: 0xE3E6EA, metalness: 0.5, roughness: 0.35 });
     const roof = new THREE.Mesh(new THREE.BoxGeometry(len + 2, 0.4, D + 4), roofM); roof.position.set(0, H + 5, D / 2 - 1); g.add(roof);
     for (let x = -len / 2; x <= len / 2 + 0.1; x += len / Math.max(1, Math.round(len / 40))) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.4, H + 5, 0.4), roofM); p.position.set(x, (H + 5) / 2, D + 0.1); g.add(p); }
     g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
@@ -707,6 +707,17 @@ export function buildCircuit(tr, scene, { profile, team, line } = {}) {
         list.forEach((t, j) => { const ht = 7 + t.r * 7; TREES.push([3, t.x, t.h, t.z, ht + 1.5, 4 * (0.9 + t.r * 0.3), t.yaw, t.r]); c.setHSL(0.24 + t.r * 0.06, 0.45, 0.28 + t.r * 0.1); q.setFromAxisAngle(up, t.yaw); m4.compose(V.set(t.x, t.h + ht / 2, t.z), q, Sv.set(1, ht, 1)); trunks.setMatrixAt(j, m4); m4.compose(V.set(t.x, t.h + ht, t.z), q, Sv.setScalar(0.9 + t.r * 0.3)); crowns.setMatrixAt(j, m4); crowns.setColorAt(j, c); });
         add(crowns); add(trunks);
       }
+    }
+    // (for the Unity version, which can draw far more of them: the woods near the track filled in properly, a tree every
+    // 6 or 7 m as in a real one; only listed, not drawn here. export-track.mjs asks for them)
+    if (globalThis.RL_DENSE && mapRes.woods?.length) {
+      const all = [], cut = (MIX.fir ?? 0) / ((MIX.fir ?? 0) + (MIX.leafy ?? 0) || 1); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < N; i += 10) { x0 = Math.min(x0, X[i]); x1 = Math.max(x1, X[i]); z0 = Math.min(z0, Z[i]); z1 = Math.max(z1, Z[i]); }
+      for (const w of mapRes.woods) { const xs = w.p.map((p) => p[0]), zs = w.p.map((p) => p[1]);
+        for (let gx = Math.max(x0 - 230, Math.min(...xs)); gx < Math.min(x1 + 230, Math.max(...xs)); gx += 6.4) for (let gz = Math.max(z0 - 230, Math.min(...zs)); gz < Math.min(z1 + 230, Math.max(...zs)); gz += 6.4) {
+          const x = gx + (rnd() - 0.5) * 5.4, z = gz + (rnd() - 0.5) * 5.4; if (!mapRes.inPoly(x, z, w.p)) continue; let d = 1e9; for (let i = 0; i < N; i += 12) d = Math.min(d, (x - X[i]) ** 2 + (z - Z[i]) ** 2); d = Math.sqrt(d); if (d > 230 || (d > 95 && rnd() < 0.55)) continue;
+          const gd = groundAt(x, z); if (gd.d < (gd.flat ?? 0) + 6 || inKeepOut(x, z, 9) || !clearOfTrack(x, z, 7) || props.blocked(x, z, 6) || mapRes.blocked(x, z, 5)) continue; all.push([x, gd.h, z, w.k === "scrub"]); } }
+      for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; }
+      for (const [x, y, z, scrub] of all.slice(0, 20000)) { const k = scrub && rnd() < 0.7 ? 2 : rnd() < cut ? 0 : 1, sc = 0.95 + rnd() * 0.8, r = 2.6 + rnd() * 2.2; TREES.push(k === 0 ? [0, x, y, z, 11.3 * sc, 3 * sc, rnd() * 6.283, rnd()] : k === 1 ? [1, x, y, z, 5.5 + r * 1.7, r, rnd() * 6.283, rnd()] : [2, x, y, z, 1.6 + rnd() * 1.4, 1.2 + rnd(), rnd() * 6.283, rnd()]); }
     }
   }
 

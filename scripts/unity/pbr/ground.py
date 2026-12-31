@@ -9,7 +9,10 @@ Scans: SCANS (folder with ambientCG's <Id>_2K-JPG_*.jpg somewhere inside), KTX (
 import cv2, glob, numpy as np, os, sys
 SCANS = os.environ.get("SCANS", "/home/claude/papyszoo"); KTX = os.environ.get("KTX", "/tmp/ktx"); OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../unity/com.racelimit.game/Runtime/Resources/RL_HD/")
 R = np.random.default_rng(11)
+PH = os.environ.get("PH", "/home/claude/zuujis") # (clones of github.com/zuujis-cc0/polyhaven-textures-*)
 def find(id_, kind):
+    f = glob.glob(f"{PH}/polyhaven-textures-*/{id_}/2k/{id_}_{ {'Color': 'diff', 'NormalGL': 'nor_gl', 'Displacement': 'disp'}[kind]}_2k.jpg")
+    if f: return cv2.imread(f[0])
     f = glob.glob(f"{SCANS}/x_*/**/{id_}_2K-JPG_{kind}.jpg", recursive=True) or glob.glob(f"{KTX}/{id_}_*{kind}.png") or glob.glob(f"{KTX}/{id_}_{ {'Color': 'albedo', 'NormalGL': 'normal', 'Displacement': 'height'}[kind]}.png")
     i = cv2.imread(f[0]); return i
 lin = lambda i: (i.astype(np.float32) / 255) ** 2.2
@@ -23,17 +26,26 @@ def noise(n, scale, seed, oct_=4):
     return out / out.std() / 2
 def flat(i, s=.25):
     """evens out the scan's own large light and dark areas, which are what give a repeat away"""
-    f = i.copy(); k = int(i.shape[0] * s) | 1; b = cv2.GaussianBlur(cv2.copyMakeBorder(i, k, k, k, k, cv2.BORDER_WRAP), (0, 0), k / 3)[k:-k, k:-k]; return f / np.maximum(b, 1e-4) * i.reshape(-1, 3).mean(0)
-def scatter(scan, scan_m, big_m, n=2048, turn=True, cover=3.0):
-    """big_m metres of it from pieces of a scan that is scan_m metres across"""
-    px = max(24, int(round(scan_m / big_m * n))); s = cv2.resize(scan, (px, px), interpolation=cv2.INTER_AREA); m = px // 2; reps = int(np.ceil(n / px)) + 1
-    out = np.tile(s, (reps, reps, 1))[:n, :n].copy(); yy, xx = np.mgrid[-1:1:px * 1j, -1:1:px * 1j]
-    for k in range(int(cover * (n / px) ** 2) * 2):
-        w = int(px * R.uniform(.55, 1)); x, y = R.integers(0, n, 2); p = np.roll(s, tuple(R.integers(0, px, 2)), (0, 1))[:w, :w]
+    q = cv2.resize(i, None, fx=.125, fy=.125, interpolation=cv2.INTER_AREA); k = int(q.shape[0] * s) | 1; b = cv2.GaussianBlur(cv2.copyMakeBorder(q, k, k, k, k, cv2.BORDER_WRAP), (0, 0), k / 3)[k:-k, k:-k]
+    return i / np.maximum(cv2.resize(b, i.shape[1::-1], interpolation=cv2.INTER_CUBIC), 1e-4) * i.reshape(-1, 3).mean(0)
+def scatter(scan, scan_m, big_m, n=2048, turn=True, cover=3.0, least=.55):
+    """big_m metres of it from pieces of a scan that is scan_m metres across. A piece takes over where its light bits stand out
+    above what's there, so the join runs between the stones or blades and nothing gets blurred"""
+    px = max(24, int(round(scan_m / big_m * n))); s = cv2.resize(scan, (px, px), interpolation=cv2.INTER_AREA); g = s.mean(2); g = (g - g.mean()) / (g.std() + 1e-6); s = np.dstack([s, g]).astype(np.float32); reps = int(np.ceil(n / px)) + 1
+    out = np.tile(s, (reps, reps, 1))[:n, :n].copy()
+    for k in range(int(cover * (n / px) ** 2) * 3):
+        w = int(px * R.uniform(least, 1)); x, y = R.integers(0, n, 2); p = np.roll(s, tuple(R.integers(0, px, 2)), (0, 1))[:w, :w]
         if turn: p = np.rot90(p, R.integers(0, 4)); p = p[::-1] if R.random() < .5 else p
-        a = np.linspace(-1, 1, w); ang = np.arctan2(a[:, None], a[None]); rad = np.hypot(a[:, None], a[None]); edge = .72 + .12 * np.sin(ang * 3 + R.uniform(0, 6)) + .08 * np.sin(ang * 5 + R.uniform(0, 6)); al = np.clip((edge - rad) / .22, 0, 1).astype(np.float32)[..., None]
-        iy, ix = np.arange(y, y + w) % n, np.arange(x, x + w) % n; g = np.ix_(iy, ix); out[g] = out[g] * (1 - al) + p * al
-    return out
+        a = np.linspace(-1, 1, w); ang = np.arctan2(a[:, None], a[None]); rad = np.hypot(a[:, None], a[None]); edge = .74 + .12 * np.sin(ang * 3 + R.uniform(0, 6)) + .08 * np.sin(ang * 5 + R.uniform(0, 6)) + .05 * np.sin(ang * 11 + R.uniform(0, 6))
+        iy, ix = np.arange(y, y + w) % n, np.arange(x, x + w) % n; q = np.ix_(iy, ix); o = out[q]; al = np.clip((edge - rad) / .1 + (p[..., 3] - o[..., 3]) * .55 * (rad > edge - .3), 0, 1)[..., None]
+        out[q] = o * (1 - al) + p * al
+    return out[..., :3]
+def shine(name, m, n=1024):
+    """how smooth the surface is from place to place (1 = as smooth as RLLook says), for the sun's glint: in the clear part of a .png"""
+    m = cv2.resize(m.astype(np.float32), (n, n), interpolation=cv2.INTER_AREA); cv2.imwrite(OUT + name + "_s.png", np.dstack([np.zeros((n, n, 3)), np.clip(m, 0, 1) * 255]).round().astype(np.uint8)[..., [0, 1, 2, 3]], [cv2.IMWRITE_PNG_COMPRESSION, 9])
+def veins(n, scale, seed, width=.05):
+    """1 along the wandering edges of large uneven patches"""
+    return np.exp(-(noise(n, scale, seed, 5) / width) ** 2)
 def to(i, rgb):
     """to this average colour (sRGB)"""
     t = (np.float32(rgb[::-1]) / 255) ** 2.2; return i * (t / i.reshape(-1, 3).mean(0))
@@ -53,24 +65,57 @@ def cracks(n, count, seed, length=300):
             for oy in (-n, 0, n): cv2.polylines(m, [np.int32((p + (ox, oy)) * 8)], False, 255, 1, cv2.LINE_AA, 3)
     return m.astype(np.float32) / 255
 def asphalt():
-    c = lin(find("Asphalt031", "Color")); b = scatter(flat(c), 2.4, 28); n = 2048
-    b *= (1 + .085 * noise(n, 3, 1) + .05 * noise(n, 14, 2))[..., None]
-    for k in range(7): # (old repairs: a shade darker or lighter, with a sealed edge)
-        w, h = int(R.uniform(60, 260)), int(R.uniform(40, 130)); x, y = R.integers(0, n - 300, 2); f = R.choice([.86, .9, 1.07]); w, h = (w, h) if R.random() < .5 else (h, w)
-        b[y:y + h, x:x + w] *= f; m = np.zeros((n, n), np.uint8); cv2.rectangle(m, (x, y), (x + w, y + h), 255, 2, cv2.LINE_AA); b *= 1 - .3 * (m / 255.)[..., None]
-    b *= 1 - .38 * cracks(n, 16, 3)[..., None]
-    save("asphalt", to(b, (60, 60, 62))); detail("asphalt", c, find("Asphalt031", "NormalGL"), .8)
+    """racing asphalt: dark binder worn off the tops of the stones, joins between the laid strips, repairs, fine cracks"""
+    n = 2048; c = lin(find("asphalt_track", "Color")); p = lin(find("asphalt_pit_lane", "Color")); nt = lambda i: i / i.reshape(-1, 3).mean(0); g = lambda i: i * .35 + i.mean(2, keepdims=True) * .65
+    a1 = scatter(flat(g(nt(c)), .2), 3, 28); a2 = scatter(flat(g(nt(p)), .2), 3, 28); w = np.clip(.5 + 1.1 * noise(n, 5, 1, 6), 0, 1)[..., None]; b = a1 * (1 - w) + a2 * w
+    big = .10 * noise(n, 3, 2, 3) + .07 * noise(n, 16, 3, 5) + .045 * noise(n, 90, 4, 3); b *= (1 + big)[..., None]; sm = .78 - .55 * big - .2 * w[..., 0]
+    for k in range(5): # (old repairs: cut out square, filled with newer, darker asphalt and sealed round the edge)
+        W, H = int(R.uniform(70, 240)), int(R.uniform(50, 120)); x, y = R.integers(0, n - 300, 2); W, H = (W, H) if R.random() < .5 else (H, W); q = np.s_[y:y + H, x:x + W]; b[q] = b[q] * .35 + (a2[q] ** 1.15) * .53 * R.uniform(.88, 1.1); sm[q] += .06
+        m = np.zeros((n, n), np.uint8); r = R.normal(0, 1.2, (4, 2)); cv2.polylines(m, [np.int32((np.float32([[x, y], [x + W, y], [x + W, y + H], [x, y + H]]) + r) * 8)], True, 255, 3, cv2.LINE_AA, 3); m = cv2.GaussianBlur(m, (0, 0), .8) / 255. * np.clip(.7 + .4 * noise(n, 60, 8 + k, 2), 0, 1); b *= 1 - .45 * m[..., None]; sm += .35 * m
+    cr = np.clip(cracks(n, 20, 3) + cracks(n, 30, 13, 90) * .7, 0, 1); b *= 1 - .5 * cr[..., None]; sm -= .4 * cr
+    save("asphalt", to(b, (66, 66, 67)), 92); shine("asphalt", sm); detail("asphalt", c, find("asphalt_track", "NormalGL"), 1.0)
 def apron():
-    c = lin(find("Asphalt023S", "Color")); b = scatter(flat(c), 2.6, 26); b *= (1 + .08 * noise(2048, 3, 5) + .05 * noise(2048, 12, 6))[..., None]; b *= 1 - .3 * cracks(2048, 14, 7)[..., None]
-    save("apron", to(b, (88, 88, 87))); save("runoff", to(b * (1 + .04 * noise(2048, 5, 8))[..., None], (78, 79, 81))); detail("apron", c, find("Asphalt023S", "NormalGL"), .8)
+    n = 2048; c = lin(find("asphalt_pit_lane", "Color")); k = lin(find("clean_asphalt", "Color")); g = lambda i: (lambda j: j * .3 + j.mean(2, keepdims=True) * .7)(i / i.reshape(-1, 3).mean(0)); a1 = scatter(flat(g(c), .2), 3, 26); a2 = scatter(flat(g(k), .2), 3, 26)
+    w = np.clip(.45 + 1.1 * noise(n, 6, 5, 6), 0, 1)[..., None]; b = a1 * (1 - w) + a2 * w; big = .1 * noise(n, 3, 6) + .07 * noise(n, 14, 7, 5) + .04 * noise(n, 80, 9, 3); cr = np.clip(cracks(n, 22, 7) + cracks(n, 30, 17, 90) * .7, 0, 1); b *= (1 + big)[..., None] * (1 - .45 * cr[..., None]); sm = .75 - .5 * big + .15 * w[..., 0] - .4 * cr
+    save("apron", to(b, (92, 91, 89))); save("runoff", to(b * (1 + .06 * noise(n, 5, 8, 5))[..., None], (82, 83, 84))); shine("apron", sm); shine("runoff", sm); detail("apron", c, find("asphalt_pit_lane", "NormalGL"), .95)
+def tones(l, w, cols):
+    """colours a picture's light and dark: one shade at each place in w (0..1), as light as l"""
+    k = np.clip(w, 0, 1) * (len(cols) - 1); i = np.minimum(k.astype(int), len(cols) - 2); t = (k - i)[..., None]; c = (np.float32(cols)[:, ::-1] / 255) ** 2.2; return (c[i] * (1 - t) + c[i + 1] * t) * l[..., None]
 def grass():
-    g = lin(find("Grass004", "Color")); b = scatter(flat(g), 1.6, 34, cover=2.5); n = 2048; w = np.clip(.5 + .5 * noise(n, 4, 21), 0, 1)[..., None]; dry = np.clip(noise(n, 9, 22) - .55, 0, 1)[..., None]
-    b = b / b.reshape(-1, 3).mean(0); b = b * (np.float32([.024, .098, .05]) * (1 - w) + np.float32([.028, .125, .072]) * w); b = b * (1 - dry * .6) + b.mean(2, keepdims=True) * np.float32([.55, 1.15, 1.25]) * dry * .6 * 1.6
-    save("grass", b * (1 + .07 * noise(n, 30, 23))[..., None]); detail("grass", g, find("Grass004", "NormalGL"), .9)
+    """mown grass: the blades from a close-up, the patches (lush, dry, thin with the earth showing) from one taken higher up"""
+    n = 2048; g = lin(find("Grass004", "Color")); u = lin(find("grass_ground", "Color")); b = scatter(flat(g), 1.7, 34, cover=2.5); hi = scatter(flat(u, .5), 9, 34, cover=2, least=.6)
+    l = b.mean(2); l /= l.mean(); hl = hi.mean(2); hl /= hl.mean(); green = hi[..., 1] / (hi[..., 2] + 1e-4); green = (green - green.mean()) / green.std()
+    w = .47 + .17 * green + .13 * noise(n, 5, 21, 6) + .05 * noise(n, 60, 24, 3); o = tones(np.clip(l, .3, 2.2) ** .8 * np.clip(hl, .5, 1.6) ** .6, w, [(112, 98, 68), (112, 106, 62), (92, 101, 50), (77, 94, 41), (65, 84, 36), (56, 76, 34)])
+    for q in range(26): # (a few clover and weed patches, darker, sharp-edged)
+        x, y = R.integers(0, n, 2); rr = R.uniform(8, 30); yy, xx = np.mgrid[0:n, 0:n]; dx, dy = np.minimum(abs(xx - x), n - abs(xx - x)), np.minimum(abs(yy - y), n - abs(yy - y)); o *= 1 - .22 * np.clip((rr - np.hypot(dx, dy)) / 5 + l - 1, 0, 1)[..., None]
+    save("grass", o); detail("grass", g, find("Grass004", "NormalGL"), 1.0)
 def terrain():
-    n = 2048; g = lin(find("Grass004", "Color")); m = lin(find("Ground037", "Color")); b = scatter(flat(g), 1.8, 64, cover=1.6); t = scatter(flat(m, .4), 2.4, 64, cover=1.6)
-    b = b / b.reshape(-1, 3).mean(0) * np.float32([.026, .105, .058]); t = t / t.reshape(-1, 3).mean(0) * np.float32([.045, .13, .105]); w = np.clip(.42 + .55 * noise(n, 6, 31, 5), 0, 1)[..., None]
-    b = (b * (1 - w) + t * w) * (1 + .1 * noise(n, 3, 32) + .08 * noise(n, 40, 33))[..., None]; save("terrain", b); detail("terrain", m, find("Ground037", "NormalGL"), .8)
+    """the country round the circuit: rough pasture, longer grass, earth and stones showing here and there"""
+    n = 2048; r = lin(find("rocky_terrain_02", "Color")); u = lin(find("grass_ground", "Color")); f = lin(find("forrest_ground_01", "Color")) if glob.glob(f"{PH}/polyhaven-textures-*/forrest_ground_01/2k/*diff*") else u
+    a = scatter(flat(r, .5), 15, 64, cover=2, least=.6); b = scatter(flat(u, .5), 10, 64, cover=2, least=.6); la, lb = a.mean(2) / a.mean(), b.mean(2) / b.mean(); stone = np.clip((a[..., 2] / (a[..., 1] + 1e-4) - .82) * 3, 0, 1)
+    green = b[..., 1] / (b[..., 2] + 1e-4); green = (green - green.mean()) / green.std(); w = .5 + .15 * green + .19 * noise(n, 6, 31, 6) + .05 * noise(n, 70, 34, 3); m = np.clip(.5 + 1.5 * noise(n, 9, 35, 6), 0, 1)
+    o = tones(np.clip(la * m + lb * (1 - m), .3, 2.2) ** .85, w, [(122, 108, 76), (112, 106, 64), (90, 98, 52), (74, 88, 43), (60, 76, 37), (50, 66, 33)]); s = (stone * np.clip(-.15 + .8 * noise(n, 8, 36, 4), 0, .85))[..., None]; o = o * (1 - s) + tones(la ** .8, .5 + .3 * noise(n, 40, 37, 3), [(112, 100, 82), (128, 119, 103)]) * s
+    save("terrain", o); detail("terrain", u, find("grass_ground", "NormalGL"), 1.0)
+def panel():
+    """painted metal panels, as pit buildings are clad with: 1.5 x 3 m, a dark joint between them, rain marks under the joints. White: the building's own colour goes over it"""
+    n = 2048; c = lin(find("blue_metal_plate", "Color")); g = flat(c, .2).mean(2); g = cv2.resize(g / g.mean(), (n, n)); b = 1 + .25 * (g - 1) + .035 * noise(n, 5, 101) + .03 * noise(n, 40, 102); r = np.random.default_rng(8); PX, PY = n // 4, n // 2; y, x = np.mgrid[0:n, 0:n]; h = np.zeros((n, n), np.float32)
+    for i in range(4):
+        for j in range(2): b[j * PY:(j + 1) * PY, i * PX:(i + 1) * PX] *= r.uniform(.955, 1.04)
+    d = np.minimum(np.minimum(x % PX, PX - x % PX), np.minimum(y % PY, PY - y % PY)); b *= 1 - .75 * np.clip(1 - (d - 2) / 3, 0, 1); b *= 1 + .06 * np.exp(-((d - 8) / 3.) ** 2); s = np.zeros((n, n), np.float32)
+    for _ in range(150): X, w, l, t = r.integers(0, n), r.integers(3, 16), int(r.uniform(80, 620)), r.integers(0, 2) * PY; ys = np.arange(t + 4, t + 4 + l) % n; s[np.ix_(ys, np.arange(X, X + w) % n)] += (r.uniform(.03, .1) * np.linspace(1, 0, l) ** 1.4)[:, None]
+    b *= 1 - cv2.GaussianBlur(s, (0, 0), 2.5); save("panel", to(np.dstack([b * .985, b, b * 1.0]), (225, 225, 225))); shine("panel", .85 - 1.6 * cv2.GaussianBlur(s, (0, 0), 4) + .06 * noise(n, 30, 103)); detail("panel", c, find("blue_metal_plate", "NormalGL"), .3)
+def steel():
+    """galvanised steel: barriers, posts and frames, dulled by the weather, with grime low down"""
+    n = 2048; c = lin(find("corrugated_iron", "Color")); q = flat(c, .06).mean(2); q = (q / q.mean())[..., None].repeat(3, 2); b = scatter(q, 1.2, 6)[..., 0]; b = 1 + .9 * (b - 1); b *= 1 + .1 * noise(n, 4, 111) + .06 * noise(n, 30, 112); r = np.random.default_rng(4); s = np.zeros((n, n), np.float32)
+    for _ in range(400): x, y, l, w = r.integers(0, n), r.integers(0, n), int(r.uniform(20, 160)), r.integers(1, 6); s[np.ix_(np.arange(y, y + l) % n, np.arange(x, x + w) % n)] += (r.uniform(.05, .2) * np.linspace(1, 0, l))[:, None]
+    s = cv2.GaussianBlur(s, (0, 0), 1.6); o = np.dstack([b * (1 - s * 1.15), b * (1 - s), b * (1 - s * .8)]); save("steel", to(o, (225, 225, 225))); shine("steel", .8 - .9 * s - .15 * noise(n, 6, 113)); detail("steel", c, cv2.addWeighted(find("smooth_concrete_floor", "NormalGL") if glob.glob(f"{PH}/polyhaven-textures-*/smooth_concrete_floor/2k/*") else np.full((2048, 2048, 3), (255, 128, 128), np.uint8), .5, np.full((2048, 2048, 3), (255, 128, 128), np.uint8), .5, 0), .25)
+def water():
+    """the surface of the sea: small waves of many lengths and directions, as relief"""
+    n = 1024; y, x = np.mgrid[0:n, 0:n] / n * 2 * np.pi; r = np.random.default_rng(12); h = np.zeros((n, n))
+    for _ in range(260):
+        k = np.exp(r.uniform(np.log(3), np.log(70))); a = r.normal(.6, .75); i, j = int(round(k * np.cos(a))), int(round(k * np.sin(a)))
+        if i or j: p = i * x + j * y + r.uniform(0, 6.28); h += (1 - np.abs(np.sin(p / 2 * 2 / 2)) if r.random() < .0 else np.sin(p)) * k ** -1.15
+    gx, gy = np.gradient(h, axis=1), np.gradient(h, axis=0); s = 1 / np.hypot(gx, gy).std() * .28; m = np.dstack([-gx * s, -gy * s * -1, np.ones((n, n))]); m /= np.linalg.norm(m, axis=2, keepdims=True); cv2.imwrite(OUT + "water_n.jpg", ((m[..., ::-1] * .5 + .5) * 255).round().astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 95]); print("water")
 def gravel():
     c = lin(find("Gravel022", "Color")); o = lin(find("Gravel041", "Color")); b = scatter(flat(c), 1.5, 20, cover=2); q = scatter(flat(o), 1.5, 20, cover=2); w = np.clip(.5 + .5 * noise(2048, 5, 41), 0, 1)[..., None]
     g = (to(b, (150, 140, 122)) * (1 - w) + to(q, (158, 146, 124)) * w); g = g * .45 + g.mean(2, keepdims=True) * np.float32([.76, 1.0, 1.13]) * .55; g *= (1 + .07 * noise(2048, 4, 42))[..., None]
@@ -103,4 +148,4 @@ def kerb():
     for y in (0, h // 2): b[y:y + 7] *= .35
     save("kerb", b, 92)
 if __name__ == "__main__":
-    for f in sys.argv[1:] or ["asphalt", "apron", "grass", "terrain", "gravel", "sand", "concrete", "paving", "roof"]: globals()[f]()
+    for f in sys.argv[1:] or ["asphalt", "apron", "grass", "terrain", "gravel", "sand", "concrete", "paving", "roof", "panel", "steel", "water"]: globals()[f]()

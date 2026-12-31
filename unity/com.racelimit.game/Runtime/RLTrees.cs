@@ -6,7 +6,7 @@ namespace RaceLimit
     // The circuit's trees, grown here rather than taken from the web game's model (where they were cones and lumpy
     // balls): firs from drooping branch cards round a tapering trunk, broad-leaved trees with a crown of leaf clusters
     // on branches, bushes, palms with curved trunks and drooping fronds. Leaves and needles are textures with clear
-    // edges (Resources/RL_HD, from scripts/unity/hdtextures2.py), lit as a soft round crown. Each kind comes in three
+    // edges (Resources/RL_HD, put together from photographed leaves by scripts/unity/pbr/plants.py), lit as a soft round crown. Each kind comes in three
     // shapes and three shades, each tree its own size and turn (where the circuit's .track.json says: `trees`).
     //
     // Drawn in batches (GPU instancing) by squares of the map: near ones in full, far ones simpler, the farthest not at
@@ -29,17 +29,16 @@ namespace RaceLimit
         void Setup(TrackInfo track, bool sandy)
         {
             int g = RaceSettings.Graphics; layer = track.model != null ? track.model.gameObject.layer : 0;
-            nearDist = g == 0 ? 90f : g == 1 ? 170f : 260f; farDist = g == 0 ? 450f : g == 1 ? 750f : 1100f; shadowDist = g == 0 ? 0f : g == 1 ? 140f : 260f;
+            nearDist = g == 0 ? 90f : g == 1 ? 170f : g == 2 ? 260f : 380f; farDist = g == 0 ? 450f : g == 1 ? 750f : g == 2 ? 1100f : 1700f; shadowDist = g == 0 ? 0f : g == 1 ? 140f : g == 2 ? 260f : 380f;
             kinds = new Kind[4];
             var leafT = Resources.Load<Texture2D>("RL_HD/leaf_a"); var needleT = Resources.Load<Texture2D>("RL_HD/needle_a"); var frondT = Resources.Load<Texture2D>("RL_HD/frond_a");
-            var barkT = Resources.Load<Texture2D>("RL_HD/bark_a"); var barkN = Resources.Load<Texture2D>("RL_HD/bark_n");
-            var bark = Lit(barkT, barkN, new Color(0.9f, 0.85f, 0.8f), false, 0.08f); var palmBark = Lit(barkT, barkN, new Color(1.25f, 1.1f, 0.9f), false, 0.08f);
+            var barks = new Material[4]; string[] skin = { "firbark", "bark", "bark", "palmbark" }; for (int k = 0; k < 4; k++) barks[k] = Lit(Resources.Load<Texture2D>("RL_HD/" + skin[k] + "_a"), Resources.Load<Texture2D>("RL_HD/" + skin[k] + "_n"), Color.white, false, 0.08f);
             Color[] greens = sandy ? new[] { new Color(0.82f, 0.86f, 0.62f), new Color(0.74f, 0.8f, 0.55f), new Color(0.9f, 0.88f, 0.66f) } : new[] { new Color(0.92f, 1f, 0.85f), new Color(0.78f, 0.9f, 0.7f), new Color(1.02f, 1.02f, 0.8f) };
             Color[] firs = { new Color(0.8f, 0.92f, 0.82f), new Color(0.7f, 0.82f, 0.74f), new Color(0.88f, 0.96f, 0.84f) };
             for (int k = 0; k < 4; k++)
             {
                 var kd = kinds[k] = new Kind();
-                kd.bark = k == 3 ? palmBark : bark;
+                kd.bark = barks[k];
                 for (int v = 0; v < 3; v++) kd.leaf[v] = Lit(k == 0 ? needleT : k == 3 ? frondT : leafT, null, k == 0 ? firs[v] : greens[v], true, 0.15f);
                 for (int s = 0; s < 3; s++) { var rng = new System.Random(k * 31 + s * 7 + 3); kd.near[s] = Make(k, rng, false); kd.far[s] = Make(k, new System.Random(k * 31 + s * 7 + 3), true); }
                 kd.h0 = k == 0 ? 12f : k == 1 ? 9f : k == 2 ? 2.4f : 12f; kd.r0 = k == 0 ? 3.6f : k == 1 ? 4f : k == 2 ? 1.8f : 4f;
@@ -74,6 +73,7 @@ namespace RaceLimit
             {
                 if (urp) { m.SetFloat("_AlphaClip", 1); m.SetFloat("_Cutoff", 0.42f); m.SetFloat("_Cull", 0); m.EnableKeyword("_ALPHATEST_ON"); }
                 else { m.SetFloat("_Mode", 1); m.SetFloat("_Cutoff", 0.42f); m.EnableKeyword("_ALPHATEST_ON"); }
+                if (m.HasProperty("_AlphaToMask")) m.SetFloat("_AlphaToMask", 1); // (softer edges where the screen is antialiased)
                 m.renderQueue = 2450; m.doubleSidedGI = true;
             }
             return m;
@@ -126,19 +126,20 @@ namespace RaceLimit
             {
                 // fir: a tall tapering trunk; whorls of drooping branch cards, longer lower down
                 float H = 12f, R0 = 3.6f; b.Tube(new[] { Vector3.zero, new Vector3(0, H * 0.5f, 0), new Vector3(0, H, 0) }, 0.28f, 0.03f, far ? 4 : 7);
-                int levels = far ? 7 : 18, per = far ? 5 : 7;
+                int levels = far ? 9 : 21, per = far ? 4 : 7;
                 for (int l = 0; l < levels; l++)
                 {
-                    float t = l / (float)(levels - 1), y = Mathf.Lerp(1.6f, H - 0.4f, t), len = Mathf.Lerp(R0, 0.5f, Mathf.Pow(t, 0.9f)) * Rf(r, 0.85f, 1.1f), w = Mathf.Lerp(2.3f, 1.0f, t) * (far ? 1.4f : 1f);
+                    float t = l / (float)(levels - 1), y0 = Mathf.Lerp(1.4f, H - 0.3f, t), len0 = Mathf.Lerp(R0, 0.45f, Mathf.Pow(t, 0.85f)) * Mathf.Lerp(0.8f, 1f, Mathf.Min(1f, t * 7f)), w = Mathf.Lerp(2.2f, 0.9f, t) * (far ? 1.5f : 1f);
                     for (int k = 0; k < per; k++)
                     {
                         float a = (k + Rf(r, -0.3f, 0.3f) + l * 0.5f) / per * Mathf.PI * 2; Vector3 dir = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
-                        float droop = Rf(0.25f, 0.5f, r) ; Vector3 tip = new Vector3(0, y, 0) + dir * len + Vector3.down * len * droop;
+                        // (every branch its own length and height, or the tree is a stack of discs; hanging low down, reaching up near the top)
+                        float len = len0 * Rf(r, 0.62f, 1.18f), y = y0 + Rf(r, -0.35f, 0.35f) * (1f - t), droop = Mathf.Lerp(0.55f, -0.3f, t) + Rf(r, -0.12f, 0.12f); Vector3 tip = new Vector3(0, y, 0) + dir * len + Vector3.down * len * droop;
                         Vector3 root = new Vector3(0, y + 0.1f, 0), side = Vector3.Cross(dir, Vector3.up).normalized;
                         Vector3 cen = new Vector3(0, H * 0.45f, 0);
-                        for (int c = 0; c < (far ? 1 : 2); c++)
+                        for (int c = 0; c < 2; c++)
                         {
-                            Vector3 sd = c == 0 ? side : Vector3.Cross(side, tip - root).normalized; float hw = w * 0.5f * (c == 0 ? 1f : 0.6f);
+                            Vector3 sd = c == 0 ? side : Vector3.Cross(side, tip - root).normalized; float hw = w * 0.5f * (c == 0 ? 1f : far ? 0.85f : 0.65f);
                             Vector3 p0 = root - sd * hw * 0.3f, p1 = root + sd * hw * 0.3f, p2 = tip + sd * hw, p3 = tip - sd * hw;
                             System.Func<Vector3, Vector3> N = (p) => Vector3.Lerp(Vector3.up, (p - cen).normalized, 0.7f).normalized;
                             b.Quad(p0, p3, p2, p1, N(p0), N(p3), N(p2), N(p1), new Rect(0, 0, 1, 1), b.leaf); // (the texture's twigs run along u: root to tip)

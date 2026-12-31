@@ -20,20 +20,24 @@ namespace RaceLimit
         public static bool IsSandy(string slug) { return System.Array.IndexOf(Sandy, slug) >= 0; }
 
         // a surface: its pictures, how many metres the large one and the close-up cover, how strong the close-up and its relief are, how shiny
-        struct Surf { public string tex, det; public float tile, close, strong, bump, smooth; public Color tint; public Surf(string t, string d, float ti, float cl, float st, float b, float s, Color c) { tex = t; det = d; tile = ti; close = cl; strong = st; bump = b; smooth = s; tint = c; } }
+        struct Surf { public string tex, det; public float tile, close, strong, bump, smooth; public Color tint; public bool own, wall; public float metal; public Surf(string t, string d, float ti, float cl, float st, float b, float sm, Color c) { tex = t; det = d; tile = ti; close = cl; strong = st; bump = b; smooth = sm; tint = c; own = wall = false; metal = 0; } }
 
         static bool For(string mat, bool sandy, out Surf s)
         {
             s = default(Surf); Color w = Color.white;
             if (mat.StartsWith("rl_ground_track")) s = new Surf("asphalt", "asphalt", 28f, 2.4f, 0.9f, 0.8f, 0.3f, w);
             else if (mat.StartsWith("rl_ground_apron")) s = new Surf("apron", "apron", 26f, 2.6f, 0.8f, 0.7f, 0.26f, w);
-            else if (mat.StartsWith("rl_ground_runoff")) s = new Surf("runoff", "apron", 26f, 2.6f, 0.8f, 0.6f, 0.28f, new Color(0.88f, 0.94f, 1.04f));
+            else if (mat.StartsWith("rl_ground_runoff")) s = new Surf("runoff", "apron", 26f, 2.6f, 0.8f, 0.6f, 0.28f, new Color(0.98f, 0.99f, 1.01f));
             else if (mat.StartsWith("rl_ground_escape") || mat.StartsWith("rl_ground_street")) s = new Surf("runoff", "apron", 26f, 2.6f, 0.8f, 0.6f, 0.28f, w);
             else if (mat.StartsWith("rl_ground_grass")) s = sandy ? new Surf("sand", "sand", 40f, 2.2f, 1f, 0.9f, 0.08f, w) : new Surf("grass", "grass", 34f, 1.7f, 0.9f, 0.9f, 0.06f, w);
             else if (mat.StartsWith("rl_ground_terrain_paved")) s = new Surf("paving", "paving", 24f, 4f, 0.8f, 0.7f, 0.16f, w);
             else if (mat.StartsWith("rl_ground_terrain")) s = sandy ? new Surf("sand", "sand", 40f, 2.6f, 0.9f, 0.8f, 0.06f, new Color(0.97f, 0.95f, 0.92f)) : new Surf("terrain", "terrain", 64f, 2.4f, 0.8f, 0.8f, 0.05f, w);
             else if (mat.StartsWith("rl_ground_gravel")) s = new Surf("gravel", "gravel", 20f, 1.5f, 1f, 1.2f, 0.12f, sandy ? new Color(1.05f, 0.97f, 0.85f) : w);
-            else if (mat.StartsWith("rl_concrete")) s = new Surf("concrete", "concrete", 12f, 3f, 0.9f, 0.6f, 0.2f, w);
+            else if (mat.StartsWith("rl_concrete")) { s = new Surf("concrete", "concrete", 12f, 3f, 0.9f, 0.6f, 0.2f, w); s.wall = true; }
+            // the rest of the place's plain parts: the model gives each its colour (own), these its make
+            else if (mat.StartsWith("rl_conc_")) { s = new Surf("concrete", "concrete", 9f, 3f, 0.9f, 0.7f, 0.2f, w); s.wall = true; s.own = true; }
+            else if (mat.StartsWith("rl_panel")) { s = new Surf("panel", "panel", 6f, 3f, 0.4f, 0.3f, 0.62f, w); s.wall = true; s.own = true; }
+            else if (mat.StartsWith("rl_steel") || mat.StartsWith("rl_armco")) { s = new Surf("steel", "steel", 5f, 1.2f, 0.8f, 0.5f, 0.62f, w); s.wall = true; s.own = true; s.metal = 0.75f; }
             else return false;
             return true;
         }
@@ -49,7 +53,7 @@ namespace RaceLimit
             var lit = Shader.Find("Universal Render Pipeline/Lit"); if (lit == null) return 0;
             bool sandy = System.Array.IndexOf(Sandy, slug) >= 0;
             var made = new System.Collections.Generic.Dictionary<string, Material>();
-            int n = 0;
+            int n = 0, relief = 0;
             foreach (var r in model.GetComponentsInChildren<MeshRenderer>(true))
             {
                 var mf = r.GetComponent<MeshFilter>(); if (mf == null || mf.sharedMesh == null || r.sharedMaterial == null) continue;
@@ -59,29 +63,31 @@ namespace RaceLimit
                 var src = mf.sharedMesh; if (!src.isReadable) continue;
                 // (at night the ground keeps the floodlights' pools of light, painted into the model: the model's own material, with
                 // the new picture in it, closer in as it has no second layer)
-                bool lamps = night && !mn.StartsWith("rl_concrete"); if (lamps) s.tile = Mathf.Min(s.tile, 9f);
+                bool lamps = night && mn.StartsWith("rl_ground"); if (lamps) s.tile = Mathf.Min(s.tile, 9f);
                 Material m;
                 if (!made.TryGetValue(mn, out m))
                 {
                     var a = Resources.Load<Texture2D>("RL_HD/" + s.tex + "_a"); if (a == null) continue;
-                    if (lamps) { m = new Material(r.sharedMaterial) { name = mn }; Put(m, a, "baseColorTexture", "_BaseMap"); float lift = s.tex == "asphalt" ? 1.75f : s.tex == "paving" ? 0.7f : 1f; foreach (var p in new[] { "baseColorFactor", "_BaseColor" }) if (lift != 1f && m.HasProperty(p)) { Color bc = m.GetColor(p) * lift; bc.a = 1; m.SetColor(p, bc); break; } } // (as bright under the lamps as the picture it replaces)
+                    if (lamps) { m = new Material(r.sharedMaterial) { name = mn }; Put(m, a, "baseColorTexture", "_BaseMap"); float lift = s.tex == "asphalt" ? 1.2f : s.tex == "paving" ? 0.7f : 1f; foreach (var p in new[] { "baseColorFactor", "_BaseColor" }) if (lift != 1f && m.HasProperty(p)) { Color bc = m.GetColor(p) * lift; bc.a = 1; m.SetColor(p, bc); break; } } // (as bright under the lamps as the picture it replaces)
                     else
                     {
-                        m = new Material(lit) { name = mn }; m.SetTexture("_BaseMap", a); m.SetColor("_BaseColor", s.tint);
+                        m = new Material(lit) { name = mn }; m.SetTexture("_BaseMap", a); m.SetColor("_BaseColor", s.own ? Own(r.sharedMaterial, s.tex) : s.tint); if (s.own) m.SetFloat("_Cull", 0);
                         var d = Resources.Load<Texture2D>("RL_HD/" + s.det + "_d"); var dn = Resources.Load<Texture2D>("RL_HD/" + s.det + "_dn");
                         if (d != null && dn != null)
                         {
                             Vector2 k2 = Vector2.one * (s.tile / s.close); m.SetTexture("_DetailAlbedoMap", d); m.SetTexture("_DetailNormalMap", dn); m.SetTextureScale("_DetailAlbedoMap", k2); m.SetTextureScale("_DetailNormalMap", k2);
                             m.SetFloat("_DetailAlbedoMapScale", s.strong); m.SetFloat("_DetailNormalMapScale", s.bump); m.EnableKeyword(s.strong == 1f ? "_DETAIL_MULX2" : "_DETAIL_SCALED"); m.EnableKeyword("_NORMALMAP");
                         }
-                        m.SetFloat("_Smoothness", s.smooth); m.SetFloat("_Metallic", 0f);
+                        m.SetFloat("_Smoothness", s.smooth); m.SetFloat("_Metallic", s.metal);
+                        // (how smooth from place to place: worn, sealed and cracked asphalt catch a low sun differently)
+                        var sm = s.metal > 0 ? null : Resources.Load<Texture2D>("RL_HD/" + s.tex + "_s"); if (sm != null) { m.SetTexture("_MetallicGlossMap", sm); m.EnableKeyword("_METALLICSPECGLOSSMAP"); }
                     }
                     made[mn] = m;
                 }
                 var mesh = Object.Instantiate(src); mesh.name = src.name + " (HD)";
                 var v = mesh.vertices; var uv = new Vector2[v.Length]; var tf = r.transform; float k = 1f / s.tile;
                 // (walls get theirs from the way they face: laid on from above, a texture smears down them)
-                var nrm = mn.StartsWith("rl_concrete") ? src.normals : null; bool wall = nrm != null && nrm.Length == v.Length;
+                var nrm = s.wall ? src.normals : null; bool wall = nrm != null && nrm.Length == v.Length;
                 for (int i = 0; i < v.Length; i++)
                 {
                     Vector3 w = tf.TransformPoint(v[i]); uv[i] = new Vector2(w.x * k, w.z * k); if (!wall) continue;
@@ -91,9 +97,43 @@ namespace RaceLimit
                 mesh.uv = uv; mesh.RecalculateTangents();
                 mf.sharedMesh = mesh;
                 var mc = r.GetComponent<MeshCollider>(); if (mc != null) mc.sharedMesh = mesh;
+                // (Ultra: the gravel's bumps are really there; the car still drives on the flat one)
+                if (RaceSettings.Graphics >= 3 && mn.StartsWith("rl_ground_gravel")) { var rough = RLRelief.Gravel(mesh, tf, ref relief); if (rough != null) mf.sharedMesh = rough; }
                 var mats = r.sharedMaterials; for (int i = 0; i < mats.Length; i++) if (mats[i] != null && mats[i].name.Replace(" (Instance)", "") == mn) mats[i] = m;
                 r.sharedMaterials = mats;
                 n++;
+            }
+            return n;
+        }
+
+        // the model's own colour for a part, laid over the picture (evened out: how light the picture is on average)
+        static Color Own(Material was, string tex)
+        {
+            Color c = Color.white; foreach (var p in new[] { "baseColorFactor", "_BaseColor", "_Color" }) if (was.HasProperty(p)) { c = was.GetColor(p); break; }
+            if (tex == "panel" && c.r > 0.98f && c.g > 0.98f) c = new Color(0.79f, 0.8f, 0.81f); // (its grey was in the picture this one replaces)
+            float k = tex == "concrete" ? 1.52f : 1.13f; return new Color(c.r * k, c.g * k, c.b * k, 1f);
+        }
+
+        // The sea, harbours and pools: smooth, dark, reflecting the sky, with small waves going two ways over each other (RLWater).
+        public static int Water(Transform model, bool night)
+        {
+            if (model == null || RaceSettings.Graphics == 0) return 0;
+            var lit = Shader.Find("Universal Render Pipeline/Lit"); var waves = Resources.Load<Texture2D>("RL_HD/water_n"); if (lit == null || waves == null) return 0;
+            int n = 0; Material sea = null, pool = null;
+            foreach (var r in model.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (r.sharedMaterial == null) continue; string mn = r.sharedMaterial.name; bool p = mn.StartsWith("rl_pool"); if (!p && !mn.StartsWith("rl_water")) continue;
+                var mf = r.GetComponent<MeshFilter>(); if (mf == null || mf.sharedMesh == null || !mf.sharedMesh.isReadable) continue;
+                Material m = p ? pool : sea;
+                if (m == null)
+                {
+                    m = new Material(lit) { name = p ? "rl_pool" : "rl_water" }; m.SetColor("_BaseColor", p ? new Color(0.28f, 0.72f, 0.82f) : night ? new Color(0.06f, 0.10f, 0.13f) : new Color(0.09f, 0.21f, 0.25f));
+                    m.SetTexture("_BumpMap", waves); m.SetFloat("_BumpScale", p ? 0.1f : 0.2f); m.SetTexture("_DetailNormalMap", waves); m.SetFloat("_DetailNormalMapScale", p ? 0.08f : 0.24f); m.SetTextureScale("_DetailAlbedoMap", Vector2.one * 3.7f); m.SetTextureScale("_DetailNormalMap", Vector2.one * 3.7f);
+                    m.EnableKeyword("_NORMALMAP"); m.EnableKeyword("_DETAIL_MULX2"); m.SetFloat("_Smoothness", 0.94f); m.SetFloat("_Metallic", 0f); if (p) pool = m; else sea = m;
+                    r.gameObject.AddComponent<RLWater>().water = m;
+                }
+                var mesh = Object.Instantiate(mf.sharedMesh); var v = mesh.vertices; var uv = new Vector2[v.Length]; var tf = r.transform; for (int i = 0; i < v.Length; i++) { Vector3 w = tf.TransformPoint(v[i]); uv[i] = new Vector2(w.x / 31f, w.z / 31f); }
+                mesh.uv = uv; mesh.RecalculateTangents(); mf.sharedMesh = mesh; r.sharedMaterial = m; n++;
             }
             return n;
         }
@@ -193,9 +233,11 @@ namespace RaceLimit
 #endif
         }
 
-        // the sky, haze and light (day only: RLDayNight makes the night)
-        public static void Atmosphere(bool night)
+        // the sky, haze and light: the circuit's photographed sky (RLSky). Where that can't be had, a plain one.
+        public static void Atmosphere(string slug, bool night)
         {
+            var light = RenderSettings.sun; if (light == null) { var lo = GameObject.Find("Sun"); if (lo != null) light = lo.GetComponent<Light>(); }
+            if (RLSky.Apply(slug, night, light)) return;
             if (night || RaceSettings.Graphics == 0) return;
             var sky = Shader.Find("Skybox/Procedural");
             if (sky != null)
@@ -222,7 +264,7 @@ namespace RaceLimit
         public static void Picture(Camera cam)
         {
             if (cam == null) return;
-            int g = Mathf.Clamp(RaceSettings.Graphics, 0, 2);
+            int g = Mathf.Clamp(RaceSettings.Graphics, 0, 3);
 #if RL_URP
             var data = cam.GetUniversalAdditionalCameraData();
             if (data != null)
@@ -237,39 +279,47 @@ namespace RaceLimit
             vol.enabled = true;
             var p = ScriptableObject.CreateInstance<VolumeProfile>(); p.name = "RL_Look";
             var tm = p.Add<Tonemapping>(true); tm.mode.Override(TonemappingMode.ACES);
-            var ca = p.Add<ColorAdjustments>(true); ca.postExposure.Override(0.25f); ca.contrast.Override(12f); ca.saturation.Override(6f);
-            var bl = p.Add<Bloom>(true); bl.threshold.Override(1.05f); bl.intensity.Override(g == 2 ? 0.35f : 0.22f); bl.scatter.Override(0.6f);
+            var ca = p.Add<ColorAdjustments>(true); ca.postExposure.Override(0.6f); ca.contrast.Override(8f); ca.saturation.Override(4f);
+            var bl = p.Add<Bloom>(true); bl.threshold.Override(1.7f); bl.intensity.Override(g >= 2 ? 0.45f : 0.3f); bl.scatter.Override(0.68f); // (only what's brighter than a white wall in the sun: the sun, its glint, lamps)
             var vg = p.Add<Vignette>(true); vg.intensity.Override(0.2f); vg.smoothness.Override(0.45f);
-            if (g == 2 && RaceSettings.MotionBlur) { var mb = p.Add<MotionBlur>(true); mb.intensity.Override(0.18f); mb.quality.Override(MotionBlurQuality.Low); }
+            if (g >= 2 && RaceSettings.MotionBlur) { var mb = p.Add<MotionBlur>(true); mb.intensity.Override(0.18f); mb.quality.Override(MotionBlurQuality.Low); }
             vol.sharedProfile = p;
 #endif
-            AmbientOcclusion(g == 2);
+            AmbientOcclusion(g >= 2);
             // (High: the surroundings reflected in the paint, updated a face at a time as the car moves)
             var probeGo = GameObject.Find("RL_Reflections");
-            if (g == 2 && probeGo == null)
+            if (g >= 2 && probeGo == null)
             {
                 probeGo = new GameObject("RL_Reflections"); var pr = probeGo.AddComponent<ReflectionProbe>();
                 pr.mode = UnityEngine.Rendering.ReflectionProbeMode.Realtime; pr.refreshMode = UnityEngine.Rendering.ReflectionProbeRefreshMode.EveryFrame;
-                pr.timeSlicingMode = UnityEngine.Rendering.ReflectionProbeTimeSlicingMode.IndividualFaces; pr.resolution = 128; pr.size = new Vector3(400, 200, 400);
+                pr.timeSlicingMode = UnityEngine.Rendering.ReflectionProbeTimeSlicingMode.IndividualFaces; pr.resolution = g == 3 ? 256 : 128; pr.size = new Vector3(400, 200, 400);
                 pr.farClipPlane = 600; pr.importance = 1; pr.boxProjection = false;
                 probeGo.AddComponent<RLFollow>().target = cam.transform;
             }
             else if (g < 2 && probeGo != null) Object.Destroy(probeGo);
         }
 
-        // The car's paint: satin, as most teams' cars are now (it used to shine like a plastic toy).
+        // The car's paint: satin colour, as most teams' cars are now, under a thin clear lacquer that picks up the sky
+        // ("clear coat": URP's Complex Lit). Without that shader, or on Low, just the satin.
         public static void Gloss(Transform car)
         {
             if (car == null || RaceSettings.Graphics == 0) return;
+            var lacquer = Shader.Find("Universal Render Pipeline/Complex Lit");
             foreach (var r in car.GetComponentsInChildren<Renderer>(true))
                 foreach (var m in r.materials)
                 {
                     if (m == null) continue; string n = m.name;
                     bool paint = n.StartsWith("rl_paint") || n.StartsWith("rl_livery") || n.StartsWith("rl_accent");
                     if (!paint) continue;
+                    if (lacquer != null && m.shader != lacquer)
+                    {
+                        Texture t = null; Color c = Color.white; foreach (var p in new[] { "baseColorTexture", "_BaseMap", "_MainTex" }) if (m.HasProperty(p)) { t = m.GetTexture(p); break; }
+                        foreach (var p in new[] { "baseColorFactor", "_BaseColor", "_Color" }) if (m.HasProperty(p)) { c = m.GetColor(p); break; }
+                        m.shader = lacquer; m.SetTexture("_BaseMap", t); m.SetColor("_BaseColor", c); m.SetFloat("_ClearCoat", 1f); m.SetFloat("_ClearCoatMask", 0.55f); m.SetFloat("_ClearCoatSmoothness", 0.9f); m.EnableKeyword("_CLEARCOAT"); m.renderQueue = -1;
+                    }
                     if (m.HasProperty("roughnessFactor")) m.SetFloat("roughnessFactor", 0.34f);
                     if (m.HasProperty("metallicFactor")) m.SetFloat("metallicFactor", 0f);
-                    if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.66f);
+                    if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.58f);
                     if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
                 }
         }
@@ -314,5 +364,16 @@ namespace RaceLimit
     {
         public Transform target; public float height = 2f;
         void LateUpdate() { if (target != null) transform.position = target.position + Vector3.up * height; }
+    }
+
+    // the waves moving: two layers of them sliding over each other
+    public class RLWater : MonoBehaviour
+    {
+        public Material water;
+        void Update()
+        {
+            if (water == null) return; float t = Time.time;
+            water.SetTextureOffset("_BaseMap", new Vector2(t * 0.011f % 1f, t * 0.006f % 1f)); Vector2 d = new Vector2(-t * 0.021f % 1f, t * 0.034f % 1f); water.SetTextureOffset("_DetailAlbedoMap", d); water.SetTextureOffset("_DetailNormalMap", d);
+        }
     }
 }
