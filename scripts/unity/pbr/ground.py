@@ -111,11 +111,16 @@ def steel():
     s = cv2.GaussianBlur(s, (0, 0), 1.6); o = np.dstack([b * (1 - s * 1.15), b * (1 - s), b * (1 - s * .8)]); save("steel", to(o, (225, 225, 225))); shine("steel", .8 - .9 * s - .15 * noise(n, 6, 113)); detail("steel", c, cv2.addWeighted(find("smooth_concrete_floor", "NormalGL") if glob.glob(f"{PH}/polyhaven-textures-*/smooth_concrete_floor/2k/*") else np.full((2048, 2048, 3), (255, 128, 128), np.uint8), .5, np.full((2048, 2048, 3), (255, 128, 128), np.uint8), .5, 0), .25)
 def water():
     """the surface of the sea: small waves of many lengths and directions, as relief"""
-    n = 1024; y, x = np.mgrid[0:n, 0:n] / n * 2 * np.pi; r = np.random.default_rng(12); h = np.zeros((n, n))
-    for _ in range(260):
-        k = np.exp(r.uniform(np.log(3), np.log(70))); a = r.normal(.6, .75); i, j = int(round(k * np.cos(a))), int(round(k * np.sin(a)))
+    n = 2048; y, x = np.mgrid[0:n, 0:n].astype(np.float32) / n * 2 * np.pi; r = np.random.default_rng(12); h = np.zeros((n, n), np.float32)
+    for _ in range(420): # (90 m across: long enough that it doesn't show itself repeating)
+        k = np.exp(r.uniform(np.log(5), np.log(190))); a = r.normal(.6, 1.15); i, j = int(round(k * np.cos(a))), int(round(k * np.sin(a)))
         if i or j: p = i * x + j * y + r.uniform(0, 6.28); h += (1 - np.abs(np.sin(p / 2 * 2 / 2)) if r.random() < .0 else np.sin(p)) * k ** -1.15
     gx, gy = np.gradient(h, axis=1), np.gradient(h, axis=0); s = 1 / np.hypot(gx, gy).std() * .28; m = np.dstack([-gx * s, -gy * s * -1, np.ones((n, n))]); m /= np.linalg.norm(m, axis=2, keepdims=True); cv2.imwrite(OUT + "water_n.jpg", ((m[..., ::-1] * .5 + .5) * 255).round().astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 95]); print("water")
+def tiles():
+    """a pitched roof's tiles, in rows, each its own shade, moss and dirt between them (nearly white: the roof's colour goes over it)"""
+    n = 2048; r = np.random.default_rng(14); h = np.zeros((n, n), np.float32); c = np.ones((n, n), np.float32); rows, cols = 24, 32; rh, cw = n / rows, n / cols; y, x = np.mgrid[0:n, 0:n].astype(np.float32); j = (y // rh).astype(int); xs = (x + (j % 2) * cw / 2) % n; i = (xs // cw).astype(int); fy = (y % rh) / rh; fx = (xs % cw) / cw
+    h = (1 - fy) * .5 + .35 * np.sin(fx * np.pi) ** .7; c = r.uniform(.72, 1.18, (rows, cols + 1)).astype(np.float32)[j, i] * (.55 + .45 * np.clip(fy * 7, 0, 1)) * (.8 + .2 * np.sin(fx * np.pi) ** .5); c *= 1 + .1 * noise(n, 5, 121) + .07 * noise(n, 40, 122); moss = np.clip(noise(n, 14, 123, 5) - .7, 0, 1)[..., None]; o = np.dstack([c, c, c]); o = o * (1 - moss * .7) + np.float32([.3, .52, .42]) * moss * .7
+    save("tiles", to(o, (225, 225, 225))); h = cv2.GaussianBlur(h, (0, 0), 2.2); gx, gy = np.gradient(h, axis=1) * 40, np.gradient(h, axis=0) * 40; m = np.dstack([-gx, gy, np.ones((n, n))]); m /= np.linalg.norm(m, axis=2, keepdims=True); cv2.imwrite(OUT + "tiles_dn.jpg", cv2.resize(((m[..., ::-1] * .5 + .5) * 255).astype(np.uint8), (1024, 1024), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_JPEG_QUALITY, 94]); cv2.imwrite(OUT + "tiles_d.jpg", np.full((64, 64), 128, np.uint8))
 def gravel():
     c = lin(find("Gravel022", "Color")); o = lin(find("Gravel041", "Color")); b = scatter(flat(c), 1.5, 20, cover=2); q = scatter(flat(o), 1.5, 20, cover=2); w = np.clip(.5 + .5 * noise(2048, 5, 41), 0, 1)[..., None]
     g = (to(b, (150, 140, 122)) * (1 - w) + to(q, (158, 146, 124)) * w); g = g * .45 + g.mean(2, keepdims=True) * np.float32([.76, 1.0, 1.13]) * .55; g *= (1 + .07 * noise(2048, 4, 42))[..., None]
@@ -148,4 +153,4 @@ def kerb():
     for y in (0, h // 2): b[y:y + 7] *= .35
     save("kerb", b, 92)
 if __name__ == "__main__":
-    for f in sys.argv[1:] or ["asphalt", "apron", "grass", "terrain", "gravel", "sand", "concrete", "paving", "roof", "panel", "steel", "water"]: globals()[f]()
+    for f in sys.argv[1:] or ["asphalt", "apron", "grass", "terrain", "gravel", "sand", "concrete", "paving", "roof", "panel", "steel", "water", "tiles"]: globals()[f]()

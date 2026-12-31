@@ -34,6 +34,9 @@ namespace RaceLimit
         public static int Damage { get { return Mathf.Clamp(I("damage2", 1), 0, 2); } set { I_("damage2", value); } }
         // the car's mirrors: 0 off, 1 the ones on the car, 2 also a rear-view strip at the top of the screen
         public static readonly string[] MirrorNames = { "Off", "On the car", "Car and screen" }, MirrorShort = { "Off", "Car", "Car and screen" };
+        // glow, star spikes, beams and lens flare: off, soft in every camera, or as each camera would show them (soft from the cockpit)
+        public static int LightFx { get { return Mathf.Clamp(I("lightFx", 2), 0, 2); } set { I_("lightFx", value); } }
+        public static readonly string[] LightFxNames = { "Off", "Soft", "Camera" };
         public static int Mirrors { get { return Mathf.Clamp(I("mirrors", 1), 0, 2); } set { I_("mirrors", value); } }
         public static bool ClutchStart { get { return I("clutchStart", 0) == 1; } set { I_("clutchStart", value ? 1 : 0); } }
         public static int HudSize { get { return I("hudSize", 0); } set { I_("hudSize", value); } }   // 0 normal, 1 large, 2 extra large

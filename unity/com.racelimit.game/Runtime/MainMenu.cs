@@ -282,7 +282,7 @@ namespace RaceLimit
         {
             Backdrop(W, H, "cockpit", 0.62f); float y = Header(W, H, "Settings", tab < 4), x = X, w = Mathf.Min(760, W * 0.56f), rh = MenuUi.RowH = 46; int c; float tx = X;
             for (int i = 0; i < Tabs.Length; i++) { float tw = MenuUi.OptionWidth(p, Tabs[i]) + 30; if (MenuUi.Option(p, new Rect(tx, y, tw, 38), Tabs[i], tab == i)) { tab = i; bindAction = -1; } tx += tw + 6; } y += 54;
-            if (tab < 4) { p.Fill(new Rect(X, y, w, (tab == 0 ? 7 : tab == 1 ? 4 : tab == 2 ? 6 : 2) * rh), MenuUi.Panel, 0); }
+            if (tab < 4) { p.Fill(new Rect(X, y, w, (tab == 0 ? 7 : tab == 1 ? 4 : tab == 2 ? 7 : 2) * rh), MenuUi.Panel, 0); }
             float ny = y;
             if (tab == 0)
             {
@@ -320,6 +320,8 @@ namespace RaceLimit
                 c = MenuUi.Row(p, x, y, w, "Frame rate", new[] { "Match the screen", "As fast as it can" }, RaceSettings.VSync ? 0 : 1); if (c >= 0) { RaceSettings.VSync = c == 0; RLCore.Get().ApplyGraphics(); } y += rh;
                 c = MenuUi.Row(p, x, y, w, "Motion blur", OffOn, RaceSettings.MotionBlur ? 1 : 0); if (c >= 0) { RaceSettings.MotionBlur = c == 1; RLCore.Get().ApplyGraphics(); } y += rh;
                 Note(x, ref y, w, "Only with quality on High or Ultra.");
+                c = MenuUi.Row(p, x, y, w, "Light effects", RaceSettings.LightFxNames, RaceSettings.LightFx); if (c >= 0) RaceSettings.LightFx = c; y += rh;
+                Note(x, ref y, w, RaceSettings.LightFx == 0 ? "No glow, rays or flare round the lamps and the sun." : RaceSettings.LightFx == 1 ? "A soft glow, as your eyes would see it, in every camera." : "Glow, star rays, beams and lens flare as a TV camera shows them; softer from the cockpit.");
                 c = MenuUi.Row(p, x, y, w, "Safety and medical car lights", new[] { "Steady", "Flashing" }, RaceSettings.SafetyCarFlash ? 1 : 0); if (c >= 0) RaceSettings.SafetyCarFlash = c == 1; y += rh;
                 Note(x, ref y, w, "Flashing is how the real one does it: about twice a second. Nothing else in the game flashes.");
                 c = MenuUi.Row(p, x, y, w, "Show frames per second", OffOn, RaceSettings.ShowFps ? 1 : 0); if (c >= 0) RaceSettings.ShowFps = c == 1; y += rh;

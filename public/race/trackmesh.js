@@ -4,10 +4,12 @@
 // start gantry and brake boards. Everything is generated, nothing is downloaded.
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { addProps } from "./trackprops.js?v=myb3ahdy";
-import { pitKit, pitBuilding, pitStand, heap } from "./pits.js?v=myb3ahdy";
-import { TEAMS } from "./car.js?v=myb3ahdy";
-import { prepareMap, settleWater, buildMap } from "./trackworld.js?v=myb3ahdy";
+import { addProps } from "./trackprops.js?v=myb9dtor";
+import { pitKit, pitBuilding, pitStand, heap } from "./pits.js?v=myb9dtor";
+import { TEAMS } from "./car.js?v=myb9dtor";
+import { prepareMap, settleWater, buildMap } from "./trackworld.js?v=myb9dtor";
+import { pointInPoly as inPoly } from "./trackworld.js?v=myb9dtor";
+import { farLand } from "./farland.js?v=myb9dtor";
 
 const smoothstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -189,10 +191,13 @@ export function buildCircuit(tr, scene, { profile, team, line } = {}) {
   // ---------- the racing line, dark with rubber: a soft-edged strip along the line the quick cars take, darkest where they
   // brake and turn, with the tyres' own streaks in it ----------
   if (line && profile) {
-    const rt = tex(canvas(128, 1024, (g, w, h) => {
-      const img = g.createImageData(w, h), st = Float32Array.from({ length: w }, (_, x) => 0.72 + 0.28 * Math.sin(x * 1.7) * Math.sin(x * 0.53 + 1) + (Math.random() - 0.5) * 0.35);
-      for (let x = 0; x < w; x++) { const u = Math.abs(x / (w - 1) * 2 - 1), body = 1 - smoothstep(0.35, 1, u), wheel = Math.exp(-(((u - 0.52) / 0.13) ** 2)) * 0.45, a0 = Math.min(1, body * 0.75 + wheel) * st[x] * (1 - smoothstep(0.86, 1, u));
-        for (let y = 0; y < h; y++) { const i = (y * w + x) * 4, wob = 0.86 + 0.14 * Math.sin((y / h) * Math.PI * 4 + x * 0.21) + (Math.random() - 0.5) * 0.16; img.data[i] = 13; img.data[i + 1] = 13; img.data[i + 2] = 15; img.data[i + 3] = Math.max(0, Math.min(255, 255 * a0 * wob)); } }
+    // (a groove laid by slick tyres: smooth and broad, a little darker where the wheels run, no tread-like stripes in it; the
+    // rubber sits on the tops of the stones, so it's grainy, not a coat of paint)
+    const grain = (w, h, seed) => { let q = seed; const r = () => ((q = (q * 16807) % 2147483647) / 2147483647), G = new Float32Array(w * h); for (let k = 0; k < w * h; k++) G[k] = r(); const o = new Float32Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const f = (a, b) => G[((y + b + h) % h) * w + ((x + a + w) % w)]; o[y * w + x] = (f(0, 0) * 2 + f(1, 0) + f(-1, 0) + f(0, 1) + f(0, -1)) / 6; } return o; };
+    const rt = tex(canvas(256, 1024, (g, w, h) => {
+      const img = g.createImageData(w, h), gr = grain(w, h, 77);
+      for (let x = 0; x < w; x++) { const u = Math.abs(x / (w - 1) * 2 - 1), body = (1 - smoothstep(0.3, 1, u)) * 0.62, wheel = Math.exp(-(((u - 0.47) / 0.17) ** 2)) * 0.36, slow = 1 + 0.05 * Math.sin(x * 0.11 + 1) + 0.035 * Math.sin(x * 0.27), a0 = Math.min(1, body + wheel) * slow * (1 - smoothstep(0.84, 1, u));
+        for (let y = 0; y < h; y++) { const i = (y * w + x) * 4, t = (y / h) * Math.PI * 2, wob = 0.95 + 0.05 * Math.sin(t * 2 + x * 0.03), k = 0.72 + 0.56 * gr[y * w + x]; img.data[i] = 15; img.data[i + 1] = 15; img.data[i + 2] = 16; img.data[i + 3] = Math.max(0, Math.min(255, 255 * a0 * wob * k)); } }
       g.putImageData(img, 0, 0);
     }));
     const m = named("rl_rubber", new THREE.MeshStandardMaterial({ map: rt, transparent: true, depthWrite: false, vertexColors: true, roughness: 0.72, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
@@ -207,6 +212,25 @@ export function buildCircuit(tr, scene, { profile, team, line } = {}) {
       const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute("color", new THREE.Float32BufferAttribute(colR, 4)); g.setIndex(idx);
       const r = new THREE.Mesh(g, m); r.receiveShadow = true; r.renderOrder = 1; group.add(r);
     }
+    // single marks over it: where cars have locked up into the corners, spun their rears out of them, and left the grid. A slick
+    // leaves one wide, smooth band: 30 cm for a front, 40 cm for a rear, sharp at its edges and a touch darker there.
+    const st = tex(canvas(128, 1024, (g, w, h) => {
+      const img = g.createImageData(w, h), gr = grain(w, h, 191);
+      for (let x = 0; x < w; x++) { const u = Math.abs(x / (w - 1) * 2 - 1), a0 = (1 - smoothstep(0.86, 0.985, u)) * (0.8 + 0.2 * smoothstep(0.55, 0.85, u)) * (1 + 0.05 * Math.sin(x * 0.19 + 2) + 0.03 * Math.sin(x * 0.47));
+        for (let y = 0; y < h; y++) { const i = (y * w + x) * 4, k = 0.62 + 0.76 * gr[y * w + x]; img.data[i] = 11; img.data[i + 1] = 11; img.data[i + 2] = 12; img.data[i + 3] = Math.max(0, Math.min(255, 255 * a0 * k)); } }
+      g.putImageData(img, 0, 0);
+    }));
+    const sm = named("rl_rubber_mark", new THREE.MeshStandardMaterial({ map: st, transparent: true, depthWrite: false, vertexColors: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    let sq = 4711; const sr = () => ((sq = (sq * 16807) % 2147483647) / 2147483647), bins = new Map();
+    // one tyre's mark from sample a, n long, o from the line, drifting d sideways, w wide, as dark as k
+    const lay = (a, n, o, d, w, k, fade) => { const key = Math.floor(at(a) / 300), B = bins.get(key) ?? bins.set(key, { pos: [], nor: [], uv: [], col: [], idx: [] }).get(key), base = B.pos.length / 3; let c = 0;
+      for (let q = 0; q <= n; q += 2) { const i = at(a + q), t = q / n, e = o + d * t * t, m0 = line.off[i] + e; if (Math.abs(m0) + w / 2 > half - 0.1) { break; } const lt = lit ? lightAt(X[i], Z[i]) : 1, al = k * smoothstep(0, fade ? 0.35 : 0.06, t) * (1 - smoothstep(0.8, 1, t)); for (const v of [-1, 1]) { const f = m0 + (v * w) / 2; B.pos.push(X[i] + LX[i] * f, hAt(i, f) + camber(f) + 0.0105, Z[i] + LZ[i] * f); B.nor.push(0, 1, 0); B.uv.push((v + 1) / 2, (a + q) / 5); B.col.push(lt, lt, lt, al); } c++; }
+      for (let q = 0; q < c - 1; q++) { const v = base + q * 2; B.idx.push(v, v + 2, v + 1, v + 1, v + 2, v + 3); } };
+    for (let i = 0; i < N; i += 3) { const v = profile[i], brake = (v ** 2 - profile[at(i + 6)] ** 2) / 12, go = (profile[at(i + 6)] ** 2 - v ** 2) / 12, turn = Math.abs(line.K[i]) * v ** 2;
+      if (brake > 14 && sr() < 0.16 + brake / 190) { const o = (sr() + sr() - 1) * 2.1, n = 12 + sr() * 42, both = sr() < 0.45, s0 = sr() < 0.5 ? -1 : 1, k = 0.3 + sr() * 0.5, d = (sr() - 0.5) * 0.7; if (both) for (const s of [-1, 1]) lay(i, n, o + s * 0.79, d, 0.3, k * (0.7 + sr() * 0.3), true); else lay(i, n, o + s0 * 0.79, d, 0.3, k, true); }
+      else if (go > 4 && v < 62 && turn > 9 && sr() < 0.16) { const o = (sr() - 0.5) * 1.3, n = 10 + sr() * 26, k = 0.24 + sr() * 0.34, d = -Math.sign(line.K[i]) * sr() * 0.9; for (const s of [-1, 1]) lay(i, n, o + s * 0.77, d, 0.4, k * (s === -Math.sign(line.K[i]) ? 1 : 0.6), true); } }
+    for (let p = 0; p < 20; p++) { const i = at(-14 - p * 8), o = (p % 2 ? -1 : 1) * half * 0.45; for (const s of [-1, 1]) lay(i - 5, 24 + sr() * 16, o - line.off[i] + s * 0.77, 0, 0.4, 0.62 + sr() * 0.25, false); } // (away from the grid)
+    for (const B of bins.values()) { if (!B.idx.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(B.pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(B.nor, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(B.uv, 2)); g.setAttribute("color", new THREE.Float32BufferAttribute(B.col, 4)); g.setIndex(B.idx); const r = new THREE.Mesh(g, sm); r.receiveShadow = true; r.renderOrder = 2; group.add(r); }
   }
 
   // ---------- kerbs ----------
@@ -219,7 +243,7 @@ export function buildCircuit(tr, scene, { profile, team, line } = {}) {
   // a gravel trap, painted tarmac or (street circuits) the road ----------
   const SC = tr.cfg.scenery ?? "forest", sandy = SC === "desert" || SC === "dunes", night = tr.cfg.time === "night", dusk = tr.cfg.time === "dusk";
   const runMat = named("rl_ground_runoff", new THREE.MeshStandardMaterial({ map: T.runoff, roughness: 0.92 }));
-  const grassMat = named("rl_ground_grass", sandy ? new THREE.MeshStandardMaterial({ map: T.sand, normalMap: T.sandN, roughness: 1 }) : new THREE.MeshStandardMaterial({ map: T.grass, normalMap: T.grassN, roughness: 1 }));
+  const DUNE = SC === "dunes", grassMat = DUNE ? named("rl_ground_grass_dune", new THREE.MeshStandardMaterial({ map: T.grass, normalMap: T.grassN, roughness: 1, color: 0xF2E3B4 })) : named("rl_ground_grass", sandy ? new THREE.MeshStandardMaterial({ map: T.sand, normalMap: T.sandN, roughness: 1 }) : new THREE.MeshStandardMaterial({ map: T.grass, normalMap: T.grassN, roughness: 1 }));
   const streetMat = named("rl_ground_street", new THREE.MeshStandardMaterial({ map: T.asphalt, normalMap: T.asphaltN, normalScale: new THREE.Vector2(0.4, 0.4), color: 0xC9CCD2, roughness: 0.92 }));
   const gravelMat = named("rl_ground_gravel", new THREE.MeshStandardMaterial({ map: T.gravel, normalMap: T.gravelN, normalScale: new THREE.Vector2(1.2, 1.2), color: sandy ? 0xF2DDB8 : 0xFFFFFF, roughness: 1 }));
   const apronMat = named("rl_ground_apron", new THREE.MeshStandardMaterial({ map: T.apron, normalMap: T.asphaltN, normalScale: new THREE.Vector2(0.35, 0.35), roughness: 0.9 }));
@@ -505,7 +529,7 @@ export function buildCircuit(tr, scene, { profile, team, line } = {}) {
         // (corners, and a bar for each axle to stop on, in white and the team's colour)
         cg.clearRect(0, 0, w, h); cg.fillStyle = "#EDEEEF"; const c = 34, l = 6; for (const x of [2, w - 2 - l]) cg.fillRect(x, 2, l, h - 4); for (const y of [2, h - 2 - l]) cg.fillRect(2, y, w - 4, l); void c;
         for (const y of [h * 0.2, h * 0.68]) { cg.fillStyle = cols[t]; cg.fillRect(18, y, w - 36, 13); cg.fillStyle = "#EDEEEF"; for (const x of [18, w - 40]) cg.fillRect(x, y - 16, 22, 5); }
-        cg.fillStyle = "rgba(20,20,22,.55)"; for (const x of [34, w - 60]) for (let q = 0; q < 6; q++) cg.fillRect(x + q * 4, 10 + q * 9, 5, h - 30 - q * 14); // (rubber laid down by the tyres)
+        cg.fillStyle = "rgba(20,20,22,.55)"; for (const x of [32, w - 62]) for (let q = 0; q < 5; q++) { cg.globalAlpha = 0.34; cg.fillRect(x + (q % 2), 6 + q * 16, 30 - (q % 2) * 2, h - 12 - q * 34); } cg.globalAlpha = 1; // (rubber laid down by the slicks: wide smooth bands)
       })), transparent: true, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -3 }));
       box.rotation.set(-Math.PI / 2, 0, Math.atan2(R.TX[pi], R.TZ[pi])); box.position.set(bx, R.Y[pi] + 0.03, bz); group.add(box);
       pitInfo.boxes.push({ team: teams[t], color: cols[t], x: bx, z: bz, pidx: pi, yaw: Math.atan2(R.TX[pi], R.TZ[pi]) });
@@ -521,7 +545,8 @@ export function buildCircuit(tr, scene, { profile, team, line } = {}) {
   const CS = 50, cw = Math.ceil((maxX - minX) / CS) + 1, ch = Math.ceil((maxZ - minZ) / CS) + 1, coarse = new Float32Array(cw * ch);
   for (let gz = 0; gz < ch; gz++) for (let gx = 0; gx < cw; gx++) { const x = minX + gx * CS, z = minZ + gz * CS; let ws = 0, hs = 0; for (const i of samples) { const d2 = (X[i] - x) ** 2 + (Z[i] - z) ** 2 + 400; const w = 1 / (d2 * d2); ws += w; hs += w * Y[i]; } coarse[gz * cw + gx] = hs / ws; }
   const coarseAt = (x, z) => { const fx = (x - minX) / CS, fz = (z - minZ) / CS, ix = Math.min(cw - 2, Math.max(0, Math.floor(fx))), iz = Math.min(ch - 2, Math.max(0, Math.floor(fz))), tx = fx - ix, tz = fz - iz; const a = coarse[iz * cw + ix], b = coarse[iz * cw + ix + 1], c = coarse[(iz + 1) * cw + ix], d = coarse[(iz + 1) * cw + ix + 1]; return a + (b - a) * tx + (c - a) * tz + (a - b - c + d) * tx * tz; };
-  const hills = (x, z) => Math.sin(x * 0.004) * 9 + Math.cos(z * 0.0033) * 11 + Math.sin((x + z) * 0.009) * 3;
+  const land = globalThis.RL_DENSE && tr.map?.skyline ? farLand(tr, tr.map.skyline) : null; // (the hills round it, for the Unity version: farland.js)
+  const hills = (x, z) => (land ? land.relief(x, z) : 0) + Math.sin(x * 0.004) * 9 + Math.cos(z * 0.0033) * 11 + Math.sin((x + z) * 0.009) * 3;
   // the ground right by the track sits just under it (out to the barrier, or the garages by the pits);
   // further out it blends between nearby parts of the track, then into rolling hills
   let terrainH = null; // the terrain mesh's heights once it's built (carved under the roads), see below
@@ -569,17 +594,47 @@ export function buildCircuit(tr, scene, { profile, team, line } = {}) {
     const carve = (x, z, hs) => { const fx = (x - x0) / STEP, fz = (z - z0) / STEP, ix = Math.floor(fx), iz = Math.floor(fz); if (ix < 0 || iz < 0 || ix >= nx || iz >= nz) return; for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const k = (iz + b) * (nx + 1) + ix + a; if (H[k] > hs) H[k] = hs; } };
     for (let i = 0; i < N; i += 2) for (const s of [1, -1]) { const k = sideK(s), lim = W[k][i] + 6; for (let o = 0; o <= lim; o += 2.5) { const oo = s * Math.min(o, lim); carve(X[i] + LX[i] * oo, Z[i] + LZ[i] * oo, hAt(i, oo) - 0.4); } }
     if (tr.pitRoad) { const R = tr.pitRoad; for (let i = 0; i < R.N; i += 2) { const out = Math.max(R.wall[0][i] === 40 ? R.hw[i] : R.wall[0][i], R.wall[1][i] === 40 ? R.hw[i] : R.wall[1][i]) + 4; for (let o = -out; o <= out; o += 2.5) carve(R.X[i] + R.LX[i] * o, R.Z[i] + R.LZ[i] * o, (R.groundY ? R.groundY(i, Math.max(-out + 4, Math.min(out - 4, o))) : R.Y[i]) - 0.4); } }
-    settleWater(tr, (x, z) => groundRaw(x, z).h); // (ponds and lakes: their level, and the ground under them)
+    settleWater(tr, (x, z) => groundRaw(x, z).h);
+    // the shore: the land comes down to the water in a slope, not a cliff (only where it's clear of the track)
+    if (tr.map && (tr.map.sea || tr.water?.some((w) => !w.pool))) {
+      const D = new Float32Array(H.length).fill(1e6), LV = new Float32Array(H.length), sx = nx + 1, set = (x, z, l) => { const a = Math.round((x - x0) / STEP), b = Math.round((z - z0) / STEP); if (a >= 0 && b >= 0 && a <= nx && b <= nz) { D[b * sx + a] = 0; LV[b * sx + a] = l; } };
+      if (tr.map.sea) { const S = tr.map.sea; for (const [iz, a, n] of S.rows) for (let k = 0; k < n; k += 1) set(S.x0 + (a + k + 0.5) * S.cell, S.z0 + (iz + 0.5) * S.cell, S.level); }
+      for (const w of tr.water ?? []) if (!w.pool) { const xs = w.p.map((q) => q[0]), zs = w.p.map((q) => q[1]); for (let b = Math.max(0, Math.ceil((Math.min(...zs) - z0) / STEP)); b <= Math.min(nz, (Math.max(...zs) - z0) / STEP); b++) for (let a = Math.max(0, Math.ceil((Math.min(...xs) - x0) / STEP)); a <= Math.min(nx, (Math.max(...xs) - x0) / STEP); a++) if (inPoly(x0 + a * STEP, z0 + b * STEP, w.p)) { D[b * sx + a] = 0; LV[b * sx + a] = w.level; } }
+      const see = (k, q, d) => { if (D[q] + d < D[k]) { D[k] = D[q] + d; LV[k] = LV[q]; } }, dg = STEP * 1.414;
+      for (let b = 0; b <= nz; b++) for (let a = 0; a <= nx; a++) { const k = b * sx + a; if (a) see(k, k - 1, STEP); if (b) { see(k, k - sx, STEP); if (a) see(k, k - sx - 1, dg); if (a < nx) see(k, k - sx + 1, dg); } }
+      for (let b = nz; b >= 0; b--) for (let a = nx; a >= 0; a--) { const k = b * sx + a; if (a < nx) see(k, k + 1, STEP); if (b < nz) { see(k, k + sx, STEP); if (a) see(k, k + sx - 1, dg); if (a < nx) see(k, k + sx + 1, dg); } }
+      for (let b = 0; b <= nz; b++) for (let a = 0; a <= nx; a++) { const k = b * sx + a, d = D[k]; if (!d || d > 260) continue; const want = LV[k] + 1.2 + Math.max(0, d - 8) * 0.2 + (d / 60) ** 2; if (H[k] <= want) continue; const g = groundRaw(x0 + a * STEP, z0 + b * STEP), t = smoothstep((g.flat ?? 0) + 6, (g.flat ?? 0) + 46, g.d); H[k] += (want - H[k]) * t; }
+    } // (ponds and lakes: their level, and the ground under them)
     for (const c of tr.carveExtra ?? []) carve(c[0], c[1], c[2]); // (water and the like, see trackprops)
     terrainH = (x, z) => { const fx = (x - x0) / STEP, fz = (z - z0) / STEP, ix = Math.floor(fx), iz = Math.floor(fz); if (ix < 0 || iz < 0 || ix >= nx || iz >= nz) return null; const tx = fx - ix, tz = fz - iz, a = H[iz * (nx + 1) + ix], b = H[iz * (nx + 1) + ix + 1], c = H[(iz + 1) * (nx + 1) + ix], d = H[(iz + 1) * (nx + 1) + ix + 1]; return Math.max(a, b, c, d) === Math.min(a, b, c, d) ? a : a + (b - a) * tx + (c - a) * tz + (a - b - c + d) * tx * tz; };
     tr.terrain = { H, x0, z0, nx, nz, STEP };
     for (let i = 0; i < pos.count; i++) { const x = pos.getX(i) + (minX + maxX) / 2, z = pos.getZ(i) + (minZ + maxZ) / 2, ix = Math.round((x - x0) / STEP), iz = Math.round((z - z0) / STEP), h = H[iz * (nx + 1) + ix]; pos.setY(i, h); uv.setXY(i, x / 5, z / 5); const v = (0.88 + Math.sin(x * 0.03) * Math.cos(z * 0.025) * 0.08 + (Math.random() - 0.5) * 0.05) * (lit ? lightAt(x, z) : 1); colA.push(v * 0.97, v, v * 0.92); }
     g.setAttribute("color", new THREE.Float32BufferAttribute(colA, 3)); g.computeVertexNormals();
     // (in a city the ground between the buildings is paved, not grass)
-    const m = new THREE.Mesh(g, named(SC === "city" ? "rl_ground_terrain_paved" : "rl_ground_terrain", new THREE.MeshStandardMaterial({ map: SC === "city" ? T.apron : sandy ? T.sand : T.grass, normalMap: SC === "city" ? T.asphaltN : sandy ? T.sandN : T.grassN, vertexColors: true, roughness: 1, color: SC === "city" ? 0xD8D6D0 : 0xFFFFFF })));
+    const m = new THREE.Mesh(g, named(SC === "city" ? "rl_ground_terrain_paved" : DUNE ? "rl_ground_terrain_dune" : "rl_ground_terrain", new THREE.MeshStandardMaterial({ map: SC === "city" ? T.apron : sandy && !DUNE ? T.sand : T.grass, normalMap: SC === "city" ? T.asphaltN : sandy && !DUNE ? T.sandN : T.grassN, vertexColors: true, roughness: 1, color: SC === "city" ? 0xD8D6D0 : DUNE ? 0xEBDDB0 : 0xFFFFFF })));
     m.position.set((minX + maxX) / 2, 0, (minZ + maxZ) / 2); m.receiveShadow = true; group.add(m);
-    const skirt = new THREE.Mesh(new THREE.RingGeometry(Math.max(maxX - minX, maxZ - minZ) * 0.55, 9000, 64, 1), new THREE.MeshStandardMaterial({ color: sandy ? 0xB59A6E : 0x3E5A34, roughness: 1 }));
-    skirt.rotation.x = -Math.PI / 2; skirt.position.set((minX + maxX) / 2, coarseAt((minX + maxX) / 2, (minZ + maxZ) / 2) - 6, (minZ + maxZ) / 2); group.add(skirt);
+    // (for the Unity version, in the green cities: paved only near the road, the streets and the buildings, lawns with trees in between)
+    const GREEN = SC === "city" && ["singapore", "monte-carlo", "baku", "madring"].includes(tr.cfg.slug);
+    if (globalThis.RL_DENSE && tr.map) {
+      const pav = new Uint8Array(nx * nz), mark = (x, z, r) => { for (let a = Math.floor((x - r - x0) / STEP); a <= Math.floor((x + r - x0) / STEP); a++) for (let b = Math.floor((z - r - z0) / STEP); b <= Math.floor((z + r - z0) / STEP); b++) if (a >= 0 && b >= 0 && a < nx && b < nz) pav[b * nx + a] = 1; };
+      const along = (p, r, close) => { for (let i = close ? 0 : 1; i < p.length; i++) { const [a, b] = p[(i || p.length) - 1], [c, d] = p[i], n = Math.max(1, Math.ceil(Math.hypot(c - a, d - b) / 5)); for (let k = 0; k <= n; k++) mark(a + ((c - a) * k) / n, b + ((d - b) * k) / n, r); } };
+      if (GREEN) for (let i = 0; i < N; i += 3) for (const s of [1, -1]) for (let o = 0; o < W[sideK(s)][i] + 11; o += 6) mark(X[i] + LX[i] * o * s, Z[i] + LZ[i] * o * s, 3);
+      if (GREEN && tr.pitRoad) { const R = tr.pitRoad; for (let i = 0; i < R.N; i += 3) mark(R.X[i], R.Z[i], 26); }
+      if (GREEN) { for (const r of tr.map.roads ?? []) if (!r.t) along(r.p, (r.w ?? 6) / 2 + 1.5); for (const b of tr.map.buildings ?? []) along(b.p, 3.5, true); for (const a of tr.map.areas ?? []) if (a.k === "paved") along(a.p, 1, true); }
+      const src = g.index.array, A = [], B = [], C = [], steep = (ix, iz) => { const k = iz * (nx + 1) + ix, a = H[k], b = H[k + 1], c = H[k + nx + 1], d = H[k + nx + 2]; return !sandy && Math.max(a, b, c, d) - Math.min(a, b, c, d) > STEP * 1.05; }; for (let iz = 0; iz < nz; iz++) for (let ix = 0; ix < nx; ix++) { const q = (iz * nx + ix) * 6, L = steep(ix, iz) ? C : !GREEN || pav[iz * nx + ix] ? A : B; for (let k = 0; k < 6; k++) L.push(src[q + k]); }
+      const g2 = g.clone(), g3 = g.clone(); g.setIndex(A); g2.setIndex(B); g3.setIndex(C);
+      if (C.length) { const m3 = new THREE.Mesh(g3, new THREE.MeshStandardMaterial({ name: "rl_conc_rock", color: 0x9C9382, roughness: 1 })); g3.deleteAttribute("color"); m3.position.copy(m.position); m3.receiveShadow = true; group.add(m3); } // (too steep for grass: bare rock)
+      if (GREEN) { const m2 = new THREE.Mesh(g2, named("rl_ground_terrain", new THREE.MeshStandardMaterial({ map: T.grass, normalMap: T.grassN, vertexColors: true, roughness: 1 }))); m2.position.copy(m.position); m2.receiveShadow = true; group.add(m2); }
+      if (GREEN) tr.lawn = (x, z) => { const a = Math.floor((x - x0) / STEP), b = Math.floor((z - z0) / STEP); return a > 0 && b > 0 && a < nx - 1 && b < nz - 1 && !pav[b * nx + a]; }, tr.lawnBox = [x0, z0, nx * STEP, nz * STEP];
+    }
+    const skirt = new THREE.Mesh(new THREE.RingGeometry(Math.max(maxX - minX, maxZ - minZ) * 0.55, 9000, 64, 1), new THREE.MeshStandardMaterial({ name: "rl_far_ground", color: DUNE ? 0x7C7650 : sandy ? 0xB59A6E : SC === "city" ? (tr.lawn ? 0x59694A : 0x7A776C) : 0x4A5E38, roughness: 1 })); // (a city goes on as a city: grey-green)
+    skirt.rotation.x = -Math.PI / 2; skirt.position.set((minX + maxX) / 2, Math.min(coarseAt((minX + maxX) / 2, (minZ + maxZ) / 2) - 6, ...(tr.water ?? []).filter((w) => w.hand).map((w) => w.level - 5)), (minZ + maxZ) / 2); group.add(skirt);
+    if (land) { // the land beyond, to the horizon
+      const wet = (x, z) => { for (const w of tr.water ?? []) if (!w.pool && inPoly(x, z, w.p)) return w.level; return null; }, R = land.ring([x0, z0, x0 + nx * STEP, z0 + nz * STEP], (x, z) => coarseAt(x, z) + hills(x, z), wet);
+      const gr = new THREE.BufferGeometry(); gr.setAttribute("position", new THREE.Float32BufferAttribute(R.pos, 3)); gr.setAttribute("color", new THREE.Float32BufferAttribute(R.col, 3)); gr.setAttribute("uv", new THREE.Float32BufferAttribute(R.pos.flatMap((_, k) => (k % 3 ? [] : [R.pos[k] / 420, R.pos[k + 2] / 420])), 2)); gr.setIndex(R.idx); gr.computeVertexNormals();
+      group.add(new THREE.Mesh(gr, new THREE.MeshStandardMaterial({ name: "rl_far_hills", vertexColors: true, roughness: 1, map: (() => { // (trees and bare patches seen from kilometres off: dark clumps on lighter ground)
+        const t = tex(canvas(1024, 1024, (c) => { c.fillStyle = sandy ? "#E9E6E0" : "#D8DACB"; c.fillRect(0, 0, 1024, 1024); let q = 5; const rr = () => ((q = (q * 16807) % 2147483647) / 2147483647); for (let k = 0; k < (sandy ? 1500 : 15000); k++) { const g = Math.sin(k * 0.31) * 0.5 + 0.5, x = rr() * 1024, y = rr() * 1024, r = 2 + rr() * 5, cl = Math.sin(x * 0.0123) * Math.sin(y * 0.0184) + Math.sin(x * 0.0307 + 2) * Math.sin(y * 0.0245 + 1); if (cl < rr() * 1.4 - 0.9) continue; c.fillStyle = sandy ? `rgba(150,140,125,${0.1 + g * 0.2})` : `rgba(${70 + g * 40},${84 + g * 40},${62 + g * 30},${0.35 + g * 0.4})`; for (const ox of [-1024, 0, 1024]) for (const oy of [-1024, 0, 1024]) if (x + ox > -9 && x + ox < 1033 && y + oy > -9 && y + oy < 1033) { c.beginPath(); c.arc(x + ox, y + oy, r, 0, 6.3); c.fill(); } } })); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })() })));
+    }
   }
 
   // ---------- grandstands: only where the whole stand is clear of the track and the pits ----------
@@ -597,7 +652,7 @@ export function buildCircuit(tr, scene, { profile, team, line } = {}) {
     face.position.set(0, 1 + H / 2, D / 2); face.rotation.set(Math.atan2(D, H), Math.PI, 0); g.add(face); // slopes up and back, facing the track
     const shell = new THREE.MeshStandardMaterial({ name: "rl_conc_stand", color: 0x2A2E36, roughness: 0.8 });
     const front = new THREE.Mesh(new THREE.BoxGeometry(len, 1, 0.3), new THREE.MeshStandardMaterial({ map: T.concrete, roughness: 0.85 })); front.position.set(0, 0.5, 0); g.add(front);
-    const back = new THREE.Mesh(new THREE.BoxGeometry(len, H + 4, 0.4), shell); back.position.set(0, (H + 4) / 2, D + 0.3); g.add(back);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(len, H + 4, 0.4), new THREE.MeshStandardMaterial({ name: "rl_panel_stand", color: 0xAEB4BA, roughness: 0.55, metalness: 0.2 })); back.position.set(0, (H + 4) / 2, D + 0.3); g.add(back);
     const sideShape = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(D, 0), new THREE.Vector2(D, H + 1), new THREE.Vector2(0, 1)]);
     for (const sx of [-1, 1]) { const sw = new THREE.Mesh(new THREE.ExtrudeGeometry(sideShape, { depth: 0.3, bevelEnabled: false }), shell); sw.rotation.y = -Math.PI / 2; sw.position.set(sx * len / 2 + (sx > 0 ? 0.3 : 0), 0, 0); g.add(sw); }
     const roofM = new THREE.MeshStandardMaterial({ name: "rl_panel_roof", color: 0xE3E6EA, metalness: 0.5, roughness: 0.35 });
@@ -708,6 +763,11 @@ export function buildCircuit(tr, scene, { profile, team, line } = {}) {
         add(crowns); add(trunks);
       }
     }
+    // (the lawns of the green cities, see the ground above: a tree here and there, in loose groups)
+    if (tr.lawn) { const [bx, bz, bw, bd] = tr.lawnBox, palm = tr.cfg.slug === "singapore" ? 0.3 : tr.cfg.slug === "monte-carlo" ? 0.14 : 0.04; let n = 0; for (let k = 0; k < 90000 && n < 5200; k++) {
+      const x = bx + rnd() * bw, z = bz + rnd() * bd; if (!tr.lawn(x, z) || Math.sin(x * 0.021 + 1.3 * Math.sin(z * 0.017)) + Math.sin(z * 0.026) < rnd() * 1.6 - 0.9) continue; let d = 1e9; for (let i = 0; i < N; i += 12) d = Math.min(d, (x - X[i]) ** 2 + (z - Z[i]) ** 2); d = Math.sqrt(d); if (d > 420 || d < 16) continue;
+      const gd = groundAt(x, z); if (gd.d < (gd.flat ?? 0) + 6 || inKeepOut(x, z, 9) || !clearOfTrack(x, z, 7) || props.blocked(x, z, 6) || mapRes.blocked(x, z, 5)) continue; const q = rnd(), r = 3 + rnd() * 2.8, ht = 8 + rnd() * 6; n++;
+      TREES.push(q < palm ? [3, x, gd.h, z, ht + 1.5, 4.2, rnd() * 6.283, rnd()] : q < 0.88 ? [1, x, gd.h, z, 4.5 + r * 1.6, r, rnd() * 6.283, rnd()] : [2, x, gd.h, z, 1.6 + rnd() * 1.4, 1.2 + rnd(), rnd() * 6.283, rnd()]); } }
     // (for the Unity version, which can draw far more of them: the woods near the track filled in properly, a tree every
     // 6 or 7 m as in a real one; only listed, not drawn here. export-track.mjs asks for them)
     if (globalThis.RL_DENSE && mapRes.woods?.length) {

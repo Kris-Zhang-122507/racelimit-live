@@ -16,7 +16,8 @@ const b = await chromium.launch({ executablePath: process.env.CHROMIUM || "/opt/
 const p = await b.newPage({ viewport: { width: 800, height: 450 } });
 // (the same "random" speckles in the drawn textures every time, so a file only changes where the circuit did)
 await p.addInitScript(() => { globalThis.RL_DENSE = true; let s = 20261231; Math.random = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; });
-p.on("pageerror", (e) => console.log("ERR", e.message));
+p.on("pageerror", (e) => console.log("ERR", e.message, (e.stack || "").split("\n").slice(1, 4).join(" ").replace(/http:[^ ]*race\//g, "")));
+p.on("console", (m) => { const t = m.text(); if (/^(landmarks|yachts|dry yachts|austin tower)/.test(t)) console.log(" ", t); });
 await p.route("**/vendor/three/addons/exporters/GLTFExporter.js", (r) => r.fulfill({ contentType: "text/javascript", body: readFileSync(THREE_EX + "/exporters/GLTFExporter.js") }));
 await p.route("**/vendor/three/addons/utils/BufferGeometryUtils.js", (r) => r.fulfill({ contentType: "text/javascript", body: readFileSync(THREE_EX + "/utils/BufferGeometryUtils.js") }));
 await p.route("**/vendor/three/addons/utils/TextureUtils.js", (r) => r.fulfill({ contentType: "text/javascript", body: readFileSync(THREE_EX + "/utils/TextureUtils.js") }));
@@ -170,6 +171,7 @@ const res = await p.evaluate(async () => {
   const pk = P ? A(Math.ceil(P.N / 2), (k) => k * 2) : [];
   const data = {
     trees: trees.map((t) => [t[0], r2(t[1]), r2(t[2]), r2(t[3]), r2(t[4]), r2(t[5]), r2(t[6]), r2(t[7])]).flat(),
+    lampHeads: (tr.lampHeads ?? []).flatMap((l) => l.map((v, k) => (k > 2 && k < 6 ? Math.round(v * 1000) / 1000 : r2(v)))), // every lamp: x, y, z, where it points (3), kind (0 floodlight, 1 street lamp)
     slug: tr.cfg.slug, name: tr.cfg.name, half: tr.half, len: r1(tr.len), street: !!tr.street, n: tr.N,
     x: A(tr.N, (i) => r2(tr.X[i])), y: A(tr.N, (i) => r2(tr.Y[i])), z: A(tr.N, (i) => r2(tr.Z[i])), wallL: A(tr.N, (i) => r1(tr.wall[0][i])), wallR: A(tr.N, (i) => r1(tr.wall[1][i])),
     // the ground's height at the track's edges and just behind the barriers (for Unity's safety ground, so it follows

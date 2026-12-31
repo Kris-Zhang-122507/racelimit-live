@@ -27,7 +27,7 @@ class Wall:
     def glass(s, x, y, w, h, lit=.4, tint=(46, 58, 70), curtain=.35, z=-.16):
         g = s.idx(x, y, w, h); n, m = g[0].shape[0], g[1].shape[1]; k = s.R.uniform(.75, 1.25); t = np.float32(tint[::-1]) / 255
         sky = np.linspace(1.5, .6, n)[:, None, None]; diag = 1 + .22 * (np.abs(((np.arange(m)[None] / m + np.arange(n)[:, None] / n * .6 + s.R.uniform(0, 1)) % 1) - .5) < .16)[..., None]
-        s.c[g] = (t ** 2.2) * sky * diag * k; s.h[g] = z; s.r[g] = .08; s.m[g] = 0.0; on = s.R.random() < lit; warm = np.float32([(.45, .72, 1.), (.62, .82, 1.), (.85, .95, 1.)][s.R.integers(0, 3)]) * s.R.uniform(.45, 1)
+        s.c[g] = (t ** 2.2) * sky * diag * k; s.h[g] = z; s.r[g] = .08; s.m[g] = 0.0; on = s.R.random() < lit; warm = np.float32([(.26, .6, 1.), (.36, .68, 1.), (.62, .84, 1.), (1., .9, .78)][s.R.integers(0, 4)]) * s.R.uniform(.12, 1) ** 1.4
         if on: s.e[g] = warm * np.linspace(.75, 1, n)[:, None, None]
         if s.R.random() < curtain: # curtains or a blind, a little way in
             cc = np.float32([.55, .6, .62]) * s.R.uniform(.5, 1)
@@ -121,9 +121,9 @@ def office1(): # pale panels, square windows in pairs
         if (i * 5 + j * 3) % 7 == 0: w.box(x + .35, y + .6, .75, 1.85, (150, 158, 164), 0, .4, .3)
     bay(one); w.save("office1")
 def tower(name, tint, seed, frame, spandrel):
-    w = Wall(np.full((N, N, 3), .03, np.float32), .1, 0, seed)
+    w = Wall(np.full((N, N, 3), .03, np.float32), .1, 0, seed); floor = [w.R.choice([.04, .12, .3, .75], p=[.3, .4, .2, .1]) for _ in range(8)] # (offices: whole floors dark, some all lit)
     def one(x, y, i, j):
-        for h in (0, 1.5): w.glass(x + h, y + .75, 1.5, 2.25, .24, (lambda k: tuple(t * k for t in tint))(w.R.uniform(.84, 1.14)), .16, 0); w.box(x + h, y, 1.5, .75, spandrel, 0, .16, .2)
+        for h in (0, 1.5): w.glass(x + h, y + .75, 1.5, 2.25, floor[j], (lambda k: tuple(t * k for t in tint))(w.R.uniform(.84, 1.14)), .16, 0); w.box(x + h, y, 1.5, .75, spandrel, 0, .16, .2)
         for h in (0, 1.5): w.box(x + h - .035, y, .07, 3, frame, .1, .35, .8); w.shade(x + h + .035, y, .05, 3, .35, .35)
         w.box(x, y + .72, 3, .06, frame, .06, .35, .8); w.box(x, y - .03, 3, .06, frame, .06, .35, .8)
     bay(one); w.c *= (1 + .08 * noise(N, 3, seed))[..., None]; w.save(name)
@@ -135,5 +135,90 @@ def metal0(): # a shed or a hall: ribbed metal sheets, a strip of windows, stain
     for i in range(8):
         for j in (4, 16): w.window(i * 3 + .15, j, 2.7, 1.3, (90, 94, 98), .06, 2, lit=.35, sill=False, depth=.12)
     w.save("metal0")
+def arch(s, x, y, w, h, col, z, rough=.8, lit=None, pane=False):
+    """a round-headed opening or surround: w wide, h high to the top of the arch"""
+    r = w / 2; Y, X = np.mgrid[0:M(h), 0:M(w)] / P; m = (Y > r) | ((X - r) ** 2 + (Y - r) ** 2 < r * r); g = s.idx(x, y, w, h); m = m[:g[0].shape[0], :g[1].shape[1]]; m = np.pad(m, ((0, g[0].shape[0] - m.shape[0]), (0, g[1].shape[1] - m.shape[1])), mode="edge")
+    if pane:
+        k = Wall(np.zeros((8, 8, 3), np.float32)) if False else None; t = s.c[g].copy(), s.h[g].copy(), s.r[g].copy(), s.e[g].copy(); s.glass(x, y, w, h, lit or .4, z=z); q = m[..., None]; s.c[g] = np.where(q, s.c[g], t[0]); s.h[g] = np.where(m, s.h[g], t[1]); s.r[g] = np.where(m, s.r[g], t[2]); s.e[g] = np.where(q, s.e[g], t[3]); return
+    c = (np.float32(col[::-1]) / 255) ** 2.2; s.c[g] = np.where(m[..., None], c * (s.c[g].mean() / s.c[g].mean()), s.c[g]); s.h[g] = np.where(m, z, s.h[g]); s.r[g] = np.where(m, rough, s.r[g])
+def ashlar(w, rows=.5, cut=.55, deep=.02):
+    """courses of squared stone"""
+    for j in range(int(24 / rows)):
+        w.box(0, j * rows, 24, .025, None, -deep, mul=cut + .2)
+        for i in range(int(24 / 1.2) + 1): w.box(i * 1.2 + (j % 2) * .6, j * rows, .022, rows, None, -deep, mul=cut + .2); 
+        if j % 3 == 0:
+            for _ in range(5): a = w.R.integers(0, 20) * 1.2 + (j % 2) * .6; w.box(a, j * rows + .02, 1.18, rows - .02, None, None, mul=w.R.uniform(.88, 1.1))
+def stone0(): # Baku: honey-coloured limestone, arched windows between flat pilasters, carved bands
+    w = Wall(plaster((216, 194, 152), "Plaster007", 31, .1), .85, seed=31); ashlar(w); w.bump = bump_of("Plaster002", 8, .7)
+    for i in range(9): w.box(i * 3 - .22, 0, .44, 24, (228, 208, 168), .12); w.shade(i * 3 + .22, 0, .16, 24, .3, .3)
+    for j in range(4): w.box(0, j * 6, 24, .34, (232, 214, 176), .22); w.shade(0, j * 6 + .34, 24, .45, .5); w.box(0, j * 6 + 5.72, 24, .12, (228, 208, 168), .1)
+    def one(x, y, i, j):
+        if j % 2 == 0: arch(w, x + .55, y + .72, 1.9, 2.2, (234, 218, 182), .09); w.shade(x + .75, y + .9, 1.5, .5, .4); arch(w, x + .8, y + .97, 1.4, 1.95, None or (60, 50, 40), -.14, pane=True, lit=.35); w.box(x + 1.47, y + 1.0, .06, 1.92, (96, 78, 58), -.1); w.box(x + .8, y + 1.7, 1.4, .06, (96, 78, 58), -.1); w.box(x + .45, y + 2.9, 2.1, .1, (232, 214, 176), .2)
+        else: w.box(x + .62, y + .3, 1.76, 2.2, (234, 218, 182), .07); w.window(x + .85, y + .5, 1.3, 1.75, (96, 78, 58), bars=2, trans=.45, lit=.35); w.box(x + .55, y + .2, 1.9, .14, (236, 220, 186), .2); w.shade(x + .55, y + .34, 1.9, .16, .45)
+    bay(one); w.save("stone0")
+def stone1(): # grand city stone: pale cream, tall windows with carved heads, an iron balcony along every other floor
+    w = Wall(plaster((232, 220, 196), "Plaster001", 33, .06), .8, seed=33); ashlar(w, .6, .7, .012); w.bump = bump_of("Plaster002", 8, .4)
+    for j in range(8): w.box(0, j * 3 + 2.8, 24, .2, (240, 230, 210), .16); w.shade(0, j * 3 + 3., 24, .35, .42)
+    def one(x, y, i, j):
+        ht = 2.3; w.box(x + .7, y + .25, 1.6, ht + .3, (242, 234, 216), .08); w.box(x + .55, y + .18, 1.9, .16, (244, 236, 218), .24); w.shade(x + .55, y + .34, 1.9, .2, .5); w.box(x + 1.38, y + .1, .24, .34, (236, 226, 204), .2)
+        w.window(x + .9, y + .42, 1.2, ht, (238, 236, 228), .06, 2, trans=.5, lit=.45, sill=False)
+        if j % 2:
+            for q in range(26): w.box(x + q * .115, y + 1.75, .028, .95, (26, 28, 30), .5, .5, .6)
+            w.box(x, y + 1.7, 3, .055, (26, 28, 30), .52, .5, .6); w.box(x, y + 2.68, 3, .14, (238, 228, 208), .52); w.shade(x, y + 2.82, 3, .5, .5)
+        else:
+            for q in range(10): w.box(x + .92 + q * .125, y + 2.0, .026, .7, (26, 28, 30), .16, .5, .6)
+            w.box(x + .88, y + 1.97, 1.24, .05, (26, 28, 30), .18, .5, .6)
+    bay(one); w.save("stone1")
+def hotel0(): # a big casino hotel: sand-coloured piers running up, bronze glass between them
+    w = Wall(plaster((206, 184, 146), "Plaster001", 35, .05), .7, seed=35)
+    def one(x, y, i, j):
+        for h in (0, 1.5): w.glass(x + h + .32, y + .5, .86, 2.5, .5, (92, 74, 50), .5, -.2); w.box(x + h + .32, y, .86, .5, (120, 98, 68), -.16, .3, .3); w.shade(x + h + .32, y, .86, .3, .4); w.shade(x + h + .32, y, .1, 3, .45, .45)
+    bay(one); [w.box(i * 6 - .4, 0, .8, 24, (218, 198, 162), .22) for i in range(5)]; [w.shade(i * 6 + .4, 0, .2, 24, .4, .4) for i in range(5)]; w.save("hotel0")
+def hotel1(): # a white resort tower: curved balconies with glass, blue panes behind
+    w = Wall(plaster((240, 241, 240), "Plaster001", 37, .04), .6, seed=37)
+    def one(x, y, i, j): w.glass(x + .06, y + .3, 1.42, 2.7, .5, (60, 104, 128), .45, -.35); w.glass(x + 1.52, y + .3, 1.42, 2.7, .5, (60, 104, 128), .45, -.35); w.shade(x, y + .3, 3, 1.3, .55); (i % 2 == 0) and w.box(x - .14, y, .28, 3, (242, 243, 242), .4)
+    bay(one)
+    for j in range(8):
+        y = j * 3; w.box(0, y + 2.68, 24, .32, (246, 247, 246), .62, .5); w.shade(0, y + 3., 24, .7, .5); g = w.idx(0, y + 1.75, 24, .93); w.c[g] = w.c[g] * .5 + np.float32([.42, .40, .34]) * .32; w.r[g] = .08; w.h[g] = .56; w.box(0, y + 1.7, 24, .05, (214, 218, 220), .6, .3, .7)
+    w.save("hotel1")
+def house(name, rgb, seed, frame, trim, tex="Plaster002"):
+    w = Wall(plaster(rgb, tex, seed, .07), .9, seed=seed); w.bump = bump_of(tex, 8, 1.1); w.box(0, 23.4, 24, .6, trim, .04); w.box(0, 11.4, 24, .6, trim, .04)
+    def one(x, y, i, j):
+        k = (i * 5 + (j % 2) * 3) % 8
+        if j % 4 == 3 and k in (1, 6): w.box(x + .8, y + .5, 1.2, 2.5, frame, .05); w.box(x + .92, y + .62, .96, 2.38, [(74, 46, 34), (44, 66, 58), (40, 52, 74)][w.R.integers(0, 3)], -.08, .45); w.glass(x + 1.1, y + .8, .6, .6, .6, z=-.1); w.box(x + .5, y + .3, 1.8, .12, trim, .5); w.shade(x + .5, y + .42, 1.8, .5, .5)
+        elif k in (0, 2, 3, 5): ww = 1.7 if k in (0, 5) else 1.0; w.window(x + (3 - ww) / 2, y + .95, ww, 1.25, frame, .07, 3 if ww > 1.2 else 2, trans=0, lit=.45)
+        elif k == 7: w.window(x + 1.1, y + 1.1, .8, .8, frame, .06, 1, lit=.3)
+    bay(one); w.save(name)
+def house0(): house("house0", (234, 228, 212), 39, (244, 243, 238), (206, 198, 182))
+def house1(): house("house1", (212, 192, 166), 41, (240, 238, 232), (186, 170, 150))
+def arab0(): # the Gulf: sand plaster, narrow windows behind pierced screens, small arches at the top
+    w = Wall(plaster((220, 200, 162), "Plaster007", 43, .07), .9, seed=43); w.bump = bump_of("Plaster002", 8, 1.)
+    for j in (0, 12): w.box(0, j, 24, .5, (230, 212, 176), .18); w.shade(0, j + .5, 24, .4, .45); [w.box(i * .6, j + .56, .3, .3, None, -.06, mul=.6) for i in range(40)]
+    def one(x, y, i, j):
+        if (i + j) % 2 == 0:
+            w.box(x + .8, y + .55, 1.4, 2.1, (236, 220, 188), .08); w.box(x + .95, y + .7, 1.1, 1.8, (86, 62, 40), -.06, .7)
+            for a in range(9):
+                for b in range(15): w.box(x + .99 + a * .118, y + .74 + b * .118, .07, .07, (24, 20, 18), -.16)
+        else: arch(w, x + .95, y + .6, 1.1, 1.95, (238, 224, 194), .07); arch(w, x + 1.07, y + .73, .86, 1.8, (0, 0, 0), -.16, pane=True, lit=.35)
+    bay(one); w.save("arab0")
+def shop0(): # street level, five rows of it (4.8 m each): shopfronts with awnings and fascias, glass and doors, an arcade
+    w = Wall(plaster((206, 202, 194), "Plaster001", 45, .08), .7, seed=45); C = [(120, 36, 34), (34, 62, 84), (40, 74, 58), (52, 48, 46), (176, 140, 70), (226, 222, 214), (30, 32, 36), (150, 92, 60)]
+    for r in range(5):
+        y0 = r * 4.8; x = 0.; w.box(0, y0 + .32, 24, .16, None, .1, mul=1.1)
+        while x < 23.5:
+            ww = min(float(w.R.choice([4., 5., 6., 4.])), 24 - x); c = C[w.R.integers(0, len(C))]; w.box(x, y0 + .4, .3, 4.4, (188, 182, 172), .12); w.box(x + .3, y0 + .75, ww - .3, .75, c, .14, .4); w.shade(x + .3, y0 + 1.5, ww - .3, .5, .55)
+            for q in range(w.R.integers(4, 9)): w.box(x + ww * .3 + q * .24, y0 + .98, .15, .28, (238, 232, 214), .17, .5, emit=(.9, .75, .5)) if q % 4 != 3 else None
+            n = max(2, int((ww - .5) / 1.5)); sw = (ww - .5) / n; d = w.R.integers(0, n)
+            for k in range(n):
+                a = x + .4 + k * sw; w.box(a, y0 + 1.55, sw, 3.1, (52, 54, 56), -.05, .4, .5); w.glass(a + .05, y0 + 1.6, sw - .1, 2.6 if k != d else 3.05, .8, (58, 60, 58), .15, -.2)
+                if k != d: w.box(a, y0 + 4.2, sw, .5, c, .04, .5)
+                g = w.idx(a + .12, y0 + 2.9, sw - .24, 1.1); w.c[g] = w.c[g] * .5 + (np.float32(C[w.R.integers(0, len(C))][::-1]) / 255) ** 2.2 * .35 * np.clip(noise(N, 60, 46)[:g[0].shape[0], :g[1].shape[1]] + .8, 0, 1.4)[..., None]; w.e[g] += np.float32([.16, .24, .32])
+            if w.R.random() < .5: # an awning
+                aw = C[w.R.integers(0, 6)]; w.box(x + .25, y0 + 1.5, ww - .2, .8, aw, .7, .9); [w.box(x + .25 + q * .5, y0 + 1.5, .25, .8, (232, 228, 218), .7, .9) for q in range(int((ww - .2) / .5))]; w.shade(x + .25, y0 + 2.3, ww - .2, .8, .55)
+            x += ww
+        w.box(0, y0 + 4.65, 24, .15, (120, 116, 110), .06)
+    w.save("shop0")
+def glass2(): tower("glass2", (150, 108, 48), 23, (120, 88, 44), (112, 78, 36)) # bronze and gold
+def glass3(): tower("glass3", (128, 154, 168), 25, (206, 212, 216), (150, 168, 178)) # pale silver
 if __name__ == "__main__":
-    for f in sys.argv[1:] or ["flats0", "flats1", "flats2", "brick0", "brick1", "office0", "office1", "glass0", "glass1", "metal0"]: globals()[f]()
+    for f in sys.argv[1:] or ["flats0", "flats1", "flats2", "brick0", "brick1", "office0", "office1", "glass0", "glass1", "metal0", "stone0", "stone1", "hotel0", "hotel1", "house0", "house1", "arab0", "shop0", "glass2", "glass3"]: globals()[f]()

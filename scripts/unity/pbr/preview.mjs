@@ -1,7 +1,7 @@
 // A circuit as it looks in Unity, near enough to judge the pictures by: loads the exported .glb in three.js, puts the RL_HD
 // pictures on by the rules read out of RLLook.cs, the circuit's RL_Sky sky with its light, and the trees and grass that
 // RLTrees and RLGrass grow (preview-page.js).
-//   THREE_EX=… node preview.mjs <Tracks folder> <package's Runtime folder> <slug> <out> 'name|track sample[@m left]|height|back|ahead[|fov]' …
+//   THREE_EX=… node preview.mjs <Tracks folder> <package's Runtime folder> <slug> <out> 'name|track sample[@m left]|height|back|ahead[|fov[|m left it looks at|height it looks at]]' …
 //   NIGHT=1 the night · ULTRA=1 moving cloud and bumpy gravel · SKY=<name> another sky · PLANTS=0 no trees or grass · W, H the size
 import { chromium } from "playwright"; import { readFileSync, existsSync, mkdirSync } from "node:fs";
 const [TR, RT, slug, out, ...cams] = process.argv.slice(2), EX = process.env.THREE_EX, ROOT = new URL("../../../", import.meta.url).pathname, HD = RT + "/Resources/RL_HD"; mkdirSync(out, { recursive: true });
@@ -14,21 +14,28 @@ for (const line of look.split("\n")) { const names = [...line.matchAll(/mat\.Sta
   const S = [...line.matchAll(/new Surf\("(\w+)", "(\w+)", ([\d.]+)f, ([\d.]+)f, ([\d.]+)f, ([\d.]+)f, ([\d.]+)f, ((?:w|new Color\([^)]*\)|sandy \? new Color\([^)]*\)))/g)].map((m) => ({ tex: m[1], det: m[2], tile: +m[3], close: +m[4], strong: +m[5], bump: +m[6], smooth: +m[7], tint: m[8].startsWith("sandy") && !["zandvoort", "lusail", "sakhir", "jeddah"].includes(slug) ? [1, 1, 1] : col(m[8]), shine: existsSync(`${HD}/${m[1]}_s.png`), wall: line.includes("s.wall = true"), own: line.includes("s.own = true"), metal: +(/s\.metal = ([\d.]+)f/.exec(line)?.[1] ?? 0) }));
   for (const mat of names) if (S.length === 2) surfaces.push({ mat, sandy: true, ...S[0] }, { mat, sandy: false, ...S[1] }); else surfaces.push({ mat, ...S[0] }); }
 const pairs = Object.fromEntries([...skyCs.split("Night = new")[night].matchAll(/\{ "([\w-]+)", "(\w+)" \}/g)].map((m) => [m[1], m[2]])), skies = JSON.parse(readFileSync(`${RT}/Resources/RL_Sky/skies.json`)).skies, name = process.env.SKY || pairs[slug] || (night ? "night_clear" : "cumulus");
-const trees = src("RLTrees"), grass = src("RLGrass"), greens = /Color\[\] greens = sandy \? new\[\] \{(.*?)\} : new\[\] \{(.*?)\};/, G = greens.exec(trees), T3 = (s) => [...s.matchAll(/new Color\([^)]*\)/g)].map((q) => col(q[0])), tc = /Color c = sandy \? (new Color\([^)]*\)) : (new Color\([^)]*\))/.exec(grass);
-const rules = { surfaces, sky: skies.find((s) => s.name === name), exposure: num(/postExposure\.Override\(([\d.-]+f)\)/.exec(look)[1]), greensSandy: T3(G[1]), greens: T3(G[2]), firs: cols(trees, /Color\[\] firs = \{(.*?)\};/), tuftSandy: col(tc[1]), tuft: col(tc[2]), grassDensity: +/g == 2 \? ([\d.]+)f : [\d.]+f\) \* \(sandy/.exec(grass)[1], tuftSize: +(/SIZE = ([\d.]+)f/.exec(grass)?.[1] ?? 1), fronds: +/far \? 7 : (\d+);/.exec(trees)[1] };
+const trees = src("RLTrees"), grass = src("RLGrass"), greens = /Color\[\] greens = sandy \? new\[\] \{(.*?)\} : new\[\] \{(.*?)\};/, G = greens.exec(trees), T3 = (s) => [...s.matchAll(/new Color\([^)]*\)/g)].map((q) => col(q[0])), tc = /Color c = dune \? (new Color\([^)]*\)) : (new Color\([^)]*\))/.exec(grass);
+const ghosts = [...src("RLLights").matchAll(/new Ghost\(([^)]*)\)/g)].map((m) => m[1].split(",").map(parseFloat));
+const rules = { ghosts, surfaces, sky: skies.find((s) => s.name === name), exposure: num(/postExposure\.Override\(([\d.-]+f)\)/.exec(look)[1]), greensSandy: T3(G[1]), greens: T3(G[2]), firs: cols(trees, /Color\[\] firs = \{(.*?)\};/), tuftDune: col(tc[1]), tuft: col(tc[2]), grassDensity: +/g == 2 \? ([\d.]+)f : [\d.]+f\) \* \(dune/.exec(grass)[1], tuftHeight: +/HEIGHT = ([\d.]+)f/.exec(grass)[1], fronds: +/far \? 7 : (\d+);/.exec(trees)[1] };
 const b = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium", args: ["--headless=new", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] }), p = await b.newPage({ viewport: { width: W, height: H } });
 p.on("pageerror", (e) => console.log("ERR", e.message)); p.on("console", (m) => { if (m.type() === "error" || m.type() === "log") console.log(m.text().slice(0, 300)); });
 await p.route("http://x/**", (r) => { const u = decodeURIComponent(new URL(r.request().url()).pathname), file = (n, t) => existsSync(n) ? r.fulfill({ body: readFileSync(n), contentType: t }) : r.fulfill({ status: 404, body: "" });
   if (u === "/t.glb") return file(`${TR}/${slug}/${slug}.glb`, "model/gltf-binary");
   if (u === "/t.json") return file(`${TR}/${slug}/${slug}.track.json`, "application/json");
   if (u === "/look.json") return r.fulfill({ body: JSON.stringify(rules), contentType: "application/json" });
+  if (u.startsWith("/car/")) return file(existsSync(`${RT}/../Cars/${u.slice(5)}`) ? `${RT}/../Cars/${u.slice(5)}` : `${RT}/Resources/${u.slice(5)}`, "model/gltf-binary");
+  if (u.startsWith("/livery/")) return file(`${RT}/Resources/RL_Liveries/${u.slice(8)}`, "image/png");
+  if (u.startsWith("/tyre/")) return file(`${RT}/Resources/RL_Tyres/${u.slice(6)}`, "image/png");
   if (u === "/clouds") return file(`${RT}/Resources/RL_Shaders/RLClouds.hlsl`, "text/plain");
   if (u === "/sky.jpg") return file(`${RT}/Resources/RL_Sky/${name}.jpg`, "image/jpeg");
+  if (u === "/stars") return file(`${RT}/Resources/RL_Sky/stars.txt`, "text/plain");
   if (u.startsWith("/hd/")) return file(HD + "/" + u.slice(4), u.endsWith("png") ? "image/png" : "image/jpeg");
   if (u.startsWith("/jsm/")) return file(EX + u.slice(4), f);
   if (u === "/three.js") return file(ROOT + "public/vendor/three/three.module.min.js", f);
   if (u === "/page.js") return file(ROOT + "scripts/unity/pbr/preview-page.js", f);
-  return r.fulfill({ contentType: "text/html", body: `<body style="margin:0"><script type="importmap">{"imports":{"three":"/three.js"}}</script><script>window.P=${JSON.stringify({ slug, night, w: W, h: H, plants: process.env.PLANTS !== "0", ultra: !!process.env.ULTRA, clock: +(process.env.CLOCK || 40), time: !!process.env.TIME, shadow: +(process.env.SHADOW || 4096) })}</script><script type="module" src="/page.js"></script>` }); });
+  return r.fulfill({ contentType: "text/html", body: `<body style="margin:0"><script type="importmap">{"imports":{"three":"/three.js"}}</script><script>window.P=${JSON.stringify({ slug, night, w: W, h: H, plants: process.env.PLANTS !== "0", cars: (process.env.CARS || "").split(";").filter(Boolean), ultra: !!process.env.ULTRA, fx: process.env.FX, eyes: !!process.env.EYES, clock: +(process.env.CLOCK || 40), time: !!process.env.TIME, shadow: +(process.env.SHADOW || 4096) })}</script><script type="module" src="/page.js"></script>` }); });
 await p.goto("https://x/".replace("s", "")); await p.waitForFunction(() => window.ok, null, { timeout: 280000 });
-for (const c of cams) { const [n, where, h = "1.6", back = "0", ahead = "40", fov = "60"] = c.split("|"), [i, o = "0"] = where.split("@"); await p.evaluate((a) => window.shot(...a), [+i, +o, +h, +back, +ahead, +fov]); await p.screenshot({ path: `${out}/${n}.jpg`, type: "jpeg", quality: 92, timeout: 250000 }); }
+const SK = existsSync(`${ROOT}public/data/race-skyline/${slug}.json`) ? JSON.parse(readFileSync(`${ROOT}public/data/race-skyline/${slug}.json`)) : null, at = (t) => { const [la, lo] = t.split(",").map(Number), [c0, c1] = SK.center, [th, s, tx, tz] = SK.fit, e = (lo - c1) * Math.cos((c0 * Math.PI) / 180) * 111320, v = -(la - c0) * 110574; return [s * (Math.cos(th) * e - Math.sin(th) * v) + tx, s * (Math.sin(th) * e + Math.cos(th) * v) + tz]; };
+for (const c of cams) { if (c.split("|")[1].startsWith("@")) { const [n, a, h, b, h2, fov = "50"] = c.split("|"); await p.evaluate((q) => window.view(...q), [...at(a.slice(1)), +h, ...at(b), +h2, +fov]); await p.screenshot({ path: `${out}/${n}.jpg`, type: "jpeg", quality: 92, timeout: 250000 }); continue; }
+  const [n, where, h = "1.6", back = "0", ahead = "40", fov = "60", lo = "", lh = "0.5"] = c.split("|"), [i, o = "0"] = where.split("@"); await p.evaluate((a) => window.shot(...a), [+i, +o, +h, +back, +ahead, +fov, lo === "" ? null : +lo, +lh]); await p.screenshot({ path: `${out}/${n}.jpg`, type: "jpeg", quality: 92, timeout: 250000 }); }
 await b.close();

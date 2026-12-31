@@ -1,6 +1,7 @@
 // Stand-ins for the Universal Render Pipeline's post-processing types and the editor's texture importer (compile checks only)
 namespace UnityEngine.Rendering
 {
+    public enum CompareFunction { Disabled, Never, Less, Equal, LessEqual, Greater, NotEqual, GreaterEqual, Always }
     public class VolumeComponent : ScriptableObject { public bool active; }
     public class VolumeParameter<T> { public T value; public bool overrideState; public void Override(T x) { value = x; overrideState = true; } }
     public class FloatParameter : VolumeParameter<float> { }

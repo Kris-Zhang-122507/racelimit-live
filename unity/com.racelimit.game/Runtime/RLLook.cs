@@ -16,7 +16,7 @@ namespace RaceLimit
     // All of it follows Settings → Graphics: Low leaves the web game's look (fastest), Medium and High add the rest.
     public static class RLLook
     {
-        static readonly string[] Sandy = { "zandvoort", "lusail", "sakhir", "jeddah" };
+        static readonly string[] Sandy = { "lusail", "sakhir", "jeddah" };
         public static bool IsSandy(string slug) { return System.Array.IndexOf(Sandy, slug) >= 0; }
 
         // a surface: its pictures, how many metres the large one and the close-up cover, how strong the close-up and its relief are, how shiny
@@ -29,6 +29,8 @@ namespace RaceLimit
             else if (mat.StartsWith("rl_ground_apron")) s = new Surf("apron", "apron", 26f, 2.6f, 0.8f, 0.7f, 0.26f, w);
             else if (mat.StartsWith("rl_ground_runoff")) s = new Surf("runoff", "apron", 26f, 2.6f, 0.8f, 0.6f, 0.28f, new Color(0.98f, 0.99f, 1.01f));
             else if (mat.StartsWith("rl_ground_escape") || mat.StartsWith("rl_ground_street")) s = new Surf("runoff", "apron", 26f, 2.6f, 0.8f, 0.6f, 0.28f, w);
+            else if (mat.StartsWith("rl_ground_grass_dune")) s = new Surf("grass", "grass", 34f, 1.7f, 0.9f, 0.9f, 0.05f, new Color(1.2f, 1.09f, 1.06f)); // (dune grass: dry and pale)
+            else if (mat.StartsWith("rl_ground_terrain_dune")) s = new Surf("terrain", "terrain", 64f, 2.4f, 0.9f, 0.9f, 0.05f, new Color(1.24f, 1.14f, 1.1f));
             else if (mat.StartsWith("rl_ground_grass")) s = sandy ? new Surf("sand", "sand", 40f, 2.2f, 1f, 0.9f, 0.08f, w) : new Surf("grass", "grass", 34f, 1.7f, 0.9f, 0.9f, 0.06f, w);
             else if (mat.StartsWith("rl_ground_terrain_paved")) s = new Surf("paving", "paving", 24f, 4f, 0.8f, 0.7f, 0.16f, w);
             else if (mat.StartsWith("rl_ground_terrain")) s = sandy ? new Surf("sand", "sand", 40f, 2.6f, 0.9f, 0.8f, 0.06f, new Color(0.97f, 0.95f, 0.92f)) : new Surf("terrain", "terrain", 64f, 2.4f, 0.8f, 0.8f, 0.05f, w);
@@ -38,6 +40,9 @@ namespace RaceLimit
             else if (mat.StartsWith("rl_conc_")) { s = new Surf("concrete", "concrete", 9f, 3f, 0.9f, 0.7f, 0.2f, w); s.wall = true; s.own = true; }
             else if (mat.StartsWith("rl_panel")) { s = new Surf("panel", "panel", 6f, 3f, 0.4f, 0.3f, 0.62f, w); s.wall = true; s.own = true; }
             else if (mat.StartsWith("rl_steel") || mat.StartsWith("rl_armco")) { s = new Surf("steel", "steel", 5f, 1.2f, 0.8f, 0.5f, 0.62f, w); s.wall = true; s.own = true; s.metal = 0.75f; }
+            // the landmarks (public/race/landmarks.js): painted metal, and glass
+            else if (mat.StartsWith("rl_coat_")) { s = new Surf("steel", "steel", 5f, 1.2f, 0.25f, 0.2f, 0.5f, w); s.wall = true; s.own = true; }
+            else if (mat.StartsWith("rl_glaze_")) { s = new Surf("panel", "panel", 9f, 3f, 0.05f, 0.05f, 0.93f, w); s.wall = true; s.own = true; }
             else return false;
             return true;
         }
@@ -128,11 +133,11 @@ namespace RaceLimit
                 if (m == null)
                 {
                     m = new Material(lit) { name = p ? "rl_pool" : "rl_water" }; m.SetColor("_BaseColor", p ? new Color(0.28f, 0.72f, 0.82f) : night ? new Color(0.06f, 0.10f, 0.13f) : new Color(0.09f, 0.21f, 0.25f));
-                    m.SetTexture("_BumpMap", waves); m.SetFloat("_BumpScale", p ? 0.1f : 0.2f); m.SetTexture("_DetailNormalMap", waves); m.SetFloat("_DetailNormalMapScale", p ? 0.08f : 0.24f); m.SetTextureScale("_DetailAlbedoMap", Vector2.one * 3.7f); m.SetTextureScale("_DetailNormalMap", Vector2.one * 3.7f);
+                    m.SetTexture("_BumpMap", waves); m.SetFloat("_BumpScale", p ? 0.1f : 0.2f); m.SetTexture("_DetailNormalMap", waves); m.SetFloat("_DetailNormalMapScale", p ? 0.08f : 0.24f); m.SetTextureScale("_DetailAlbedoMap", Vector2.one * 6.3f); m.SetTextureScale("_DetailNormalMap", Vector2.one * 6.3f);
                     m.EnableKeyword("_NORMALMAP"); m.EnableKeyword("_DETAIL_MULX2"); m.SetFloat("_Smoothness", 0.94f); m.SetFloat("_Metallic", 0f); if (p) pool = m; else sea = m;
                     r.gameObject.AddComponent<RLWater>().water = m;
                 }
-                var mesh = Object.Instantiate(mf.sharedMesh); var v = mesh.vertices; var uv = new Vector2[v.Length]; var tf = r.transform; for (int i = 0; i < v.Length; i++) { Vector3 w = tf.TransformPoint(v[i]); uv[i] = new Vector2(w.x / 31f, w.z / 31f); }
+                var mesh = Object.Instantiate(mf.sharedMesh); var v = mesh.vertices; var uv = new Vector2[v.Length]; var tf = r.transform; for (int i = 0; i < v.Length; i++) { Vector3 w = tf.TransformPoint(v[i]); uv[i] = new Vector2(w.x / 90f, w.z / 90f); }
                 mesh.uv = uv; mesh.RecalculateTangents(); mf.sharedMesh = mesh; r.sharedMaterial = m; n++;
             }
             return n;
@@ -143,6 +148,16 @@ namespace RaceLimit
 
         // The towns: detailed fronts for the buildings (rl_facade_<style><version>: scripts/unity/pbr/facades.py), their roofs,
         // and the kerbs' paint. The model's own materials with better pictures in them, so each building keeps its tint.
+        // the landmarks' lights (rl_glow_<colour>_<strength>): lit at night, plain pale lamps by day
+        static Material Glow(string mn, bool night)
+        {
+            var lit = Shader.Find("Universal Render Pipeline/Lit"); if (lit == null) return null; var p = mn.Split('_'); Color c; string k = p.Length > 2 ? p[2] : "white"; float s; if (p.Length < 4 || !float.TryParse(p[3], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out s)) s = 14f;
+            c = k == "warm" ? new Color(1f, 0.85f, 0.63f) : k == "cool" ? new Color(0.81f, 0.89f, 1f) : k == "amber" ? new Color(1f, 0.60f, 0.24f) : k == "blue" ? new Color(0.24f, 0.49f, 1f) : k == "red" ? new Color(1f, 0.23f, 0.19f) : k == "green" ? new Color(0.22f, 0.88f, 0.54f) : k == "violet" ? new Color(0.64f, 0.36f, 1f) : Color.white;
+            var m = new Material(lit) { name = mn }; m.SetColor("_BaseColor", night ? new Color(0.13f, 0.13f, 0.13f) : Color.Lerp(c, new Color(0.78f, 0.79f, 0.80f), 0.72f)); m.SetFloat("_Smoothness", 0.4f);
+            if (night) { m.EnableKeyword("_EMISSION"); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive; m.SetColor("_EmissionColor", c.linear * (s / 10f)); }
+            return m;
+        }
+
         public static int Facades(Transform model, bool night)
         {
             if (model == null || RaceSettings.Graphics == 0) return 0;
@@ -152,12 +167,18 @@ namespace RaceLimit
                 var mats = r.sharedMaterials; bool changed = false;
                 for (int i = 0; i < mats.Length; i++)
                 {
-                    if (mats[i] == null) continue; string mn = mats[i].name.Replace(" (Instance)", ""); bool front = mn.StartsWith("rl_facade_"), roof = mn.StartsWith("rl_roof"), kerb = mn.StartsWith("rl_ground_kerb");
-                    if (!front && !roof && !kerb) continue;
+                    if (mats[i] == null) continue; string mn = mats[i].name.Replace(" (Instance)", ""); bool front = mn.StartsWith("rl_facade_"), roof = mn.StartsWith("rl_roof"), tiles = mn.StartsWith("rl_tiles"), kerb = mn.StartsWith("rl_ground_kerb");
+                    if (mn.StartsWith("rl_lamp_face")) // (the floodlights' faces: lit at night only)
+                    {
+                        Material lm; if (!made.TryGetValue(mats[i], out lm)) { made[mats[i]] = lm = new Material(mats[i]) { name = mn }; foreach (var p in new[] { "emissiveFactor", "_EmissionColor" }) if (lm.HasProperty(p)) { lm.EnableKeyword("_EMISSIVE"); lm.EnableKeyword("_EMISSION"); lm.SetColor(p, night ? new Color(1f, 0.95f, 0.86f) * 6f : Color.black); break; } }
+                        mats[i] = lm; changed = true; continue;
+                    }
+                    if (mn.StartsWith("rl_glow_")) { Material gm; if (!made.TryGetValue(mats[i], out gm)) made[mats[i]] = gm = Glow(mn, night) ?? mats[i]; mats[i] = gm; changed = true; continue; }
+                    if (!front && !roof && !kerb && !tiles) continue;
                     Material m;
                     if (!made.TryGetValue(mats[i], out m))
                     {
-                        string key = "RL_HD/" + (front ? mn.Substring(3) : roof ? "roof" : "kerb"); if (key.Length > 6 && front) { int cut = key.IndexOf('.'); if (cut > 0) key = key.Substring(0, cut); }
+                        string key = "RL_HD/" + (front ? mn.Substring(3) : roof ? "roof" : tiles ? "tiles" : "kerb"); if (key.Length > 6 && front) { int cut = key.IndexOf('.'); if (cut > 0) key = key.Substring(0, cut); }
                         var a = Resources.Load<Texture2D>(key + "_a"); if (a == null) continue;
                         m = new Material(mats[i]) { name = mn }; Put(m, a, "baseColorTexture", "_BaseMap", "_MainTex");
                         if (front)
@@ -167,6 +188,15 @@ namespace RaceLimit
                             if (mr != null && m.HasProperty("metallicRoughnessTexture")) { m.SetTexture("metallicRoughnessTexture", mr); Put(m, 1f, "roughnessFactor"); Put(m, 1f, "metallicFactor"); }
                             if (em != null) Put(m, em, "emissiveTexture", "_EmissionMap");
                         }
+                        // (a circuit raced at night has its model made for the night, dark and lit, and the other way round: put right for the time chosen)
+                        if (!kerb)
+                        {
+                            Color tileC = tiles && m.HasProperty("baseColorFactor") ? m.GetColor("baseColorFactor") : Color.white; float dim = tiles ? Mathf.Max(tileC.r, Mathf.Max(tileC.g, tileC.b)) : 1f;
+                            Color day = tiles ? tileC * ((dim < 0.5f ? 1.74f : 1f)) : Color.white; if (night) day = tiles ? day * 0.58f : new Color(0.74f, 0.76f, 0.80f); day.a = 1f;
+                            foreach (var p in new[] { "baseColorFactor", "_BaseColor", "_Color" }) if (m.HasProperty(p)) { m.SetColor(p, day); break; }
+                            foreach (var p in new[] { "emissiveFactor", "_EmissionColor" }) if (m.HasProperty(p)) { m.EnableKeyword("_EMISSIVE"); m.EnableKeyword("_EMISSION"); m.SetColor(p, night && front ? new Color(1.1f, 1.1f, 1.1f) : Color.black); break; }
+                        }
+                        if (tiles) { var tn = Resources.Load<Texture2D>("RL_HD/tiles_dn"); if (tn != null) Put(m, tn, "normalTexture", "_BumpMap"); }
                         made[mats[i]] = m;
                     }
                     mats[i] = m; changed = true;

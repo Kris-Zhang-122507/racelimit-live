@@ -39,6 +39,22 @@ namespace RaceLimit
             return null;
         }
 
+        // The night's stars (RL_Sky/stars.txt, written by sky.py): thousands over the desert, the few brightest over a town. One mesh.
+        static void Stars(string name, float turn)
+        {
+            var old = GameObject.Find("RL_Stars"); if (old != null) Object.Destroy(old); var file = Resources.Load<TextAsset>("RL_Sky/stars"); var sh = Resources.Load<Shader>("RL_Fx/RL_Stars"); if (file == null || sh == null || !sh.isSupported) return;
+            var v = new List<Vector3>(); var n = new List<Vector3>(); var uv = new List<Vector2>(); var c = new List<Color>(); var t = new List<int>(); var inv = System.Globalization.CultureInfo.InvariantCulture;
+            foreach (var line in file.text.Split('\n'))
+            {
+                if (!line.StartsWith(name + " ")) continue; var p = line.Trim().Split(' '); if (p.Length < 7) continue; var f = new float[6]; for (int i = 0; i < 6; i++) f[i] = float.Parse(p[i + 1], inv);
+                float a = (turn + (0.5f - f[0]) * 360f) * Mathf.Deg2Rad, h = f[1] * Mathf.Deg2Rad; var d = new Vector3(Mathf.Cos(a) * Mathf.Cos(h), Mathf.Sin(h), Mathf.Sin(a) * Mathf.Cos(h)); int q = v.Count;
+                uv.Add(new Vector2(-1, -1)); uv.Add(new Vector2(1, -1)); uv.Add(new Vector2(1, 1)); uv.Add(new Vector2(-1, 1)); for (int k = 0; k < 4; k++) { v.Add(Vector3.zero); n.Add(d); c.Add(new Color(f[3], f[4], f[5], f[2])); }
+                t.Add(q); t.Add(q + 1); t.Add(q + 2); t.Add(q); t.Add(q + 2); t.Add(q + 3);
+            }
+            if (t.Count == 0) return; var m = new Mesh { name = "RL_Stars" }; m.SetVertices(v); m.SetNormals(n); m.SetUVs(0, uv); m.SetColors(c); m.SetTriangles(t, 0); m.bounds = new Bounds(Vector3.zero, Vector3.one * 20000f);
+            var go = new GameObject("RL_Stars"); go.AddComponent<MeshFilter>().sharedMesh = m; var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = new Material(sh) { name = "RL_Stars" }; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
+        }
+
         static Color C(float[] v) { return v != null && v.Length > 2 ? new Color(v[0], v[1], v[2]) : Color.white; }
         // (the numbers are light, not screen colours: turned into what Unity's colour fields expect)
         static Color Screen(Color c) { return new Color(Mathf.LinearToGammaSpace(c.r), Mathf.LinearToGammaSpace(c.g), Mathf.LinearToGammaSpace(c.b)); }
@@ -67,7 +83,7 @@ namespace RaceLimit
             }
             RenderSettings.skybox = m;
             foreach (var cam in Camera.allCameras) if (cam.CompareTag("MainCamera")) cam.clearFlags = CameraClearFlags.Skybox;
-            RenderSettings.fog = true; RenderSettings.fogMode = FogMode.ExponentialSquared; RenderSettings.fogColor = Screen(C(s.haze)); RenderSettings.fogDensity = night ? 0.0009f : s.name == "heavy" ? 0.00065f : 0.00045f;
+            RenderSettings.fog = true; RenderSettings.fogMode = FogMode.ExponentialSquared; RenderSettings.fogColor = Screen(C(s.haze)); RenderSettings.fogDensity = night ? 0.00042f : s.name == "heavy" ? 0.0004f : 0.00027f;
             if (!night)
             {
                 RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Skybox; RenderSettings.ambientIntensity = 1f;
@@ -79,6 +95,7 @@ namespace RaceLimit
                     sun.shadowBias = 0.04f; sun.shadowNormalBias = 0.35f; RenderSettings.sun = sun;
                 }
             }
+            if (night) Stars(s.name, m.GetFloat("_Rotation"));
             DynamicGI.UpdateEnvironment(); // (the light and the reflections, from the new sky)
             return true;
         }

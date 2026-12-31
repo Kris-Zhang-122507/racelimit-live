@@ -81,6 +81,18 @@ def tuft():
             x = N * R.normal(.5, .15); a = -np.pi / 2 + (x / N - .5) * 1.5 + R.normal(0, .17); ln = N * R.uniform(.3, .9) * (1 - abs(x / N - .5) * .9); dry = R.random() < .1
             lay(cv, B[R.integers(len(B))] if R.random() < .75 else T[R.integers(len(T))], (x, N * 1.005), a, ln, R.uniform(.3, .55), shade * R.uniform(.8, 1.2) * (.85 if dry else 1), (1.7, 1.15, .9) if dry else (R.uniform(.9, 1.15), 1, .9))
     save("tuft_a", cv, (768, 768), (106, 117, 58))
+def blades():
+    """a strip of lawn seen from the side, 1.2 m long and 22 cm high, joining up with itself: fine blades of many lengths, dark at the root"""
+    W, H, K = 2048, 384, 2; cv = np.zeros((H * K, W * K, 4), np.float32); r = np.random.default_rng(9); pal = np.float32([(96, 112, 46), (84, 102, 42), (108, 120, 56), (120, 124, 66), (76, 94, 40), (134, 128, 78)]) / 255.
+    for layer, (n, shade) in enumerate(((620, .62), (560, .82), (420, 1.0))):
+        for _ in range(n):
+            x = r.uniform(0, W) * K; ln = H * K * np.clip(r.gamma(5, .085), .12, .97); lean = r.normal(0, .2) * ln; bend = r.normal(0, .16) * ln; w = r.uniform(3.2, 7.5) * K; c = pal[r.integers(0, 6) if r.random() < .3 else r.integers(0, 3)] ** 2.2 * shade * r.uniform(.8, 1.22); t = np.linspace(0, 1, 12); cx = x + lean * t + bend * t * t; cy = H * K - ln * t; hw = w / 2 * (1 - t ** 1.7) + .4
+            for j in range(11):
+                col = c * (.42 + .72 * ((t[j] + t[j + 1]) / 2) ** .7); quad = np.array([[cx[j] - hw[j], cy[j]], [cx[j] + hw[j], cy[j]], [cx[j + 1] + hw[j + 1], cy[j + 1]], [cx[j + 1] - hw[j + 1], cy[j + 1]]])
+                for o in (-W * K, 0, W * K):
+                    if (quad[:, 0] + o).max() < 0 or (quad[:, 0] + o).min() > W * K: continue
+                    cv2.fillConvexPoly(cv, np.round((quad + [o, 0]) * 16).astype(np.int32), (float(col[2]), float(col[1]), float(col[0]), 1.), cv2.LINE_8, 4)
+    save("blades_a", cv, (W, H), (101, 111, 55))
 def bark():
     P = {"bark": ("polyhaven-textures-wood", "bark_brown_02", (104, 94, 80), .55), "firbark": ("polyhaven-models-nature-2", "fir_tree_01", (92, 78, 66), .9), "palmbark": ("polyhaven-textures-wood-2", "palm_bark", (128, 112, 92), .9)}
     for k, (repo, n, mean, sat) in P.items():

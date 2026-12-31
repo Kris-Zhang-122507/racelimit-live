@@ -107,6 +107,8 @@ namespace RaceLimit
             engine.volume = Mathf.MoveTowards(engine.volume, vol, Time.deltaTime * 3f);
         }
 
+        static int made; readonly int skidId = made++; // (which car, for its tyre marks)
+
         // put the car where its numbers say it is (along the lap, across the track), resting on the ground, pointing along its path
         public void Place(TrackInfo track, float dt)
         {
@@ -154,6 +156,13 @@ namespace RaceLimit
             var rot = Quaternion.LookRotation(dir, upNow);
             if (dt <= 0 || rb == null) { transform.SetPositionAndRotation(p, rot); if (rb != null) { rb.position = p; rb.rotation = rot; } }
             else { rb.MovePosition(p); rb.MoveRotation(rot); }
+            // (spinning, sliding wide or getting away from the grid, it leaves its rubber on the road)
+            if (rc != null && !rc.isSafetyCar && dt > 0)
+            {
+                float slide = rc.trouble == 3 || rc.trouble == 2 && Mathf.Abs(rc.yaw) > 0.05f ? 0.9f : rc.trouble == 1 ? 0.45f : rc.v < 14f && rc.v > 0.6f && rc.acc > 6f ? 0.55f : 0;
+                if (rc.v < 0.5f) slide = 0; Vector3 r = Vector3.Cross(upNow, dir); int id = 16 + skidId * 4;
+                for (int i = 0; i < 4; i++) { bool front = i < 2; if (front && rc.trouble < 2) continue; RLSkids.Mark(id + i, p + dir * (front ? AXLE : -AXLE) + r * (i % 2 == 0 ? -0.78f : 0.78f), upNow, front ? 0.3f : 0.4f, slide, SurfaceKind.Track); }
+            }
             if (rc != null) spinAngle = (spinAngle + rc.v / wheelR * Mathf.Rad2Deg * dt) % 360f;
         }
 

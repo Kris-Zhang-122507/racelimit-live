@@ -28,7 +28,7 @@ namespace RaceLimit.EditorTools
             // (*_n and *_dn: relief; *_d: the close-up's light and dark, half grey meaning no change, and *_m: roughness and metal: numbers, not colours)
             if (assetPath.EndsWith("_n.png") || assetPath.EndsWith("_n.jpg") || assetPath.EndsWith("_dn.jpg")) ti.textureType = TextureImporterType.NormalMap;
             // (leaves, needles, blades: their small far-off copies keep as much of them solid, or trees thin out to nothing in the distance)
-            if (assetPath.EndsWith("leaf_a.png") || assetPath.EndsWith("needle_a.png") || assetPath.EndsWith("frond_a.png") || assetPath.EndsWith("tuft_a.png")) { ti.alphaIsTransparency = true; ti.mipMapsPreserveCoverage = true; ti.alphaTestReferenceValue = 0.42f; }
+            if (assetPath.EndsWith("blades_a.png") || assetPath.EndsWith("leaf_a.png") || assetPath.EndsWith("needle_a.png") || assetPath.EndsWith("frond_a.png") || assetPath.EndsWith("tuft_a.png")) { ti.alphaIsTransparency = true; ti.mipMapsPreserveCoverage = true; ti.alphaTestReferenceValue = 0.42f; }
             if (assetPath.EndsWith("_d.jpg") || assetPath.EndsWith("_m.jpg") || assetPath.EndsWith("_s.png")) ti.sRGBTexture = false;
             ti.wrapMode = TextureWrapMode.Repeat; ti.anisoLevel = 8; ti.mipmapEnabled = true; ti.maxTextureSize = 2048;
             ti.textureCompression = TextureImporterCompression.CompressedHQ;

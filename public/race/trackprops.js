@@ -3,7 +3,7 @@
 // track, TV camera towers, the paddock behind the garages, street lamps, barns and rocks. Everything is
 // generated and drawn with instancing; `ctx` comes from buildCircuit (trackmesh.js).
 import * as THREE from "three";
-import { facadeMaterials, FACADE_KINDS } from "./trackworld.js?v=myb3ahdy";
+import { facadeMaterials, FACADE_KINDS } from "./trackworld.js?v=myb9dtor";
 
 let seed = 911; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), Sv = new THREE.Vector3(), col = new THREE.Color();
@@ -76,17 +76,22 @@ export function addProps(ctx) {
     const L = ctx.lamps;
     const poleG = new THREE.CylinderGeometry(0.17, 0.3, 1, 6, 1, true); poleG.translate(0, 0.5, 0);
     const armG = new THREE.BoxGeometry(0.16, 0.16, 1); armG.translate(0, 0, 0.5);
-    const headG = new THREE.BoxGeometry(2.8, 0.5, 0.9);
-    const steel = new THREE.MeshStandardMaterial({ color: 0x5E646D, metalness: 0.6, roughness: 0.5 }), headM = new THREE.MeshStandardMaterial({ color: 0xFFFFFF, emissive: 0xFFF3DC, emissiveIntensity: isNight ? 4 : 1.6 });
+    // a head: a shallow dark casing with cooling fins on its back and a visor round it, and in its face two rows of six round
+    // lamps, each a cluster of lights in a polished bowl behind glass. It hangs aimed at the track.
+    const headG = boxes([{ w: 3.1, h: 0.16, d: 1.12, y: 0.02, shade: 1 }, ...Array.from({ length: 9 }, (_, k) => ({ w: 0.05, h: 0.13, d: 0.92, x: -1.32 + k * 0.33, y: 0.18, shade: 0.8 })), { w: 3.14, h: 0.2, d: 0.03, y: -0.1, z: 0.56, shade: 0.7 }, { w: 3.14, h: 0.2, d: 0.03, y: -0.1, z: -0.56, shade: 0.7 }, { w: 0.03, h: 0.2, d: 1.12, x: 1.56, y: -0.1, shade: 0.7 }, { w: 0.03, h: 0.2, d: 1.12, x: -1.56, y: -0.1, shade: 0.7 }, { w: 0.5, h: 0.4, d: 0.14, y: 0.26, shade: 1.1 }]);
+    const faceG = new THREE.PlaneGeometry(3.06, 1.06); faceG.rotateX(Math.PI / 2); faceG.translate(0, -0.07, 0);
+    const bank = (lampsOn) => tex(canvas(1536, 512, (g) => { g.fillStyle = lampsOn ? "#000" : "#22262B"; g.fillRect(0, 0, 1536, 512); for (let r = 0; r < 2; r++) for (let c = 0; c < 6; c++) { const x = 128 + c * 256, y = 128 + r * 256, G = g.createRadialGradient(x, y, 0, x, y, 116); (lampsOn ? [[0, "#FFFFFF"], [0.42, "#FFFBF0"], [0.6, "#D9CDB2"], [0.86, "#8E8570"], [1, "#2A2720"]] : [[0, "#F2F3F2"], [0.42, "#D5D8DA"], [0.5, "#8C9196"], [0.74, "#C9CDD1"], [0.92, "#7D8288"], [1, "#30353B"]]).forEach(([a, b]) => G.addColorStop(a, b)); g.fillStyle = G; g.beginPath(); g.arc(x, y, 114, 0, 6.3); g.fill(); for (let k = 0; k < 19; k++) { const q = k ? (k < 7 ? 22 : 43) : 0, a = k < 7 ? (k * Math.PI) / 3 : (k * Math.PI) / 6; g.fillStyle = lampsOn ? "#FFFFFF" : "#FBF6DC"; g.beginPath(); g.arc(x + Math.cos(a) * q, y + Math.sin(a) * q, 8.5, 0, 6.3); g.fill(); } g.strokeStyle = lampsOn ? "rgba(60,55,45,.8)" : "#14171B"; g.lineWidth = 5; g.beginPath(); g.arc(x, y, 116, 0, 6.3); g.stroke(); } }));
+    const steel = new THREE.MeshStandardMaterial({ name: "rl_steel_pole", color: 0x8A9098, metalness: 0.6, roughness: 0.5 }), headM = new THREE.MeshStandardMaterial({ color: 0x3A3F46, metalness: 0.4, roughness: 0.55, vertexColors: true }), faceM = new THREE.MeshStandardMaterial({ name: "rl_lamp_face", map: bank(false), roughness: 0.25, emissive: 0xFFF3DC, emissiveMap: bank(true), emissiveIntensity: isNight ? 4 : 1.6, side: THREE.DoubleSide });
+    const aimQ = (l) => { const d = new THREE.Vector3(l.ax - l.hx, -Math.max(5, l.hy - l.py), l.az - l.hz).normalize(), y = d.clone().negate(), x = new THREE.Vector3(TX[l.i], 0, TZ[l.i]); x.addScaledVector(y, -x.dot(y)).normalize(); return [new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, new THREE.Vector3().crossVectors(x, y))), d]; };
     for (const list of cellsOf(L, 500)) {
-      const poles = new THREE.InstancedMesh(poleG, steel, list.length), arms = new THREE.InstancedMesh(armG, steel, list.length), heads = new THREE.InstancedMesh(headG, headM, list.length);
+      const poles = new THREE.InstancedMesh(poleG, steel, list.length), arms = new THREE.InstancedMesh(armG, steel, list.length), heads = new THREE.InstancedMesh(headG, headM, list.length), faces = new THREE.InstancedMesh(faceG, faceM, list.length);
       list.forEach((l, j) => {
         const yaw = Math.atan2(l.hx - l.px, l.hz - l.pz), reach = Math.hypot(l.hx - l.px, l.hz - l.pz);
         q.setFromAxisAngle(up, yaw); m4.compose(V.set(l.px, l.py, l.pz), q, Sv.set(1, l.hy - l.py + 0.4, 1)); poles.setMatrixAt(j, m4);
         m4.compose(V.set(l.px, l.hy + 0.3, l.pz), q, Sv.set(1, 1, reach)); arms.setMatrixAt(j, m4);
-        const e = new THREE.Euler(0.55, yaw, 0, "YXZ"); q.setFromEuler(e); m4.compose(V.set(l.hx, l.hy, l.hz), q, Sv.set(1, 1, 1)); heads.setMatrixAt(j, m4);
+        const [aq, d] = aimQ(l); m4.compose(V.set(l.hx, l.hy, l.hz), aq, Sv.set(1, 1, 1)); heads.setMatrixAt(j, m4); faces.setMatrixAt(j, m4); (tr.lampHeads ??= []).push([l.hx + d.x * 0.1, l.hy + d.y * 0.1, l.hz + d.z * 0.1, d.x, d.y, d.z, 0]); // (for the glow round them, in the Unity version)
       });
-      add(poles, 20); add(arms, 20); add(heads, 20);
+      add(poles, 20); add(arms, 20); add(heads, 20); add(faces, 20);
     }
     const glowTex = tex(canvas(128, 128, (g, w) => { const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); gr.addColorStop(0, "rgba(255,250,235,1)"); gr.addColorStop(0.12, "rgba(255,240,205,.85)"); gr.addColorStop(0.4, "rgba(255,220,170,.22)"); gr.addColorStop(1, "rgba(255,210,160,0)"); g.fillStyle = gr; g.fillRect(0, 0, w, w); }));
     const gp = new Float32Array(L.length * 3); L.forEach((l, j) => { gp[j * 3] = l.hx; gp[j * 3 + 1] = l.hy - 0.3; gp[j * 3 + 2] = l.hz; });
@@ -208,7 +213,7 @@ export function addProps(ctx) {
     const lampG = boxes([{ w: 0.22, h: 9, d: 0.22, shade: 1 }, { w: 0.14, h: 0.14, d: 2.4, y: 8.8, z: 1.1 }, { w: 0.5, h: 0.22, d: 1.0, y: 8.6, z: 2.2, shade: 0.35 }]);
     const lampM = new THREE.MeshStandardMaterial({ color: 0x4B5058, metalness: 0.5, roughness: 0.5, vertexColors: true }), list = [];
     for (let i = 0; i < N; i += 45) { const s = (i / 45) % 2 ? 1 : -1, k = sideK(s); if (WT[k][i] !== 3 || tr.tunnel?.[i] > 0) continue; const o = W[k][i] + 1.4, x = X[i] + LX[i] * s * o, z = Z[i] + LZ[i] * s * o; if (!clearOfTrack(x, z, 0.8) || inKeepOut(x, z, 1)) continue; list.push({ x, z, y: groundAt(x, z).h, ang: yawAt(i, s) }); } // (the arm reaches out over the wall)
-    if (list.length) { const im = new THREE.InstancedMesh(lampG, lampM, list.length); list.forEach((p, j) => { q.setFromAxisAngle(up, p.ang); m4.compose(V.set(p.x, p.y, p.z), q, Sv.set(1, 1, 1)); im.setMatrixAt(j, m4); }); add(im, 20); }
+    if (list.length) { const im = new THREE.InstancedMesh(lampG, lampM, list.length); list.forEach((p, j) => { q.setFromAxisAngle(up, p.ang); m4.compose(V.set(p.x, p.y, p.z), q, Sv.set(1, 1, 1)); im.setMatrixAt(j, m4); (tr.lampHeads ??= []).push([p.x + Math.sin(p.ang) * 2.2, p.y + 8.46, p.z + Math.cos(p.ang) * 2.2, 0, -1, 0, 1]); }); add(im, 20); }
   }
 
   // ---------- out in the country: barns and farm buildings; rocks on hills and in the desert ----------

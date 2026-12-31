@@ -324,7 +324,7 @@ namespace RaceLimit
             for (int k = 0; k < wheels.Length; k++)
             {
                 var w = wheels[k];
-                if (!w.grounded) continue;
+                if (!w.grounded) { RLSkids.Mark(k, Vector3.zero, Vector3.up, 0, 0, SurfaceKind.Track); continue; }
                 float D = w.grip, fz = w.load; // (D: sideways grip)
                 Vector3 n = w.hit.normal;
                 Vector3 heading = w.front ? Quaternion.AngleAxis(steerAngle * Mathf.Rad2Deg, up) * fwd : fwd;
@@ -389,6 +389,8 @@ namespace RaceLimit
                 float fyStill = Mathf.Clamp(-vy * (fz / G) / dt * 0.25f, -dy, dy);
                 fy = Mathf.Lerp(fyStill, fy, wLow);
                 w.fy = fy;
+                // (a tyre that slides leaves its rubber on the road: RLSkids)
+                { float sideways = Mathf.Clamp01((Mathf.Abs(alpha) - (w.front ? 0.17f : 0.15f)) / 0.14f) * wLow; RLSkids.Mark(k, w.hit.point, n, w.front ? 0.3f : 0.4f, locked ? 1f : spun || wheelspin && !w.front && u < 40f ? 0.75f : sideways * 0.8f, w.surface); }
 
                 body.AddForceAtPosition(wf * fx + wr * fy, w.hit.point + up * 0.05f);
             }
