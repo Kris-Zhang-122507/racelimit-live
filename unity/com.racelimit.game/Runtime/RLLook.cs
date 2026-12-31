@@ -28,6 +28,7 @@ namespace RaceLimit
             if (mat.StartsWith("rl_ground_track")) s = new Surf("asphalt", "asphalt", 28f, 2.4f, 0.9f, 0.8f, 0.3f, w);
             else if (mat.StartsWith("rl_ground_apron")) s = new Surf("apron", "apron", 26f, 2.6f, 0.8f, 0.7f, 0.26f, w);
             else if (mat.StartsWith("rl_ground_runoff")) s = new Surf("runoff", "apron", 26f, 2.6f, 0.8f, 0.6f, 0.28f, new Color(0.98f, 0.99f, 1.01f));
+            else if (mat.StartsWith("rl_ground_street_road")) s = new Surf("asphalt", "asphalt", 28f, 2.4f, 0.9f, 0.8f, 0.3f, w); // (open tarmac that's one with the road: Monaco's chicane)
             else if (mat.StartsWith("rl_ground_escape") || mat.StartsWith("rl_ground_street")) s = new Surf("runoff", "apron", 26f, 2.6f, 0.8f, 0.6f, 0.28f, w);
             else if (mat.StartsWith("rl_ground_grass_dune")) s = new Surf("grass", "grass", 34f, 1.7f, 0.9f, 0.9f, 0.05f, new Color(1.2f, 1.09f, 1.06f)); // (dune grass: dry and pale)
             else if (mat.StartsWith("rl_ground_terrain_dune")) s = new Surf("terrain", "terrain", 64f, 2.4f, 0.9f, 0.9f, 0.05f, new Color(1.16f, 1.08f, 0.98f));

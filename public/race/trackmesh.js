@@ -4,14 +4,14 @@
 // start gantry and brake boards. Everything is generated, nothing is downloaded.
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { addProps } from "./trackprops.js?v=myc7aw3d";
-import { pitKit, pitBuilding, pitStand, heap } from "./pits.js?v=myc7aw3d";
-import { TEAMS } from "./car.js?v=myc7aw3d";
-import { prepareMap, settleWater, buildMap } from "./trackworld.js?v=myc7aw3d";
-import { pointInPoly as inPoly } from "./trackworld.js?v=myc7aw3d";
-import { stand, standMaterials, Kit } from "./stands.js?v=myc7aw3d";
-import { keepFree } from "./landmarks.js?v=myc7aw3d";
-import { farLand } from "./farland.js?v=myc7aw3d";
+import { addProps } from "./trackprops.js?v=myc7wh0a";
+import { pitKit, pitBuilding, pitStand, heap } from "./pits.js?v=myc7wh0a";
+import { TEAMS } from "./car.js?v=myc7wh0a";
+import { prepareMap, settleWater, buildMap } from "./trackworld.js?v=myc7wh0a";
+import { pointInPoly as inPoly } from "./trackworld.js?v=myc7wh0a";
+import { stand, standMaterials, Kit } from "./stands.js?v=myc7wh0a";
+import { keepFree } from "./landmarks.js?v=myc7wh0a";
+import { farLand } from "./farland.js?v=myc7wh0a";
 
 const smoothstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -180,7 +180,8 @@ export function buildCircuit(tr, scene, { profile, team, line } = {}) {
   const asphaltMat = named("rl_ground_track", new THREE.MeshStandardMaterial({ map: T.asphalt, normalMap: T.asphaltN, normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.9 }));
   strip(0, N, [[-half - 0.6, 0.0], [-half / 2, 0.035], [0, 0.05], [half / 2, 0.035], [half + 0.6, 0.0]], asphaltMat, { vScale: 6 });
   const lineMat = named("rl_ground_line", new THREE.MeshStandardMaterial({ color: 0xF2F2EE, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-  strip(0, N, [[half - 0.32, 0.012], [half - 0.12, 0.012]], lineMat); strip(0, N, [[-half + 0.12, 0.012], [-half + 0.32, 0.012]], lineMat);
+  { const NL = (k) => (tr.open ?? []).filter((q) => q.k === k && q.noLine); // (no edge line where the open tarmac just carries on)
+    for (const [k, pr] of [[0, [[half - 0.32, 0.012], [half - 0.12, 0.012]]], [1, [[-half + 0.12, 0.012], [-half + 0.32, 0.012]]]]) { let a = 0; for (const q of NL(k)) { strip(a, q.a, pr, lineMat); a = q.b; } strip(a, N, pr, lineMat); } }
   {
     const sl = new THREE.Mesh(new THREE.PlaneGeometry(half * 2, 1.0), new THREE.MeshStandardMaterial({ map: T.checker, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 }));
     T.checker.repeat.set(half * 2 / 2, 0.25);
@@ -456,7 +457,7 @@ export function buildCircuit(tr, scene, { profile, team, line } = {}) {
     // (across from the road's edge to the point of the barrier level with it, never going back)
     const E = []; let far = -1e9; for (let i = a - 1; i <= b + 1; i++) { const x = X[i] + LX[i] * s * e0, z = Z[i] + LZ[i] * s * e0; far = Math.max(far, along(x, z)); E.push({ x, z, y: hAt(i, s * e0) - 0.006, u: far }); }
     const yOf = (x, z) => { const u = along(x, z); let m = 0; while (m < E.length - 2 && E[m + 1].u < u) m++; const f = E[m + 1].u - E[m].u > 1e-3 ? Math.max(0, Math.min(1, (u - E[m].u) / (E[m + 1].u - E[m].u))) : 0; return E[m].y + (E[m + 1].y - E[m].y) * f; };
-    { const M = 16, pos = [], uv = [], idx = []; E.forEach((p, r) => { const [wx, wz] = at0(p.u), o = Math.hypot(wx - p.x, wz - p.z) || 1; for (let j = 0; j <= M; j++) { const f = (j / M) * (1 + 0.7 / o), x = p.x + (wx - p.x) * f, z = p.z + (wz - p.z) * f; pos.push(x, p.y + (yOf(wx, wz) - p.y) * Math.min(1, f), z); uv.push(x / 10, z / 10); } if (r) for (let j = 0; j < M; j++) { const c = r * (M + 1) + j, d = c - M - 1; idx.push(...(s > 0 ? [d, c, d + 1, d + 1, c, c + 1] : [d, d + 1, c, d + 1, c + 1, c])); } }); const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); lightUp(g, streetMat, pos); const m = new THREE.Mesh(g, streetMat); m.receiveShadow = true; group.add(m); }
+    { const M = 16, pos = [], uv = [], idx = []; E.forEach((p, r) => { const [wx, wz] = at0(p.u), o = Math.hypot(wx - p.x, wz - p.z) || 1; for (let j = 0; j <= M; j++) { const f = (j / M) * (1 + 0.7 / o), x = p.x + (wx - p.x) * f, z = p.z + (wz - p.z) * f; pos.push(x, p.y + (yOf(wx, wz) - p.y) * Math.min(1, f), z); uv.push(x / 10, z / 10); } if (r) for (let j = 0; j < M; j++) { const c = r * (M + 1) + j, d = c - M - 1; idx.push(...(s > 0 ? [d, c, d + 1, d + 1, c, c + 1] : [d, d + 1, c, d + 1, c + 1, c])); } }); const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); const road = named("rl_ground_street_road", new THREE.MeshStandardMaterial({ map: T.asphalt, normalMap: T.asphaltN, normalScale: new THREE.Vector2(0.4, 0.4), roughness: 0.92 })); lightUp(g, road, pos); const m = new THREE.Mesh(g, road); m.receiveShadow = true; group.add(m); }
     // the barrier: concrete, sponsors along it, the fence behind
     const line = cut.map(([x, z], m) => { const [x0, z0] = cut[Math.max(0, m - 1)], [x1, z1] = cut[Math.min(cut.length - 1, m + 1)], l = Math.hypot(x1 - x0, z1 - z0) || 1; return { x, z, y: yOf(x, z), nx: ((z1 - z0) / l) * s, nz: (-(x1 - x0) / l) * s }; }); q.line = line;
     const rib = (prof, mat, uvOf) => { const pos = [], uv = [], idx = [], M = prof.length; let d = 0; line.forEach((p, r) => { if (r) d += Math.hypot(p.x - line[r - 1].x, p.z - line[r - 1].z); prof.forEach(([o, h], j) => { pos.push(p.x + p.nx * o, p.y + h, p.z + p.nz * o); uv.push(...uvOf(d, j / (M - 1))); }); if (r) for (let j = 0; j < M - 1; j++) { const c = r * M + j, e = c - M; idx.push(e, c, e + 1, e + 1, c, c + 1); } }); const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; group.add(m); return m; };
@@ -470,8 +471,12 @@ export function buildCircuit(tr, scene, { profile, team, line } = {}) {
     for (const [[A, B], w] of q.dash ?? []) { const l = Math.hypot(B[0] - A[0], B[1] - A[1]); for (let d = 0; d + 1.5 < l; d += 3) bar(mix(A, B, d / l), mix(A, B, (d + 1.5) / l), w); }
     for (const [[A, B], w] of q.zebra ?? []) { const l = Math.hypot(B[0] - A[0], B[1] - A[1]), nx = (B[1] - A[1]) / l, nz = -(B[0] - A[0]) / l; for (let d = 0.25; d < l; d += 1) { const c = mix(A, B, d / l); bar([c[0] - nx * w / 2, c[1] - nz * w / 2], [c[0] + nx * w / 2, c[1] + nz * w / 2], 0.5); } }
     for (const Q of q.ad ?? []) flat(Q, named("rl_ground_line_ad", new THREE.MeshStandardMaterial({ map: tex(canvas(1024, 576, (g, w, h) => { g.fillStyle = "#23613F"; g.fillRect(0, 0, w, h); g.fillStyle = "#E9E4DC"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "700 250px BC, sans-serif"; g.fillText("BLUEFERN", w / 2, h / 2 + 8); g.fillStyle = "rgba(60,60,62,.20)"; for (let n = 0; n < 2600; n++) g.fillRect((n * 7919) % w, (n * 104729) % h, 5, 3); })), roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })), 0.013);
+    // (the quay it stands on, by the water: paving behind the barrier with a stone face down into the harbour)
+    if (q.quay) { const st = named("rl_conc_quay", new THREE.MeshStandardMaterial({ color: 0xBDB6A8, roughness: 0.9, side: THREE.DoubleSide })), [m0, m1, wd] = q.quay, L = line.filter((p) => { const u = along(p.x, p.z); return u >= m0 && u <= m1; }), pos = [], uv = [], idx = []; let d = 0; L.forEach((p, r) => { if (r) d += Math.hypot(p.x - L[r - 1].x, p.z - L[r - 1].z); const e = Math.min(1, Math.min(r, L.length - 1 - r) / 4), o = 0.7 + wd * (0.25 + 0.75 * e); [[0.55, 0.02], [o, 0.02], [o, 0.22], [o + 0.35, 0.22], [o + 0.35, -4.6]].forEach(([a1, h1], j) => { pos.push(p.x + p.nx * a1, p.y + h1, p.z + p.nz * a1); uv.push(d / 4, j / 2); }); if (r) for (let j = 0; j < 4; j++) { const c = r * 5 + j, f = c - 5; idx.push(f, c, f + 1, f + 1, c, c + 1); } }); const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, st); m.receiveShadow = true; group.add(m); }
+    // (a big sponsor's board on a scaffold behind the barrier, facing the cars)
+    for (const { at: [x, z], face: [fx, fz], w, h, y } of q.board ?? []) { const yaw = Math.atan2(fx - x, fz - z), y0 = yOf(x, z), G = new THREE.Group(), pole = named("rl_steel_scaffold", new THREE.MeshStandardMaterial({ color: 0x8C9298, metalness: 0.7, roughness: 0.4 })), bx = (a1, b1, c1, X1, Y1, Z1, mt) => { const o = new THREE.Mesh(new THREE.BoxGeometry(a1, b1, c1), mt); o.position.set(X1, Y1, Z1); o.castShadow = true; G.add(o); }; for (const u of [-1, -0.33, 0.33, 1]) for (const v of [0, -2]) bx(0.1, y + h, 0.1, (u * w) / 2, (y + h) / 2, v, pole); for (let l = 1; l < y + h; l += 1.6) for (const v of [0, -2]) bx(w, 0.08, 0.08, 0, l, v, pole); const f = new THREE.Mesh(new THREE.PlaneGeometry(w, h), named("rl_tex_quayboard", new THREE.MeshStandardMaterial({ map: tex(canvas(1024, 360, (g, cw, ch) => { g.fillStyle = "#0E7C7B"; g.fillRect(0, 0, cw, ch); g.fillStyle = "#F2F4F7"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "700 230px BC, sans-serif"; g.fillText("TIDELINE", cw / 2, ch / 2 + 8); })), roughness: 0.6 }))); f.position.set(0, y + h / 2, 0.08); G.add(f); G.position.set(x, y0, z); G.rotation.y = yaw; group.add(G); }
     // the yellow bump on the inside of the kerb, round the tightest bit of the bend
-    { let c = a, kb = 0; for (let i = a; i <= b; i++) { const v = tr.K[at(i)] * -s; if (v > kb) { kb = v; c = i; } } const bump = named("rl_panel_sausage", new THREE.MeshStandardMaterial({ color: 0xF2B90F, roughness: 0.55 })), o0 = half + 1.05; strip(c - 5, c + 4, () => sided(s, [[o0, 0.0], [o0 + 0.1, 0.1], [o0 + 0.28, 0.13], [o0 + 0.46, 0.1], [o0 + 0.56, 0]]), bump); }
+    if (q.kerb) { let c = a, kb = 0; for (let i = a; i <= b; i++) { const v = tr.K[at(i)] * -s; if (v > kb) { kb = v; c = i; } } const bump = named("rl_panel_sausage", new THREE.MeshStandardMaterial({ color: 0xF2B90F, roughness: 0.55 })), o0 = half + 1.05; strip(c - 5, c + 4, () => sided(s, [[o0, 0.0], [o0 + 0.1, 0.1], [o0 + 0.28, 0.13], [o0 + 0.46, 0.1], [o0 + 0.56, 0]]), bump); }
   }
 
   // ---------- the flats right behind that barrier: white, a deep balcony with a solid front along every floor, dark glass behind ----------

@@ -3,8 +3,8 @@
 // swimming pools, woods and single trees, the track's tunnels, bridges that carry roads and footpaths
 // over the track, and the track's own bridges. Map data © OpenStreetMap contributors (ODbL).
 import * as THREE from "three";
-import { stand, Kit } from "./stands.js?v=myc7aw3d";
-import { buildLandmarks, clearedBy } from "./landmarks.js?v=myc7aw3d";
+import { stand, Kit } from "./stands.js?v=myc7wh0a";
+import { buildLandmarks, clearedBy } from "./landmarks.js?v=myc7wh0a";
 
 let seed = 4242; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 const hash = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s); };
@@ -340,7 +340,8 @@ export function buildMap(ctx) {
     // Monaco: a berth in the harbour by the paddock for the timber team's floating building (trackprops.js puts it there): all
     // water under it, the quay a few metres off its front, off the circuit. The yachts keep clear of it.
     if (tr.cfg.slug === "monte-carlo") { const [gx, gz] = SKYAT(43.7341, 7.4222); let best = null; for (let r = 0; r < 200 && !best; r += 4) for (let a = 0; a < 48; a++) { const x = gx + r * Math.cos((a * Math.PI) / 24), z = gz + r * Math.sin((a * Math.PI) / 24); if (water(x, z) === null) continue; for (let y = 0; y < 24; y++) { const yaw = (y * Math.PI) / 12, c = Math.cos(yaw), s = Math.sin(yaw), P = (u, v) => [x + u * c + v * s, z - u * s + v * c]; let ok = true; for (let u = -24; u <= 24 && ok; u += 4) for (const v of [-13, -6, 0, 6, 12.5]) if (water(...P(u, v)) === null) ok = false; if (!ok || !ctx.clearOfTrack(x, z, 28)) continue; let gap = 0; for (let g = 13; g < 24 && !gap; g++) if (water(...P(10.3, g)) === null) gap = g - 11; if (!gap) continue; if (!best || gap < best.gap) best = { x, z, yaw, gap, level: water(x, z) }; } } tr.bargeAt = best; console.log("landmarks barge", JSON.stringify(best)); }
-    const free = tr.bargeAt ? (x, z) => { const b = tr.bargeAt, dx = x - b.x, dz = z - b.z, c = Math.cos(b.yaw), s = Math.sin(b.yaw); return Math.abs(dx * c - dz * s) < 29 && Math.abs(dx * s + dz * c) < 19 ? null : water(x, z); } : water;
+    const byQuay = (x, z) => (tr.open ?? []).some((q) => q.quay && q.p.some((A, m) => { const B = q.p[m + 1]; if (!B) return false; const ex = B[0] - A[0], ez = B[1] - A[1], f = Math.max(0, Math.min(1, ((x - A[0]) * ex + (z - A[1]) * ez) / (ex * ex + ez * ez))); return Math.hypot(x - A[0] - ex * f, z - A[1] - ez * f) < q.quay[2] + 3; })); // (yachts keep off a quay that's been put in by hand)
+    const free0 = tr.bargeAt ? (x, z) => { const b = tr.bargeAt, dx = x - b.x, dz = z - b.z, c = Math.cos(b.yaw), s = Math.sin(b.yaw); return Math.abs(dx * c - dz * s) < 29 && Math.abs(dx * s + dz * c) < 19 ? null : water(x, z); } : water, free = (tr.open ?? []).some((q) => q.quay) ? (x, z) => (byQuay(x, z) ? null : free0(x, z)) : free0;
     const pitAt = (() => { for (let o = 14; o < 60; o += 2) for (const s of [1, -1]) if (!clearOfPit(X[0] + LX[0] * s * o, Z[0] + LZ[0] * s * o, 1)) return s; return 1; })();
     const n = buildLandmarks({ slug: tr.cfg.slug, group, at: SKYAT, names: sky.names, banking: sky.banking, taken: special.taken ?? [], crowd: () => new THREE.MeshStandardMaterial({ name: "rl_crowd", map: ctx.crowd, roughness: 0.9 }), ground: (x, z) => groundAt(x, z).h, night: !!isNight || !!dusk, front: (k) => mats[k] ?? mats.office1, water: free, block, clear: (x, z, r) => ctx.clearOfTrack(x, z, r) && !inKeepOut(x, z, r), start: { x: X[0], y: Y[0], z: Z[0], tx: TX[0], tz: TZ[0], lx: LX[0], lz: LZ[0], pit: pitAt } });
     console.log("landmarks", tr.cfg.slug, Math.round(n), "triangles,", nB, "buildings");
