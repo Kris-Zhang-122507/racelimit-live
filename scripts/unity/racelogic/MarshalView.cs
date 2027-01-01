@@ -16,10 +16,11 @@ static class MarshalView
             all.Append("{\"m\":\"" + mat + "\",\"v\":[" + string.Join(",", q.v.Select(v => { var w = o + T(v); return F(-w.x) + "," + F(w.y) + "," + F(w.z); })) + "],\"n\":[" + string.Join(",", q.n.Select(v => { var w = T(v); return F(-w.x) + "," + F(w.y) + "," + F(w.z); })) + "],\"uv\":[" + string.Join(",", q.uv.Select(v => F(v.x) + "," + F(v.y))) + "],\"t\":[" + string.Join(",", Enumerable.Range(0, q.t.Count / 3).Select(k => q.t[k * 3] + "," + q.t[k * 3 + 2] + "," + q.t[k * 3 + 1])) + "]}");
         };
         var names = new[] { "steel", "orange", "dark", "skin", "white", "roof", "sign" }; Vector3 X = Vector3.right, Y = Vector3.up, Z = Vector3.forward;
-        for (int k = 0; k < P.Length / 7; k++)
+        int only = int.Parse(Environment.GetEnvironmentVariable("ONLY") ?? "-1"); for (int k = 0; k < P.Length / 7; k++)
         {
+            signs.Add(k == 0 && P[k * 7 + 5] == 0 ? "FINISH" : "M" + (int)P[k * 7 + 5] % 1000 / 10 + ((int)P[k * 7 + 5] % 10 == 0 ? "" : P[k * 7 + 5] >= 1000 ? ((char)('A' + (int)P[k * 7 + 5] % 10 - 1)).ToString() : "." + (int)P[k * 7 + 5] % 10)); if (only >= 0 && k != only) continue;
             int i = (int)P[k * 7], side = (int)P[k * 7 + 1], i0 = (i + n - 2) % n, i1 = (i + 2) % n; Vector3 f = new Vector3(-(x[i1] - x[i0]), 0, z[i1] - z[i0]).normalized, left = Vector3.Cross(f, Y); float lat = side * P[k * 7 + 2] / 100f, gy = P[k * 7 + 3] / 100f, deck = (P[k * 7 + 4] - P[k * 7 + 3]) / 100f; bool big = P[k * 7 + 6] != 0;
-            Vector3 o = new Vector3(-x[i], gy, z[i]) + left * lat, az = -left * side, ax = Vector3.Cross(Y, az); int cars = Vector3.Dot(ax, f) < 0 ? 1 : -1; signs.Add(k == 0 && P[k * 7 + 5] == 0 ? "FINISH" : "M" + (int)P[k * 7 + 5] % 1000 / 10 + ((int)P[k * 7 + 5] % 10 == 0 ? "" : P[k * 7 + 5] >= 1000 ? ((char)('A' + (int)P[k * 7 + 5] % 10 - 1)).ToString() : "." + (int)P[k * 7 + 5] % 10)); var cell = new Rect((k % 8 * 128 + 1) / 1024f, (k / 8 * 51 + 1) / 512f, 126 / 1024f, 49 / 512f);
+            Vector3 o = new Vector3(-x[i], gy, z[i]) + left * lat, az = -left * side, ax = Vector3.Cross(Y, az); int cars = Vector3.Dot(ax, f) < 0 ? 1 : -1;  var cell = new Rect((k % 8 * 128 + 1) / 1024f, (k / 8 * 51 + 1) / 512f, 126 / 1024f, 49 / 512f);
             var M = MarshalShape.New(); Vector3 look = MarshalShape.Looks(cars), lw = ax * look.x + az * look.z; Vector3 m1 = MarshalShape.Man1(deck, cars, big), m2 = MarshalShape.Man2(deck, cars, big); MarshalShape.Tower(M, deck, cars, big, cell); MarshalShape.Man(M, m1, look, 1); MarshalShape.Man(M, m2, look, 1); for (int j = 0; j < M.Length; j++) put(M[j], names[j], o, ax, Y, az);
             for (int h = 0; h < 2; h++)
             {

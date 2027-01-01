@@ -9,7 +9,7 @@ float rlDrop1(float2 p)
 }
 float rlDrops(float2 uv, float time)
 {
-    float d = 1.0, y = uv.y + time * 0.42; // (the whole pattern slides down and comes round again)
+    float d = 1.0, y = uv.y + time * 0.425; // (the whole pattern slides down and comes round again)
     for (int k = 0; k < 3; k++) for (int m = -1; m <= 1; m++) { float2 c = k == 0 ? float2(0.27, 0.30) : k == 1 ? float2(0.55, 0.66) : float2(0.79, 0.16); d = min(d, rlDrop1(float2(uv.x - c.x, frac(y) - c.y + float(m)))); }
     return d;
 }

@@ -94,7 +94,7 @@ namespace RaceLimit
                 float h = REACH + POLE - TALL * (1 - (float)j / NT); Vector3 was = shoulder + dir(time) * h, p = was; int o = j * (NS + 1); v[o] = p; Vector3 go = Vector3.zero;
                 for (int k = 1; k <= NS; k++)
                 {
-                    Vector3 then = shoulder + dir(time - k * lag) * h, d = (then - was) * 11f + Vector3.down * (0.32f + 0.03f * k) + wind * 0.16f; was = then; float rip = Mathf.Sin(k * 0.95f - time * 9.5f + seed + j * 0.25f) * (0.1f + 0.02f * k); Vector3 pole = dir(time); d += Vector3.Cross(pole, d.normalized) * rip; go = k == 1 ? d.normalized : (go * 0.45f + d.normalized * 0.55f).normalized; p += go * step; v[o + k] = p;
+                    Vector3 then = shoulder + dir(time - k * lag) * h, d = (then - was) * 11f + Vector3.down * (0.32f + 0.03f * k) + wind * 0.16f; was = then; float rip = Mathf.Sin(k * 0.95f - time * 10.68f + seed + j * 0.25f) * (0.1f + 0.02f * k); Vector3 pole = dir(time); d += Vector3.Cross(pole, d.normalized) * rip; go = k == 1 ? d.normalized : (go * 0.45f + d.normalized * 0.55f).normalized; p += go * step; v[o + k] = p;
                 }
             }
         }
