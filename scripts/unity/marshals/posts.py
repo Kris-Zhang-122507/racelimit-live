@@ -52,8 +52,8 @@ def place(slug):
         if w > 48: return r
         P = lambda lat: (X[i] + TZ[i] * lat * side, Z[i] - TX[i] * lat * side); cx, cz = P(w + 2); fp = points(near("F", cx, cz, 4.5), i, side); sp = points(near("S", cx, cz, 5), i, side); fp, sp = (q[(abs(q[:, 1]) < 1.3) & (q[:, 2] > wy - .5)] if len(q) else q for q in (fp, sp)); fp = fp[(fp[:, 0] > w - .5) & (fp[:, 0] < w + 3.4)] if len(fp) else fp
         fn, ff = (fp[:, 0].min(), fp[:, 0].max()) if len(fp) else (w + 1.5, w + 1.2); top = wy + (4.0 if len(fp) else 1.0); wp = points(near("B", cx, cz, 4.5), i, side); wp = wp[(abs(wp[:, 1]) < 1.3) & (wp[:, 0] > w - .5) & (wp[:, 0] < w + 3.2) & (wp[:, 2] < wy + 1.9)] if len(wp) else wp; ff = max(ff, wp[:, 0].max() if len(wp) else 0)
-        # the panel, its post just inside the fence
-        p = min(w + .93, fn - .12); c = p - .83; up = 2.45 if c > w - .35 else 3.05; q = sp[(sp[:, 0] > c - .55) & (sp[:, 0] < p + .05) & (abs(sp[:, 1]) < .45) & (sp[:, 2] > wy + 1.5) & (sp[:, 2] < wy + up + .6)] if len(sp) else sp
+        # the panel, its post behind the barrier, just in front of the fence
+        p = min(w + 2.6, fn - .12) if len(fp) else w + .93; c = p - .83; up = 2.45 if c > w - .35 else 3.05; q = sp[(sp[:, 0] > c - .55) & (sp[:, 0] < p + .05) & (abs(sp[:, 1]) < .45) & (sp[:, 2] > wy + 1.5) & (sp[:, 2] < wy + up + .6)] if len(sp) else sp
         x, z = P(c)
         if not len(q) and not (len(pit) and np.hypot(pit[:, 0] - x, pit[:, 1] - z).min() < 9): r["panel"] = (p - w, up)
         # the tower, behind the fence (a narrow one where there's no room for a proper one)
