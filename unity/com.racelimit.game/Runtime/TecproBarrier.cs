@@ -336,6 +336,7 @@ namespace RaceLimit
             if (shape == null) { shape = car.GetComponent<CarShape>(); if (shape == null) return; }
             var body = car.body; float dt = Time.fixedDeltaTime; Vector3 at = car.transform.position;
             carIdx = track.Nearest(at, carIdx, carIdx < 0 ? 60 : 12);
+            if ((track.centre[carIdx] - at).sqrMagnitude > 400f) { int far = track.Nearest(at); if ((track.centre[far] - at).sqrMagnitude < (track.centre[carIdx] - at).sqrMagnitude - 1f) carIdx = far; } // (out on an escape road the nearest bit of track jumps ahead)
             bool was = foamT > 0; carInFoam = false; if (foamT > 0) foamT -= dt;
             if (!was) foamAge = 0; else foamAge += dt;
             if (foamDv > 0 && (!was || foamAge > 0.4f)) { car.Knock(foamDv * 0.6f, foamFront, false); foamDv = 0; foamFront = false; } // (the damage: less than concrete does; scraping along it afterwards is free)

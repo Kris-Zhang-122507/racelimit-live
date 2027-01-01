@@ -133,6 +133,8 @@ export function stepCar(c, input, track, dt, opts = {}) {
   const { auto = true, abs = true, tc = true, aeroAuto = true, stability = true } = opts;
   const P = CAR;
   // ---- where are we: on the track or in the pit lane ----
+  // (out on an escape road the nearest bit of track jumps ahead, from the corner that was missed to where the road joins again)
+  if (!c.onPit && track.open?.length && Math.abs(c.lat ?? 0) > track.half + 4 && track.open.some((q) => c.idx > q.a - 40 && c.idx < q.b + 40)) { const n = track.nearestGlobal(c.x, c.z, 3); if (n.i >= 0 && n.i !== c.idx && track.open.some((q) => n.i > q.a - 40 && n.i < q.b + 40) && n.d2 < (track.X[c.idx] - c.x) ** 2 + (track.Z[c.idx] - c.z) ** 2 - 1) c.idx = n.i; }
   const tr = roadFor(c, track), ix = c.onPit ? c.pidx : c.idx;
   const f = tr.frame(c.x, c.z, ix);
   c.y = f.y;
@@ -148,6 +150,7 @@ export function stepCar(c, input, track, dt, opts = {}) {
   // painted tarmac or a street circuit's road
   const sk = f.lat >= 0 ? 0 : 1, ap = tr.apron ? tr.apron[sk][ix] : 0;
   c.surface = alat <= half ? "track" : c.kerb ? "kerb" : !tr.surf || alat <= half + 0.6 + ap ? "apron" : tr.esc?.[sk][ix] && alat >= tr.esc[sk][ix] ? "tarmac" : SURF_NAMES[tr.surf[sk][ix]];
+  if (!c.onPit && tr.open?.length && alat > half + 0.6 && !c.kerb) c.surface = tr.openMade(sk, ix, c.x, c.z) ?? c.surface; // (an escape road)
   const SM = SURFACES[c.surface] ?? SURFACES.apron, au0 = Math.abs(c.u);
   const surfMu = SM.mu, surfDrag = Math.min(0.95, SM.drag + SM.dragV * au0) * P.m * G * Math.min(1, au0 / 2);
 

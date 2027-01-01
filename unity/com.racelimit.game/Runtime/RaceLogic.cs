@@ -914,6 +914,8 @@ namespace RaceLimit
             if (limitStrikes <= 3) say("Track limits: warning " + limitStrikes + " of 3", 2.4f);
             else { player.penalty += 5; say("Track limits: 5 second penalty", 3f); }
         }
+        // straight through an escape road without slowing down for it (RaceSession)
+        public void CutChicane() { if (phase != Phase.Racing || player.finished || control != Control.Green) return; player.penalty += 5; say("Cutting the chicane: 5 second penalty", 3.5f); }
         public void JumpStart() { player.penalty += 5; say("Jump start: 5 second penalty", 3.5f); }
         // the player's car touched one of the others
         public void Contact(Car ai, float speed, float now)

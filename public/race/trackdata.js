@@ -610,6 +610,8 @@ function computeWalls(tr) {
     // (gravel that's on the map stays where the measurements say nothing but grass)
     for (const [a, n, c, ap] of R8["s" + "LR"[k]]) for (let i = a; i < a + n && i < N; i++) { const osm = surf[k][i] === 2 && ro; if (c === 0 && osm) continue; surf[k][i] = c === 2 ? 2 : c === 1 ? (street ? 3 : 1) : street && style !== "gravel" ? 3 : 0; apron[k][i] = surf[k][i] === 3 ? 0 : ap; }
   }
+  // (where the measurements have run-off the map still calls something else: [side, from, how long, surface, tarmac first])
+  for (const [k, a, n, c, ap] of tr.map?.hand?.surf ?? []) for (let i = a; i < a + n; i++) { surf[k][wrapI(i)] = c; apron[k][wrapI(i)] = ap; }
   // in a tunnel: no run-off, the tunnel walls
   for (let i = 0; i < N; i++) if (tr.tunnel[i] > 0.99) for (const k of [0, 1]) { want[k][i] = Math.min(want[k][i], half + 1.4); surf[k][i] = 3; apron[k][i] = 0; }
   // the run-off widens and narrows gradually
@@ -727,8 +729,13 @@ function computeWalls(tr) {
     for (let d = 0; d <= 45; d++) for (const i of [wrapI(a - d), wrapI(b + d)]) if (type[q.k][i] === 1) type[q.k][i] = 3; // (the same plain barrier leading into it, in one line)
     if (q.noKerb) for (let i = a - 70; i <= b + 20; i++) kerb[wrapI(i)] &= ~(q.k ? 2 : 1); // (its kerbs are drawn along with it)
     if (q.noLine === 1) q.noLine = [-1e9, 1e9]; if (q.kerb) { const bit = q.k ? 2 : 1; for (let i = q.kerb[0] - 60; i <= q.kerb[1] + 60; i++) kerb[wrapI(i)] &= ~bit; for (let i = q.kerb[0]; i <= q.kerb[1]; i++) kerb[wrapI(i)] |= bit; }
-    tr.open.push({ ...q, p: P, s, a, b, along, len: D });
+    // (an escape road: what the ground is made of, place by place; the last area a point is in counts, the rest is what it all lies on)
+    const inside = (Q, x, z) => { let c = false; for (let m = 0, l = Q.length - 1; m < Q.length; l = m++) { const [x0, z0] = Q[m], [x1, z1] = Q[l]; if (z0 > z !== z1 > z && x < ((x1 - x0) * (z - z0)) / (z1 - z0) + x0) c = !c; } return c; };
+    const rings = (q.areas ?? []).filter((A) => A.c[0] !== "#").map((A) => ({ c: A.c === "gravel" || A.c === "grass" ? A.c : "tarmac", Q: [...A.l, ...[...A.r].reverse()] })), base = q.ground ?? "tarmac";
+    const made = (x, z) => { let c = base; for (const r of rings) if (inside(r.Q, x, z)) c = r.c; return c; };
+    tr.open.push({ ...q, p: P, s, a, b, along, len: D, made });
   }
+  tr.openMade = (k, i, x, z) => { for (const q of tr.open) if (q.k === k && i > q.a && i < q.b) return q.made(x, z); return null; };
   tr.wall = wall; tr.wallType = type; tr.apron = apron; tr.surf = surf; tr.esc = escIn;
   tr.wallAt = (i, lat) => wall[lat >= 0 ? 0 : 1][i];
 }

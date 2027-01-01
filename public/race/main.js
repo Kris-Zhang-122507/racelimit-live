@@ -1,15 +1,15 @@
 // RaceLimit Race — step 1: one car at Spa. Drive with the keyboard or a controller.
 import * as THREE from "three";
 import { Sky } from "three/addons/objects/Sky.js";
-import { CIRCUITS, buildTrack, speedProfile, racingLine } from "./trackdata.js?v=myc8rqod";
-import { newCar, stepCar, resetCar, ENVELOPE, CAR, COMPOUNDS, fitTyres, TYRE_NAMES } from "./physics.js?v=myc8rqod";
-import { buildCircuit } from "./trackmesh.js?v=myc8rqod";
-import { createInput } from "./input.js?v=myc8rqod";
-import { createHud } from "./hud.js?v=myc8rqod";
-import { createEngineAudio } from "./audio.js?v=myc8rqod";
-import { mergeCar } from "./optimize.js?v=myc8rqod";
-import { sfx } from "../games/sfx.js?v=myc8rqod";
-import { load, save } from "../games/common.js?v=myc8rqod";
+import { CIRCUITS, buildTrack, speedProfile, racingLine } from "./trackdata.js?v=mycatlsh";
+import { newCar, stepCar, resetCar, ENVELOPE, CAR, COMPOUNDS, fitTyres, TYRE_NAMES } from "./physics.js?v=mycatlsh";
+import { buildCircuit } from "./trackmesh.js?v=mycatlsh";
+import { createInput } from "./input.js?v=mycatlsh";
+import { createHud } from "./hud.js?v=mycatlsh";
+import { createEngineAudio } from "./audio.js?v=mycatlsh";
+import { mergeCar } from "./optimize.js?v=mycatlsh";
+import { sfx } from "../games/sfx.js?v=mycatlsh";
+import { load, save } from "../games/common.js?v=mycatlsh";
 
 const q = new URLSearchParams(location.search);
 const settings = Object.assign({ auto: true, abs: true, tc: true, stability: true, line: "full", camera: "chase", quality: "high", engine: "raw", hud: "normal", hudInfo: "full" }, load("race.settings", {}));
@@ -20,10 +20,10 @@ const applyHud = () => document.documentElement.style.setProperty("--hud", { nor
 applyHud();
 const saveSettings = () => save("race.settings", settings);
 // ---------- what to drive: the menus (skipped when the address says what, for testing) ----------
-const { f1car, drawWheelScreen, TEAMS, setTyreLook } = await import("./car.js?v=myc8rqod");
+const { f1car, drawWheelScreen, TEAMS, setTyreLook } = await import("./car.js?v=mycatlsh");
 let choice;
 if (q.get("track") || q.get("place") || q.get("auto")) choice = { track: q.get("track") && CIRCUITS[q.get("track")] ? q.get("track") : "spa", session: q.get("session") || (q.get("auto") ? "grid" : "practice") };
-else { document.getElementById("loading").hidden = true; const { openMenus } = await import("./menu.js?v=myc8rqod"); choice = await openMenus({ CIRCUITS, settings, saveSettings, TEAMS }); document.getElementById("loading").hidden = false; }
+else { document.getElementById("loading").hidden = true; const { openMenus } = await import("./menu.js?v=mycatlsh"); choice = await openMenus({ CIRCUITS, settings, saveSettings, TEAMS }); document.getElementById("loading").hidden = false; }
 const circuitId = choice.track, CFG = CIRCUITS[circuitId], SESSION = choice.session;
 document.title = `${CFG.short} · Race — RaceLimit Live`;
 const $ = (id) => document.getElementById(id);
@@ -87,7 +87,7 @@ const raw = await (await fetch(`../data/tracks/${CFG.slug}.json`)).json();
 // the real shape, heights and pit lane (from F1's position data), if we have them for this circuit
 const real = await fetch(`../data/race/${CFG.slug}.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 // and its real surroundings from OpenStreetMap, lined up with the track (buildings, water, tunnels, gravel traps…)
-const map = await fetch(`../data/race-world/${CFG.slug}.json?v=myc8rqod`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+const map = await fetch(`../data/race-world/${CFG.slug}.json?v=mycatlsh`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 // (for the Unity version only, asked for by export-track.mjs: the far skyline and where the landmarks go)
 if (globalThis.RL_DENSE && map) map.skyline = await fetch(`../data/race-skyline/${CFG.slug}.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 const tr = buildTrack(raw, CFG, real, map);
@@ -485,6 +485,7 @@ function frame(now) {
   sun.target.position.set(c.x, c.y, c.z); sun.position.copy(sun.target.position).addScaledVector(sunDir, 120);
   if (lineMesh.visible) colourLine(c);
   if (!paused) updateSparks(c, Math.min(dt, 0.05));
+  if (!paused && phase === "race") circuit.barriers.foam(c, Math.min(dt, 0.05));
   circuit.barriers.update(Math.min(dt, 0.05)); circuit.barriers.cull(cam.position);
   hud.update(c, T, opts);
   audio?.update(c, { paused, view: v, dt });

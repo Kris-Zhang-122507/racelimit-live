@@ -279,6 +279,7 @@ namespace RaceLimit
 
         // ---- calls from the rest of the game ----
         public void TrackLimits() { if (logic != null) logic.TrackLimits(); }
+        public void CutChicane() { if (logic != null) logic.CutChicane(); }
         public static void Contact(AiCar ai, float speed) { var d = Active; if (d == null || d.logic == null || ai.rc == null) return; d.logic.Contact(ai.rc, speed, Time.time); }
         public string FlagText(out Color bg, out Color fg) { return FlagText(logic.FlagFor(logic.player, Time.time), out bg, out fg); }
 

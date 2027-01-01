@@ -3,8 +3,8 @@
 // swimming pools, woods and single trees, the track's tunnels, bridges that carry roads and footpaths
 // over the track, and the track's own bridges. Map data © OpenStreetMap contributors (ODbL).
 import * as THREE from "three";
-import { stand, Kit } from "./stands.js?v=myc8rqod";
-import { buildLandmarks, clearedBy } from "./landmarks.js?v=myc8rqod";
+import { stand, Kit } from "./stands.js?v=mycatlsh";
+import { buildLandmarks, clearedBy } from "./landmarks.js?v=mycatlsh";
 
 let seed = 4242; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 const hash = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s); };

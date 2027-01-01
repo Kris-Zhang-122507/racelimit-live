@@ -38,6 +38,8 @@ namespace RaceLimit
             public float[] line, vline;
             public float[] reachL, reachR;            // how far the run-off reaches each side (m from the centre line)
             public Box[] boxes;
+            public int[] open;                        // escape roads and open tarmac at chicanes, 3 numbers each: side (0 left, 1 right), from and to along the lap
+            public float[] foam;                      // the blocks across an escape road, 5 numbers each: x, y, z, which way the row runs, 1 for a red one (RLFoam)
             public float[] lampHeads;                 // every lamp, 7 numbers each: x, y, z, which way it points (3), kind (0 floodlight, 1 street lamp)
             public float[] trees;                     // every tree, 8 numbers each: kind (0 fir, 1 broad-leaved, 2 bush, 3 palm), x, ground y, z, height, crown radius, turn, shade (RLTrees grows them)                       // the pit boxes, one per team in garage order              // the racing line (metres left of the centre line) and the speed carried along it (m/s): for the other cars in a race
         }
@@ -273,6 +275,14 @@ namespace RaceLimit
         public int Wrap(int i) { int n = N; return ((i % n) + n) % n; }
 
         // the nearest centre-line sample, searching around a guess (cheap) or the whole lap (guess < 0)
+        // Right off the road onto an escape road, or the open tarmac at a chicane? (no grass there to say so)
+        public bool OnEscape(Vector3 p, int i)
+        {
+            if (data.open == null) return false; float l = Lateral(p, i); if (Mathf.Abs(l) < data.half + 1.9f) return false;
+            for (int k = 0; k + 2 < data.open.Length; k += 3) if (data.open[k] == (l > 0 ? 0 : 1) && i > data.open[k + 1] && i < data.open[k + 2]) return true;
+            return false;
+        }
+
         public int Nearest(Vector3 p, int guess = -1, int span = 60)
         {
             int best = 0; float bd = float.MaxValue;

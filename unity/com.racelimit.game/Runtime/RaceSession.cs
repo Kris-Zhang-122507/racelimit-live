@@ -22,7 +22,7 @@ namespace RaceLimit
         public int idx;
         public string message; public float messageUntil;
 
-        float lapStart, secStart, offT, lastAlong, airT;
+        float lapStart, secStart, offT, lastAlong, airT, escDist, escSlow, escGone; // (esc…: how far along an escape road, the slowest on it, how long since it was left)
         float[] curTrace, bestTrace; // lap time at each metre of the lap: this lap, the best one
         int sector;
         [System.NonSerialized] public float bestTraceLap; // the lap the delta is against
@@ -53,7 +53,7 @@ namespace RaceLimit
               // the mirrors, showing what's behind (Settings → Mirrors)
               if (car.GetComponent<RLMirrors>() == null) car.gameObject.AddComponent<RLMirrors>().Setup(FindAnyObjectByType<ChaseCamera>());
               // the trees (grown here, from the circuit's list) and, on Medium and High, grass by the track
-              RLTrees.Build(track, RLLook.IsSandy(slug)); RLGrass.Build(track, RLLook.IsSandy(slug)); RLSkids.Build(track); RLStart.Build(track, night); { var sky = RLSky.For(slug, night); RLLights.Build(track, night, sky != null ? sky.sun : 0); }
+              RLTrees.Build(track, RLLook.IsSandy(slug)); RLGrass.Build(track, RLLook.IsSandy(slug)); RLSkids.Build(track); RLFoam.Build(track); RLStart.Build(track, night); { var sky = RLSky.For(slug, night); RLLights.Build(track, night, sky != null ? sky.sun : 0); }
               if (up > 0) Debug.Log("RaceLimit: " + up + " ground pieces in the high-detail look"); }
             if (RaceSettings.Session == 3 && RaceSettings.FromMenu)
             {
@@ -154,7 +154,11 @@ namespace RaceLimit
             onPit = inLane;
             // track limits: all four wheels on grass or gravel for a moment
             // (not in the pit lane: its apron and the garages' forecourt aren't the track, but they aren't off it either)
-            if (car.offTrack && car.kmh > 30 && !inLane && !NearPit(p)) { offT += Time.deltaTime; if (offT > 0.25f && race != null && !offCounted) { offCounted = true; race.TrackLimits(); if (running) lapInvalid = true; } else if (offT > 0.25f && race == null && running && !lapInvalid) { lapInvalid = true; Say("Track limits: lap deleted", 2.2f); } } else { offT = 0; offCounted = false; }
+            // (an escape road counts as well; and going through one flat out, instead of slowing down and going round the blocks, costs 5 seconds)
+            bool esc = !inLane && track.OnEscape(p, idx);
+            if (esc) { if (escDist <= 0) escSlow = 999f; escDist += car.kmh / 3.6f * Time.deltaTime; escSlow = Mathf.Min(escSlow, car.kmh); escGone = 0; }
+            else if (escDist > 0 && (escGone += Time.deltaTime) > 0.4f) { if (race != null && escDist > 45f && escSlow > 110f) race.CutChicane(); escDist = 0; }
+            if ((car.offTrack || esc) && car.kmh > 30 && !inLane && !NearPit(p)) { offT += Time.deltaTime; if (offT > 0.25f && race != null && !offCounted) { offCounted = true; race.TrackLimits(); if (running) lapInvalid = true; } else if (offT > 0.25f && race == null && running && !lapInvalid) { lapInvalid = true; Say("Track limits: lap deleted", 2.2f); } } else { offT = 0; offCounted = false; }
             bool lim = inLane && pd >= track.data.pitLimitFrom && pd <= track.data.pitLimitTo;
             if (lim != car.pitLimiter)
             {

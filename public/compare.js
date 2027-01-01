@@ -1,6 +1,6 @@
 // Compare: two drivers head to head.
-import { lapSeconds } from "./lib/race.js?v=myc8rqod";
-import { fade } from "./tyres.js?v=myc8rqod";
+import { lapSeconds } from "./lib/race.js?v=mycatlsh";
+import { fade } from "./tyres.js?v=mycatlsh";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const num = (v) => { const n = parseFloat(String(v ?? "").replace("+", "")); return Number.isFinite(n) ? n : null; };

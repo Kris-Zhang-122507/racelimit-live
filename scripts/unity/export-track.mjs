@@ -38,6 +38,7 @@ const res = await p.evaluate(async () => {
   // Trees: Unity grows its own (RLTrees.cs: leaves, bark, swaying cards), from this list; the web game's stay out of the model
   const trees = G.userData.trees ?? [];
   { const td = []; G.traverse((o) => { if (o.userData.tree) td.push(o); }); for (const o of td) o.parent?.remove(o); }
+  { const fd = []; G.traverse((o) => { if (o.name === "RL_Foam") fd.push(o); }); for (const o of fd) o.parent?.remove(o); } // (the blocks across an escape road fly off when they're hit: RLFoam.cs makes them, from tr.foam)
   let bannerPng = null; const tecDrop = [];
   G.traverse((o) => {
     if (o.isMesh && (o.material?.name === "rl_tecpro" || o.material?.name === "rl_tecpro_spacer")) tecDrop.push(o);
@@ -175,6 +176,8 @@ const res = await p.evaluate(async () => {
   const reachOf = (k, i) => Math.min(tr.reach ? tr.reach[k][i] : Infinity, Math.max(tr.half + 1, tr.wall[k][i] + 3)), gy = (i, o) => (tr.runoffY ? tr.runoffY(i, o) : tr.yAt(i, o));
   const pk = P ? A(Math.ceil(P.N / 2), (k) => k * 2) : [];
   const data = {
+    open: (tr.open ?? []).flatMap((q) => [q.k, q.a, q.b]),
+    foam: (tr.foam ?? []).flatMap(([x, y, z, yaw, red]) => [r2(x), r2(y), r2(z), r2(yaw), red]),
     trees: trees.map((t) => [t[0], r2(t[1]), r2(t[2]), r2(t[3]), r2(t[4]), r2(t[5]), r2(t[6]), r2(t[7])]).flat(),
     lampHeads: (tr.lampHeads ?? []).flatMap((l) => l.map((v, k) => (k > 2 && k < 6 ? Math.round(v * 1000) / 1000 : r2(v)))), // every lamp: x, y, z, where it points (3), kind (0 floodlight, 1 street lamp)
     slug: tr.cfg.slug, name: tr.cfg.name, half: tr.half, len: r1(tr.len), street: !!tr.street, n: tr.N,
