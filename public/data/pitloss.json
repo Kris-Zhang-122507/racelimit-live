@@ -200,17 +200,18 @@
   },
   "spa-francorchamps": {
    "circuit": "Spa-Francorchamps",
-   "green": 24,
+   "green": 23.7,
    "sc": null,
    "vsc": null,
    "samples": {
-    "green": 32,
+    "green": 39,
     "sc": 0,
-    "vsc": 1
+    "vsc": 2
    },
    "sessions": [
     "2026 Race",
-    "2025 Race"
+    "2025 Race",
+    "2026 Race"
    ]
   },
   "silverstone": {
@@ -226,7 +227,8 @@
    "sessions": [
     "2026 Race",
     "2026 Sprint",
-    "2025 Race"
+    "2025 Race",
+    "2026 Race"
    ]
   },
   "spielberg": {
@@ -237,26 +239,28 @@
    "samples": {
     "green": 33,
     "sc": 0,
-    "vsc": 5
+    "vsc": 10
    },
    "sessions": [
     "2026 Race",
-    "2025 Race"
+    "2025 Race",
+    "2026 Race"
    ]
   },
   "catalunya": {
    "circuit": "Catalunya",
    "green": 22.3,
    "sc": 10.5,
-   "vsc": null,
+   "vsc": 14.8,
    "samples": {
     "green": 37,
     "sc": 7,
-    "vsc": 2
+    "vsc": 4
    },
    "sessions": [
     "2026 Race",
-    "2025 Race"
+    "2025 Race",
+    "2026 Race"
    ]
   },
   "monte-carlo": {
@@ -271,7 +275,8 @@
    },
    "sessions": [
     "2026 Race",
-    "2025 Race"
+    "2025 Race",
+    "2026 Race"
    ]
   },
   "montreal": {
@@ -287,50 +292,54 @@
    "sessions": [
     "2026 Race",
     "2026 Sprint",
-    "2025 Race"
+    "2025 Race",
+    "2026 Race"
    ]
   },
   "melbourne": {
    "circuit": "Melbourne",
-   "green": 33,
+   "green": 32.6,
    "sc": 22.4,
-   "vsc": null,
+   "vsc": 13.8,
    "samples": {
-    "green": 6,
+    "green": 16,
     "sc": 3,
-    "vsc": 0
+    "vsc": 13
    },
    "sessions": [
-    "2025 Race"
+    "2025 Race",
+    "2026 Race"
    ]
   },
   "shanghai": {
    "circuit": "Shanghai",
-   "green": 21.8,
-   "sc": null,
+   "green": 22.2,
+   "sc": 17.3,
    "vsc": null,
    "samples": {
-    "green": 25,
-    "sc": 0,
+    "green": 30,
+    "sc": 5,
     "vsc": 0
    },
    "sessions": [
     "2025 Race",
-    "2025 Sprint"
+    "2025 Sprint",
+    "2026 Race"
    ]
   },
   "suzuka": {
    "circuit": "Suzuka",
-   "green": 22.9,
-   "sc": null,
+   "green": 22.5,
+   "sc": 18,
    "vsc": null,
    "samples": {
-    "green": 21,
-    "sc": 0,
+    "green": 27,
+    "sc": 6,
     "vsc": 0
    },
    "sessions": [
-    "2025 Race"
+    "2025 Race",
+    "2026 Race"
    ]
   },
   "sakhir": {
@@ -363,17 +372,18 @@
   },
   "miami": {
    "circuit": "Miami",
-   "green": 16,
+   "green": 18.5,
    "sc": null,
    "vsc": 10.5,
    "samples": {
-    "green": 4,
-    "sc": 0,
+    "green": 23,
+    "sc": 1,
     "vsc": 3
    },
    "sessions": [
     "2025 Race",
-    "2025 Sprint"
+    "2025 Sprint",
+    "2026 Race"
    ]
   },
   "imola": {
@@ -391,6 +401,6 @@
    ]
   }
  },
- "scRatio": 0.62,
+ "scRatio": 0.69,
  "vscRatio": 0.66
 }
