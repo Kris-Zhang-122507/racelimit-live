@@ -2,8 +2,8 @@
 // z forward, y up, metres; origin on the ground at the middle of the wheelbase.
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { loft, wing, sweep, cascade, rollWing, plate, ring, DEF, tex, canvas, decal, liveryMap, tyreMap, helmetMap, carbon, carbonMatte, boxUV, span, tube, sideUV, join } from "./car-kit.js?v=myc8fv3r";
-import { buildWheel, drawWheelScreen } from "./wheel.js?v=myc8fv3r";
+import { loft, wing, sweep, cascade, rollWing, plate, ring, DEF, tex, canvas, decal, liveryMap, tyreMap, helmetMap, carbon, carbonMatte, boxUV, span, tube, sideUV, join } from "./car-kit.js?v=myc8rqod";
+import { buildWheel, drawWheelScreen } from "./wheel.js?v=myc8rqod";
 export { drawWheelScreen };
 
 // ---------- eras ----------

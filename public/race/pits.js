@@ -2,7 +2,7 @@
 // race control tower above), what stands in front of it, and along the pit wall each team's stand, where the engineers sit.
 // Everything of one material is joined into one mesh. Lettering comes from two sheets: a row (or a cell) for each team.
 import * as THREE from "three";
-import { pitTop, pitFront, tint, PIT_STYLE } from "./pitstyles.js?v=myc8fv3r";
+import { pitTop, pitFront, tint, PIT_STYLE } from "./pitstyles.js?v=myc8rqod";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
 const lum = (c) => { const n = parseInt(c.slice(1), 16); return (0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255)) / 255; };

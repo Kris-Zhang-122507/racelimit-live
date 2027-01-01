@@ -724,6 +724,7 @@ function computeWalls(tr) {
       let w = 1e9; for (let m = 0; m + 1 < P.length; m++) { const ex = P[m + 1][0] - P[m][0], ez = P[m + 1][1] - P[m][1], dx = LX[i] * s, dz = LZ[i] * s, det = dx * -ez + ex * dz; if (Math.abs(det) < 1e-6) continue; const px = P[m][0] - X[i], pz = P[m][1] - Z[i], t = (px * -ez + ex * pz) / det, f = (dx * pz - dz * px) / det; if (t > half && f >= -0.02 && f <= 1.02) w = Math.min(w, t); }
       wall[q.k][i] = Math.min(w, 70); type[q.k][i] = 2; surf[q.k][i] = 3; apron[q.k][i] = 0; if (tight) tight[q.k][i] = 0;
     }
+    for (let d = 0; d <= 45; d++) for (const i of [wrapI(a - d), wrapI(b + d)]) if (type[q.k][i] === 1) type[q.k][i] = 3; // (the same plain barrier leading into it, in one line)
     if (q.noKerb) for (let i = a - 70; i <= b + 20; i++) kerb[wrapI(i)] &= ~(q.k ? 2 : 1); // (its kerbs are drawn along with it)
     if (q.noLine === 1) q.noLine = [-1e9, 1e9]; if (q.kerb) { const bit = q.k ? 2 : 1; for (let i = q.kerb[0] - 60; i <= q.kerb[1] + 60; i++) kerb[wrapI(i)] &= ~bit; for (let i = q.kerb[0]; i <= q.kerb[1]; i++) kerb[wrapI(i)] |= bit; }
     tr.open.push({ ...q, p: P, s, a, b, along, len: D });
