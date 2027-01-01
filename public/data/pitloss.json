@@ -59,38 +59,41 @@
    "sessions": [
     "2026 Race",
     "2025 Race",
-    "2025 Sprint"
+    "2025 Sprint",
+    "2026 Race"
    ]
   },
   "mexico-city": {
    "circuit": "Mexico City",
    "green": 22.3,
-   "sc": null,
+   "sc": 12.5,
    "vsc": null,
    "samples": {
     "green": 18,
-    "sc": 2,
-    "vsc": 1
+    "sc": 4,
+    "vsc": 2
    },
    "sessions": [
     "2026 Race",
-    "2025 Race"
+    "2025 Race",
+    "2026 Race"
    ]
   },
   "austin": {
    "circuit": "Austin",
    "green": 20.7,
    "sc": null,
-   "vsc": null,
+   "vsc": 11,
    "samples": {
     "green": 31,
     "sc": 0,
-    "vsc": 2
+    "vsc": 3
    },
    "sessions": [
     "2026 Race",
     "2025 Race",
-    "2025 Sprint"
+    "2025 Sprint",
+    "2026 Race"
    ]
   },
   "singapore": {
@@ -106,36 +109,39 @@
    "sessions": [
     "2026 Race",
     "2026 Sprint",
-    "2025 Race"
+    "2025 Race",
+    "2026 Race"
    ]
   },
   "kuala-lumpur": {
    "circuit": "Kuala Lumpur",
    "green": 25,
-   "sc": null,
+   "sc": 19.9,
    "vsc": null,
    "samples": {
     "green": 26,
-    "sc": 2,
-    "vsc": 1
+    "sc": 4,
+    "vsc": 2
    },
    "sessions": [
+    "2026 Race",
     "2026 Race"
    ]
   },
   "baku": {
    "circuit": "Baku",
-   "green": 21.1,
+   "green": 21.3,
    "sc": null,
    "vsc": null,
    "samples": {
-    "green": 20,
+    "green": 22,
     "sc": 0,
     "vsc": 0
    },
    "sessions": [
     "2026 Race",
-    "2025 Race"
+    "2025 Race",
+    "2026 Race"
    ]
   },
   "madring": {
@@ -149,6 +155,7 @@
     "vsc": 0
    },
    "sessions": [
+    "2026 Race",
     "2026 Race"
    ]
   },
@@ -158,13 +165,14 @@
    "sc": null,
    "vsc": 16.4,
    "samples": {
-    "green": 20,
+    "green": 22,
     "sc": 0,
-    "vsc": 3
+    "vsc": 6
    },
    "sessions": [
     "2026 Race",
-    "2025 Race"
+    "2025 Race",
+    "2026 Race"
    ]
   },
   "zandvoort": {
@@ -175,27 +183,29 @@
    "samples": {
     "green": 36,
     "sc": 15,
-    "vsc": 5
+    "vsc": 10
    },
    "sessions": [
     "2026 Race",
     "2026 Sprint",
-    "2025 Race"
+    "2025 Race",
+    "2026 Race"
    ]
   },
   "hungaroring": {
    "circuit": "Hungaroring",
    "green": 20.3,
    "sc": null,
-   "vsc": null,
+   "vsc": 13.4,
    "samples": {
     "green": 35,
     "sc": 0,
-    "vsc": 2
+    "vsc": 4
    },
    "sessions": [
     "2026 Race",
-    "2025 Race"
+    "2025 Race",
+    "2026 Race"
    ]
   },
   "spa-francorchamps": {
