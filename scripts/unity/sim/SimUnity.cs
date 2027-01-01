@@ -41,6 +41,7 @@ namespace UnityEngine
         public Vector3 TransformVector(float x, float y, float z) { return rotation * new Vector3(x, y, z); }
         public void SetPositionAndRotation(Vector3 p, Quaternion q) { position = p; rotation = q; }
     }
+    public struct Vector2 { public float x, y; public Vector2(float a, float b) { x = a; y = b; } public static Vector2 operator +(Vector2 a, Vector2 b) { return new Vector2(a.x + b.x, a.y + b.y); } public static Vector2 operator -(Vector2 a, Vector2 b) { return new Vector2(a.x - b.x, a.y - b.y); } public static Vector2 operator *(Vector2 a, float k) { return new Vector2(a.x * k, a.y * k); } public float magnitude { get { return (float)System.Math.Sqrt(x * x + y * y); } } }
     public struct Vector3
     { public static Vector3 Lerp(Vector3 a, Vector3 b, float t) { return a + (b - a) * (t < 0 ? 0 : t > 1 ? 1 : t); }
         public float x, y, z; public Vector3(float x, float y, float z) { this.x = x; this.y = y; this.z = z; }
@@ -70,7 +71,7 @@ namespace UnityEngine
     }
     public struct Pose { public Vector3 position; public Quaternion rotation; public Pose(Vector3 p, Quaternion r) { position = p; rotation = r; } }
     public static class Mathf
-    { public static int FloorToInt(float v) { return (int)System.Math.Floor(v); } public static int Min(int a, int b) { return a < b ? a : b; }
+    { public static float Floor(float a) { return (float)System.Math.Floor(a); } public static int FloorToInt(float v) { return (int)System.Math.Floor(v); } public static int Min(int a, int b) { return a < b ? a : b; }
         public const float Rad2Deg = 57.29578f, Deg2Rad = 0.01745329f;
         public static float Clamp(float v, float a, float b) { return v < a ? a : v > b ? b : v; } public static int Clamp(int v, int a, int b) { return v < a ? a : v > b ? b : v; } public static float Clamp01(float v) { return Clamp(v, 0, 1); }
         public static float Max(float a, float b) { return a > b ? a : b; } public static float Min(float a, float b) { return a < b ? a : b; } public static float Cos(float a) { return (float)Math.Cos(a); } public static int Abs(int a) { return Math.Abs(a); } public static float Abs(float a) { return Math.Abs(a); } public static float Sign(float a) { return a >= 0 ? 1 : -1; }

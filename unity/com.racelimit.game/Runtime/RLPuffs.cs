@@ -51,6 +51,16 @@ namespace RaceLimit
                 Add(new P { k = Kind.Bit, p = Vector3.Lerp(a, b, R()) + new Vector3(o.x * 0.15f, 0.05f, o.z * 0.15f), v = vel * R(0.25f, 0.75f) + new Vector3(o.x * 2.6f, up, o.z * 2.6f), axis = Ball(), life = R(0.7f, 1.6f), size = blade ? R(0.03f, 0.07f) : stones ? R(0.012f, 0.034f) : R(0.012f, 0.045f), grow = blade ? 0.25f : R(0.6f, 1f), alpha = 1, rot = R(0, 6.28f), spin = R(-14f, 14f), drag = blade ? 1.6f : 0.25f, ground = b.y, c = blade ? Grass * R(0.7f, 1.25f) : stones ? ground * R(0.6f, 1.15f) : Earth * R(0.6f, 1.1f) });
             }
         }
+        // Water thrown up behind a car on a wet road: off its rear tyres and out from under it, hanging in the air for whoever follows
+        public void Spray(int key, Vector3 at, Vector3 back, Vector3 right, Vector3 vel, float water, float dt)
+        {
+            float sp = vel.magnitude, how = Mathf.Clamp01((sp - 9f) / 55f); if (how <= 0 || water < 0.04f) return; float much = Mathf.Sqrt(Mathf.Clamp01(water * 1.3f)); int k = Due(key, dt * (16f + 52f * how) * much);
+            for (int i = 0; i < k; i++)
+            {
+                float side = R() < 0.3f ? 0 : R() < 0.5f ? -0.76f : 0.76f, s = R(0.5f, 0.95f); Vector3 o = Ball();
+                Add(new P { k = Kind.Spray, p = at + right * (side + o.x * 0.2f) + back * R(0f, 1.6f) + Vector3.up * (side == 0 ? 0.45f : 0.3f), v = vel * R(0.18f, 0.5f) + Vector3.up * R(1.4f, 4.6f) * (0.35f + 0.65f * how) + o * (0.9f + how), life = R(0.9f, 2.3f) * (0.5f + 0.5f * how), size = s, grow = R(2f, 3.6f) * (0.45f + 0.55f * how), alpha = (0.12f + 0.24f * how) * much, rot = R(0, 6.28f), spin = R(-0.7f, 0.7f), drag = 1.7f, ground = at.y, pic = rnd.Next(4), c = new Color(0.8f, 0.83f, 0.87f) });
+            }
+        }
         // Skid blocks on the road, metal along a barrier: n of them, sent off along `dir`
         public void Sparks(Vector3 at, Vector3 vel, Vector3 dir, float wide, int count, float ground)
         {

@@ -18,7 +18,7 @@ namespace UnityEngine
     public class Camera : Behaviour { public float fieldOfView; public RenderTexture targetTexture; }
     public class TextAsset : Object { public string text; }
     public class AsyncOperation { public float progress = 0.62f; public bool allowSceneActivation; }
-    public struct Vector2 { public float x, y; public Vector2(float x, float y) { this.x = x; this.y = y; } public static Vector2 operator -(Vector2 a, Vector2 b) { return new Vector2(a.x - b.x, a.y - b.y); } }
+    public struct Vector2 { public static Vector2 operator +(Vector2 a, Vector2 b) { return new Vector2(a.x + b.x, a.y + b.y); } public static Vector2 operator *(Vector2 a, float k) { return new Vector2(a.x * k, a.y * k); } public float x, y; public Vector2(float x, float y) { this.x = x; this.y = y; } public static Vector2 operator -(Vector2 a, Vector2 b) { return new Vector2(a.x - b.x, a.y - b.y); } }
     public struct Vector3 { public float x, y, z; public Vector3(float x, float y, float z) { this.x = x; this.y = y; this.z = z; } }
     public struct Rect
     {
@@ -28,7 +28,7 @@ namespace UnityEngine
     public struct Color { public float r, g, b, a; public Color(float r, float g, float b, float a = 1) { this.r = r; this.g = g; this.b = b; this.a = a; } public static Color white = new Color(1, 1, 1, 1); }
     public enum TextAnchor { UpperLeft, UpperCenter, UpperRight, MiddleLeft, MiddleCenter, MiddleRight, LowerLeft, LowerCenter, LowerRight }
     public static class Mathf
-    { public static float SmoothStep(float a, float b, float t) { t = t < 0 ? 0 : t > 1 ? 1 : t; t = t * t * (3 - 2 * t); return a + (b - a) * t; }
+    { public static float Pow(float a, float b) { return (float)Math.Pow(a, b); } public static float SmoothStep(float a, float b, float t) { t = t < 0 ? 0 : t > 1 ? 1 : t; t = t * t * (3 - 2 * t); return a + (b - a) * t; }
         public const float Rad2Deg = 57.29578f; public const float PI = 3.1415927f, Deg2Rad = 0.0174532925f;
         public static float MoveTowards(float a, float b, float d) { return Math.Abs(b - a) <= d ? b : a + Math.Sign(b - a) * d; } public static float Lerp(float a, float b, float t) { return a + (b - a) * Clamp01(t); } public static float Exp(float a) { return (float)Math.Exp(a); } public static float Sqrt(float a) { return (float)Math.Sqrt(a); } public static float Sin(float a) { return (float)Math.Sin(a); } public static float Cos(float a) { return (float)Math.Cos(a); } public static float Sign(float a) { return a >= 0 ? 1 : -1; } public static float Floor(float a) { return (float)Math.Floor(a); } public static int Abs(int a) { return Math.Abs(a); }
         public static float Clamp01(float v) { return v < 0 ? 0 : v > 1 ? 1 : v; } public static float Clamp(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
@@ -65,7 +65,7 @@ namespace UnityEngine
 namespace UnityEngine.SceneManagement { public static class SceneManager { public static void LoadScene(string s) { } public static UnityEngine.AsyncOperation LoadSceneAsync(string s) { return new UnityEngine.AsyncOperation(); } } }
 namespace RaceLimit
 {
-    public class RaceCar { public static string[] CompoundNames = { "Soft", "Medium", "Hard" }; public bool abs, tractionControl, stabilityHelp, autoGears, lockUps; }
+    public class RaceCar { public static string[] CompoundNames = { "Soft", "Medium", "Hard", "Intermediate", "Wet" }; public bool abs, tractionControl, stabilityHelp, autoGears, lockUps; }
     public static class RLStudio { public static void Build(UnityEngine.Camera c) { } public static void Paint(TeamInfo t) { } }
     public class CarGarage : UnityEngine.MonoBehaviour { public void Build(int era, string team) { } }
     public enum MusicMood { None, Menu, Garage, Loading, Grid, Pause, Replay, Podium }

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace RaceLimit
@@ -30,6 +31,9 @@ namespace RaceLimit
 
     public static class GameData
     {
+        // roughly how often it rains on a race there (Weather: Random)
+        static readonly Dictionary<string, float> rains = new Dictionary<string, float> { { "spa-francorchamps", 0.5f }, { "interlagos", 0.5f }, { "kuala-lumpur", 0.55f }, { "singapore", 0.45f }, { "silverstone", 0.4f }, { "suzuka", 0.4f }, { "montreal", 0.4f }, { "spielberg", 0.4f }, { "zandvoort", 0.4f }, { "miami", 0.35f }, { "shanghai", 0.35f }, { "melbourne", 0.3f }, { "hungaroring", 0.3f }, { "mexico-city", 0.25f }, { "monte-carlo", 0.25f }, { "monza", 0.25f }, { "austin", 0.25f }, { "catalunya", 0.2f }, { "madring", 0.15f }, { "baku", 0.15f }, { "las-vegas", 0.06f }, { "jeddah", 0.03f }, { "sakhir", 0.03f }, { "lusail", 0.03f }, { "yas-marina-circuit", 0.03f } };
+        public static float RainChance(string slug) { float c; return rains.TryGetValue(slug ?? "", out c) ? c : 0.3f; }
         public static readonly TeamInfo[] Teams =
         {
             new TeamInfo("RACELIMIT", 0xFFA51F, 0x16171B, 0xF4F4F4, "27", "Aurex", "The works team. Orange and black, quick everywhere."),

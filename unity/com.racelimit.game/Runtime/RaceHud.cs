@@ -136,8 +136,9 @@ namespace RaceLimit
                 var sf = c.wheelSurface[k]; bool o = RLSurface.OffTrack(sf); if (o) off++;
                 st.tyres[k] = c.wheelsDown == 0 ? "–" : Abbrev(sf); st.tyreCls[k] = c.wheelsDown == 0 ? 0 : o ? 2 : 1;
             }
-            string cn = RaceCar.CompoundNames[Mathf.Clamp(c.compound, 0, 2)];
-            st.compLetter = cn.Substring(0, 1); st.compName = cn; st.compound = c.compound; st.wear = c.wear;
+            string cn = RaceCar.CompoundNames[Mathf.Clamp(c.compound, 0, 4)];
+            st.compLetter = cn.Substring(0, 1); st.compName = c.compound == 3 ? "Inter" : cn; st.compound = c.compound; st.wear = c.wear;
+            { var wx = s.weather; st.weather = wx != null && wx.on; if (st.weather) { st.wxRoad = RLWeather.Road(wx.meanLine); st.wxNext = wx.Forecast(); st.wxWater = wx.meanLine; st.wxRain = wx.meanRain; st.wxSoon = wx.rainIn > 0 && wx.rainIn < 300f; } }
             st.tyreSub = off == 4 ? "All four off the track" : off > 0 ? off + " off the track" : c.wear > 0.75f ? "Worn out: pit soon" : Mathf.RoundToInt(c.wear * 100) + "% worn";
             // gear, speed, revs, pedals
             st.rpm = c.rpm; st.throttle = c.throttle; st.brake = c.brake;

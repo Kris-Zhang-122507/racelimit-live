@@ -1,6 +1,7 @@
 // Runs the game's particles (RLPuffs.cs) through a scene and writes what they'd draw, for preview.mjs (PUFFS=…):
 //   mono puffs.exe <track.json> <out.json> <scene> <sample> <m left> <camera: sample@left> <height> <back> <ahead> <look left> <look height>
-// scenes: lock (fronts locked from 300 km/h), spin, gravel, grass, sparks, crash, start
+// (spray: rain, with WATER=0..1 and more cars as ALSO="metres ahead@m left;…"; V=m/s)
+// scenes: spray, lock (fronts locked from 300 km/h), spin, gravel, grass, sparks, crash, start
 using System; using System.Collections.Generic; using System.Globalization; using System.IO; using System.Linq; using System.Text; using UnityEngine; using RaceLimit;
 static class Program
 {
@@ -10,8 +11,8 @@ static class Program
     static void Main(string[] a)
     {
         string J = File.ReadAllText(a[0]); X = Arr(J, "x"); Y = Arr(J, "y"); Z = Arr(J, "z"); N = X.Length; Func<int, float> F = (k) => float.Parse(a[k], CultureInfo.InvariantCulture); string sc = a[2]; float s1 = F(3), lat = F(4);
-        var P = new RLPuffs(1700) { wind = new Vector3(0.9f, 0, 0.5f) }; float dt = 1f / 100f, T = sc == "crash" ? 0.5f : 2.6f, acc = 0, v1 = 0, v0 = 0; int most = 0;
-        if (sc == "lock") { v0 = 70; acc = -17; } else if (sc == "spin") { v0 = 34; acc = -9; } else if (sc == "gravel") { v0 = 46; acc = -10; } else if (sc == "grass") { v0 = 62; acc = -3; } else if (sc == "sparks") v0 = 88; else if (sc == "crash") { v0 = 30; acc = -8; } else if (sc == "start") { v0 = 0; acc = 9; }
+        var P = new RLPuffs(2800) { wind = new Vector3(0.9f, 0, 0.5f) }; float dt = 1f / 100f, T = sc == "crash" ? 0.5f : 2.6f, acc = 0, v1 = 0, v0 = 0; int most = 0;
+        if (sc == "lock") { v0 = 70; acc = -17; } else if (sc == "spin") { v0 = 34; acc = -9; } else if (sc == "gravel") { v0 = 46; acc = -10; } else if (sc == "grass") { v0 = 62; acc = -3; } else if (sc == "sparks") v0 = 88; else if (sc == "crash") { v0 = 30; acc = -8; } else if (sc == "spray") v0 = float.Parse(Environment.GetEnvironmentVariable("V") ?? "65", CultureInfo.InvariantCulture); else if (sc == "start") { v0 = 0; acc = 9; }
         // (so that it ends at s1)
         float dist = v0 * T + 0.5f * acc * T * T; var last = new Vector3[4]; Vector3 cv = Vector3.zero; var clock = System.Diagnostics.Stopwatch.StartNew(); double draw = 0; var R = new System.Random(3);
         var cs = a[5].Split('@'); Vector3 cp, cf, cl; At(float.Parse(cs[0], CultureInfo.InvariantCulture), float.Parse(cs[1], CultureInfo.InvariantCulture), out cp, out cf, out cl); int ci = W((int)float.Parse(cs[0])); cp = cp - cf * F(7) + Vector3.up * F(6); Vector3 look = new Vector3(X[ci], Y[ci], Z[ci]) + cl * F(9) + cf * F(8) + Vector3.up * F(10), ah = look - cp; ah = ah * (1f / ah.magnitude); Vector3 rt = Vector3.Cross(Vector3.up, ah); rt = rt * (1f / rt.magnitude); Vector3 up = Vector3.Cross(ah, rt); bool follow = Environment.GetEnvironmentVariable("FOLLOW") != null;
@@ -24,6 +25,7 @@ static class Program
                 if (sc == "lock" && k < 2) P.Smoke(k, last[k], w, vel, 1f); if (sc == "spin") P.Smoke(k, last[k], w, vel, 0.9f); if (sc == "start" && k > 1 && v < 24) P.Smoke(k, last[k], w, vel, 0.55f * (1 - v / 30));
                 if (sc == "gravel") P.Dust(k, last[k], w, vel, SurfaceKind.Gravel, false, 0.3f, Lin(RLPuffs.Gravel)); if (sc == "grass") P.Dust(k, last[k], w, vel, k % 2 == 0 ? SurfaceKind.Grass : SurfaceKind.Track, false, 0.2f, Lin(RLPuffs.Earth)); last[k] = w;
             }
+            if (sc == "spray") foreach (var o9 in ("0@" + lat.ToString(CultureInfo.InvariantCulture) + ";" + (Environment.GetEnvironmentVariable("ALSO") ?? "")).Split(';').Where(x => x != "").Select((x, n) => new { n, d = x.Split('@').Select(y => float.Parse(y, CultureInfo.InvariantCulture)).ToArray() })) { Vector3 p2, f2, l2; At(s + o9.d[0], o9.d[1], out p2, out f2, out l2); P.Spray(o9.n, p2 - f2 * 1.9f, f2 * -1f, l2 * -1f, f2 * v, float.Parse(Environment.GetEnvironmentVariable("WATER") ?? "0.6", CultureInfo.InvariantCulture), dt); }
             if (sc == "sparks" && (t % 0.5f) > 0.12f) P.Sparks(p - f * 1.1f + Vector3.up * 0.03f, vel, Vector3.zero, 0.22f, R.Next(0, 16), p.y);
             if (sc == "crash" && t == 0) { P.Shards(p + f * 2.2f + l * 0.8f + Vector3.up * 0.3f, vel, l * -1f, 17, Lin(new Color(0.96f, 0.65f, 0.14f)), Lin(new Color(0.09f, 0.09f, 0.11f)), p.y); } if (sc == "crash" && t < 0.5f) P.Sparks(p + l * 0.95f + f * 1.6f + Vector3.up * 0.35f, vel, l * -1f, 0.1f, 14, p.y);
             P.Step(dt); var d0 = clock.Elapsed.TotalMilliseconds; P.Draw(cp, rt, up, ah, cv, Vector3.up, Color.white, Color.white); draw += clock.Elapsed.TotalMilliseconds - d0; most = Math.Max(most, P.n); v1 = v;

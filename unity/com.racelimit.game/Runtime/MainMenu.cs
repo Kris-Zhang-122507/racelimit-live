@@ -157,7 +157,7 @@ namespace RaceLimit
         void Weekend(float W, float H)
         {
             bool race = RaceSettings.Session == 3; var e = Picked; Backdrop(W, H, Photo(e), 0.12f); p.Shade(new Rect(0, 0, W * 0.8f, H), new Color(0, 0, 0, 0.5f), 0);
-            float y = Header(W, H, race ? "Race" : RaceSettings.Session == 2 ? "Time trial" : "Practice", true), w = Mathf.Clamp(W * 0.42f, 470, 640), top = y; int c, n = race ? 13 : 5;
+            float y = Header(W, H, race ? "Race" : RaceSettings.Session == 2 ? "Time trial" : "Practice", true), w = Mathf.Clamp(W * 0.42f, 470, 640), top = y; int c, n = race ? 14 : 6;
             float rh = MenuUi.RowH = Mathf.Clamp((H - MenuUi.HintH - 20 - y) / n, 32, 46); p.Fill(new Rect(X, y, w, n * rh), MenuUi.Panel, 0);
             if (e == null) p.Text(new Rect(X + 16, y + 8, w - 32, 90), "No circuits yet. In the Unity editor, use RaceLimit > Build all circuits, or make one with RaceLimit > Track Builder and press Make it playable.", HudFont.B500, 15, MenuUi.Text, TextAnchor.UpperLeft);
             if (e == null) y += 90; else { if (MenuUi.Link(p, X, y, w, "Circuit", ShortName(e))) Go(Screen_.Tracks); y += rh; }
@@ -174,6 +174,7 @@ namespace RaceLimit
                 c = MenuUi.Row(p, X, y, w, "Damage", RaceSettings.DamageNames, RaceSettings.Damage); if (c >= 0) RaceSettings.Damage = c; y += rh;
                 c = MenuUi.Row(p, X, y, w, "Start with the clutch", OffOn, RaceSettings.ClutchStart ? 1 : 0); if (c >= 0) RaceSettings.ClutchStart = c == 1; y += rh;
             }
+            if (RaceSettings.Session == 2) MenuUi.Row(p, X, y, w, "Weather", new[] { "Always dry" }, 0); else { c = MenuUi.Row(p, X, y, w, "Weather", RLWeather.PlanNames, RaceSettings.Weather); if (c >= 0) RaceSettings.Weather = c; } y += rh;
             c = MenuUi.Row(p, X, y, w, "Assists", new[] { "Lots", "Some", "None" }, RaceSettings.Assists); if (c >= 0) RaceSettings.Assists = c; y += rh;
             c = MenuUi.Row(p, X, y, w, "Gears", new[] { "Automatic", "Manual" }, RaceSettings.AutoGears ? 0 : 1); if (c >= 0) RaceSettings.AutoGears = c == 0; y += rh;
             // the circuit on the right: its shape over its picture, its facts, and the way in

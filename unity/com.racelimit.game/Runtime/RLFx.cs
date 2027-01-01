@@ -10,12 +10,12 @@ namespace RaceLimit
     {
         static RLFx me; RLPuffs puffs; Mesh mesh; Material mat; Camera cam; RaceSession session; Vector3 camAt, camV, toSun = Vector3.up; Color sun, day, ground; bool sandy, night; Light light_; float lookAt;
         struct Last { public Vector3 at; public float t; } readonly Dictionary<int, Last> tyres = new Dictionary<int, Last>(); readonly Dictionary<AiCar, float> crashed = new Dictionary<AiCar, float>();
-        static readonly int[] Most = { 0, 700, 1700 };
+        static readonly int[] Most = { 0, 700, 1700 }, MostWet = { 0, 1100, 2800 };
 
         public static void Build(RaceSession s, TrackInfo track, bool sandy, bool night)
         {
             me = null; int lv = Mathf.Clamp(RaceSettings.Particles, 0, 2); var sh = Resources.Load<Shader>("RL_Fx/RL_Puff"); if (lv == 0 || sh == null || !sh.isSupported) return;
-            var go = new GameObject("RL_Fx"); if (track.model != null) go.layer = track.model.gameObject.layer; var f = go.AddComponent<RLFx>(); f.session = s; f.sandy = sandy; f.night = night; f.puffs = new RLPuffs(Most[lv]); f.ground = sandy ? RLPuffs.Sand : RLPuffs.Earth;
+            var go = new GameObject("RL_Fx"); if (track.model != null) go.layer = track.model.gameObject.layer; var f = go.AddComponent<RLFx>(); f.session = s; f.sandy = sandy; f.night = night; f.puffs = new RLPuffs((RaceSettings.Weather == RLWeather.DRY ? Most : MostWet)[lv]); f.ground = sandy ? RLPuffs.Sand : RLPuffs.Earth;
             const int S = 256; var px = RLPuffs.Picture(S); var c = new Color32[px.Length]; for (int i = 0; i < c.Length; i++) c[i] = new Color32(px[i], px[i], px[i], px[i]);
             var tex = new Texture2D(S, S, TextureFormat.RGBA32, true, true) { name = "RL_Puffs", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear }; tex.SetPixels32(c); tex.Apply(true);
             f.mat = new Material(sh) { name = "RL_Puff" }; f.mat.SetTexture("_MainTex", tex);
@@ -54,8 +54,16 @@ namespace RaceLimit
             if (metal && scrape > 8f) { int k = Mathf.Min(hard > 2f ? 80 : 9, Mathf.FloorToInt(scrape * (hard > 2f ? 1.4f : 0.12f) + Random.value)); if (k > 0) me.puffs.Sparks(at, along, normal, 0.08f, k, ground); }
         }
 
+        // the spray behind a car, where the road is wet
+        void Wet(int key, Transform car, Vector3 vel, float water, float fdt) { if (water > 0.04f && Near(car.position, 230f)) puffs.Spray(5000000 + key, car.position - car.forward * 1.9f, -car.forward, car.right, vel, water, fdt); }
+
         void FixedUpdate()
         {
+            var wx = session != null ? session.weather : null; if (wx != null && wx.on)
+            {
+                float fdt = Time.fixedDeltaTime; var pl = session.car; puffs.wind = new Vector3(wx.wind.x, 0, wx.wind.y) * 0.35f; if (pl != null && pl.body != null && pl.wheelsDown > 1) Wet(0, pl.transform, pl.body.linearVelocity, pl.water, fdt); int n = 1; var g = session.race != null ? session.race.logic : null;
+                foreach (var ai in AiCar.All) { n++; var c = ai != null ? ai.rc : null; if (c != null && c.v > 9f) Wet(n, ai.transform, ai.transform.forward * c.v, g != null ? g.WaterUnder(c) : 0, fdt); }
+            }
             // the others: sparks on the fast bits, and bits off the ones that crash
             foreach (var ai in AiCar.All)
             {
@@ -70,7 +78,7 @@ namespace RaceLimit
         {
             if (cam == null || !cam.isActiveAndEnabled) { cam = Camera.main; if (cam == null) return; camAt = cam.transform.position; }
             float dt = Time.deltaTime; Transform t = cam.transform; Vector3 at = t.position; if (dt > 1e-5f) { Vector3 v = (at - camAt) / dt; if (v.sqrMagnitude > 140f * 140f) v = Vector3.zero; camV = Vector3.Lerp(camV, v, 0.5f); } camAt = at;
-            if (Time.unscaledTime > lookAt) { lookAt = Time.unscaledTime + 5f; Light(); }
+            if (Time.unscaledTime > lookAt) { lookAt = Time.unscaledTime + (RLWeatherSky.Current != null ? 0.5f : 5f); Light(); }
             puffs.Step(Mathf.Min(dt, 0.05f)); var r = GetComponent<MeshRenderer>(); if (puffs.n == 0) { r.enabled = false; return; }
             puffs.Draw(at, t.right, t.up, t.forward, camV, toSun, sun, day); int n = puffs.quads; r.enabled = n > 0; if (n == 0) return; mesh.Clear();
             mesh.SetVertices(puffs.v, 0, n * 4); mesh.SetUVs(0, puffs.uv, 0, n * 4); mesh.SetColors(puffs.col, 0, n * 4); mesh.SetTriangles(puffs.tri, 0, n * 6, 0, false); mesh.bounds = new Bounds(at, Vector3.one * 2000f);

@@ -27,6 +27,19 @@ namespace RaceLimit
         int sector;
         [System.NonSerialized] public float bestTraceLap; // the lap the delta is against
         public bool timeTrial; public int era = 2026;
+        [System.NonSerialized] public RLWeather weather; // (always there; weather.on is false on a dry day)
+        void MakeWeather(string slug)
+        {
+            var d = track.data; var x = new float[track.N]; var z = new float[track.N]; for (int i = 0; i < track.N; i++) { x[i] = track.centre[i].x; z[i] = track.centre[i].z; }
+            float lap = 0; if (d != null && d.vline != null && d.vline.Length == track.N) for (int i = 0; i < track.N; i++) lap += track.length / track.N / Mathf.Max(10f, d.vline[i]); else lap = track.length / 58f;
+            bool race_ = RaceSettings.Session == 3 && RaceSettings.FromMenu; var f = GameData.Circuit(slug); float secs = race_ ? RaceSettings.LapsFor(RaceSettings.RaceLaps, f != null ? f.raceLaps : 20) * lap * 1.15f + (RaceSettings.FormationLap ? track.length / 38f + 40f : 15f) : 900f;
+            weather = new RLWeather(x, z, track.length, timeTrial ? RLWeather.DRY : RaceSettings.Weather, GameData.RainChance(slug), secs, new System.Random(System.Environment.TickCount)); weather.Roofs(RLWetRoad.Roof(track));
+        }
+        void FixedUpdate()
+        {
+            if (weather == null || !weather.on || car == null || paused) return; weather.Step(Time.fixedDeltaTime, race != null ? RaceSettings.GridSize == 0 ? 10 : 20 : 4);
+            var l = track.data.line; float off = track.Lateral(car.transform.position, idx); car.water = onPit ? weather.WaterAt(track.dist[idx], 9f) : weather.WaterAt(track.dist[idx], off - (l != null && l.Length == track.N ? l[idx] : 0));
+        }
         string BestKey { get { return RaceSettings.BestKey(track && track.data != null ? track.data.slug : "track", era, timeTrial); } }
         bool moved; // (the grid music plays until the car first moves off)
         [System.NonSerialized] public RaceDirector race; // (a race: the grid, the other cars, the order and the penalties)
@@ -53,7 +66,7 @@ namespace RaceLimit
               // the mirrors, showing what's behind (Settings → Mirrors)
               if (car.GetComponent<RLMirrors>() == null) car.gameObject.AddComponent<RLMirrors>().Setup(FindAnyObjectByType<ChaseCamera>());
               // the trees (grown here, from the circuit's list) and, on Medium and High, grass by the track
-              RLTrees.Build(track, RLLook.IsSandy(slug)); RLGrass.Build(track, RLLook.IsSandy(slug)); RLSkids.Build(track); RLFx.Build(this, track, RLLook.IsSandy(slug), night); RLFoam.Build(track); gameObject.AddComponent<RLDebug>().Setup(this); RLStart.Build(track, night); { var sky = RLSky.For(slug, night); RLLights.Build(track, night, sky != null ? sky.sun : 0); }
+              RLTrees.Build(track, RLLook.IsSandy(slug)); RLGrass.Build(track, RLLook.IsSandy(slug)); RLSkids.Build(track); RLFx.Build(this, track, RLLook.IsSandy(slug), night); RLFoam.Build(track); MakeWeather(slug); RLWeatherSky.Build(weather, track, car, slug, night); gameObject.AddComponent<RLDebug>().Setup(this); RLStart.Build(track, night); { var sky = RLSky.For(slug, night); RLLights.Build(track, night, weather.on ? 1.7f : sky != null ? sky.sun : 0); }
               if (up > 0) Debug.Log("RaceLimit: " + up + " ground pieces in the high-detail look"); }
             if (RaceSettings.Session == 3 && RaceSettings.FromMenu)
             {
@@ -76,6 +89,7 @@ namespace RaceLimit
                 Say("The clock starts at the line", 3);
                 core.Music(MusicMood.Grid);
             }
+            if (race == null && weather.on) { int best = RLWeather.Best(weather.meanLine); if (best > 2) car.FitTyres(best); }
             idx = track.Nearest(car.transform.position);
             lastAlong = track.Along(car.transform.position, idx);
             var cam = FindAnyObjectByType<ChaseCamera>(); if (cam != null) cam.eyeZ = track.data.carEyeZ;
@@ -167,10 +181,21 @@ namespace RaceLimit
                 else Say("Limiter off", 1.4f);
             }
             PitStop(p);
+            if (weather != null && weather.on && Time.time > adviseAt) { adviseAt = Time.time + 1f; Advise(); }
+        }
+        // the pit wall on the weather: rain coming, and when other tyres would be quicker (said once each time)
+        float adviseAt = 12f, wrongFor; bool saidRain; int saidBest = -1;
+        void Advise()
+        {
+            if (inStop || race != null && race.phase != RaceDirector.Phase.Racing || Time.unscaledTime < messageUntil) return; var w = weather;
+            if (w.rainIn > 30f && w.rainIn < 270f) { if (!saidRain) { saidRain = true; Say("Rain on its way: about " + Mathf.Max(1, Mathf.RoundToInt(w.rainIn / 60f)) + " min", 4f); return; } } else if (w.rainIn < 0) saidRain = false;
+            float now = (w.ahead[0] + w.ahead[2] + w.ahead[4]) / 3f; int best = RLWeather.Best(now); bool wrong = (best > 2 || car.compound > 2) && best != car.compound && !(best < 3 && car.compound < 3) && RLWeather.Grip(best, now) - RLWeather.Grip(car.compound, now) > 0.045f;
+            wrongFor = wrong ? wrongFor + 1f : 0; if (!wrong) { if (best == car.compound) saidBest = -1; return; }
+            if (wrongFor > 4f && saidBest != best) { saidBest = best; Say(best == 3 ? "It's an intermediate road now: pit for them when you can" : best == 4 ? "Too wet for these: pit for full wets" : "Dry enough for slicks: pit when you can", 4.5f); }
         }
 
         // ---- the pit stop: stop in your team's box (the painted rectangle in front of your garage) and the crew fit a
-        // new set of tyres. While they work: 1 / 2 / 3 (or left / right) picks soft, medium or hard. ----
+        // new set of tyres. While they work: 1 to 5 (or left / right) picks soft, medium, hard, intermediate or wet. ----
         [System.NonSerialized] public bool inStop; [System.NonSerialized] public float stopTime;
         float stopT, stopDur; int nextCompound; bool stopDone; bool boxHinted, newNose;
         public Vector3 MyBox(out bool has)
@@ -180,6 +205,7 @@ namespace RaceLimit
             int t = Mathf.Clamp(GameData.TeamIndex(RaceSettings.Team), 0, track.boxes.Length - 1);
             return track.boxes[t];
         }
+        string Pick(int k, string n) { return (nextCompound == k ? "[" + n.ToUpper() + "]" : n) + "  "; }
         void PitStop(Vector3 p)
         {
             bool has; Vector3 box = MyBox(out has); if (!has) return;
@@ -187,7 +213,7 @@ namespace RaceLimit
             if ((onPit || dist < 25f) && !inStop && !stopDone && dist < 40f && !boxHinted) { boxHinted = true; Say("Your box: on the " + (Vector3.Dot(box - p, car.transform.right) > 0 ? "right" : "left") + ", in front of your garage", 2.5f); }
             if (!inStop && !stopDone && dist < 3.4f && car.kmh < 6f && Mathf.Abs(p.y - box.y) < 2f) // (the box is in the working lane, beside the fast lane)
             {
-                inStop = true; stopT = 0; stopDur = 2.1f + Random.value * 0.9f; nextCompound = car.compound;
+                inStop = true; stopT = 0; stopDur = 2.1f + Random.value * 0.9f; nextCompound = car.compound; if (weather != null && weather.on) { float soon = 0; for (int i = 0; i < 6; i++) soon += weather.ahead[i] / 6f; int b = RLWeather.Best(soon); nextCompound = b > 2 ? b : nextCompound > 2 ? 1 : nextCompound; } // (what the team would fit, until you choose)
                 newNose = car.wingDamage > 0.05f || car.damage > 0.15f; if (newNose) stopDur += 5f; // (a new nose and the bodywork patched up)
                 car.body.linearVelocity = Vector3.zero; car.body.angularVelocity = Vector3.zero; car.body.isKinematic = true;
                 if (input != null) input.locked = true;
@@ -196,9 +222,9 @@ namespace RaceLimit
             {
                 stopT += Time.deltaTime;
                 int dx, dy; bool sub, back; RLKeys.Nav(out dx, out dy, out sub, out back);
-                if (RLKeys.KeyDown(KeyCode.Alpha1)) nextCompound = 0; else if (RLKeys.KeyDown(KeyCode.Alpha2)) nextCompound = 1; else if (RLKeys.KeyDown(KeyCode.Alpha3)) nextCompound = 2;
-                else if (dx != 0) nextCompound = Mathf.Clamp(nextCompound + dx, 0, 2);
-                Say("Pit stop, " + (stopDur - stopT).ToString("0.0") + " s" + (newNose ? ", new nose" : "") + ". Tyres: " + (nextCompound == 0 ? "[SOFT]" : "soft") + "  " + (nextCompound == 1 ? "[MEDIUM]" : "medium") + "  " + (nextCompound == 2 ? "[HARD]" : "hard") + "   (1 / 2 / 3)", 0.3f);
+                if (RLKeys.KeyDown(KeyCode.Alpha1)) nextCompound = 0; else if (RLKeys.KeyDown(KeyCode.Alpha2)) nextCompound = 1; else if (RLKeys.KeyDown(KeyCode.Alpha3)) nextCompound = 2; else if (RLKeys.KeyDown(KeyCode.Alpha4)) nextCompound = 3; else if (RLKeys.KeyDown(KeyCode.Alpha5)) nextCompound = 4;
+                else if (dx != 0) nextCompound = Mathf.Clamp(nextCompound + dx, 0, 4);
+                Say("Pit stop, " + (stopDur - stopT).ToString("0.0") + " s" + (newNose ? ", new nose" : "") + ". Tyres: " + Pick(0, "soft") + Pick(1, "medium") + Pick(2, "hard") + Pick(3, "inter") + Pick(4, "wet") + " (1 to 5)", 0.3f);
                 if (stopT >= stopDur)
                 {
                     inStop = false; stopDone = true; stopTime = stopDur;

@@ -77,6 +77,7 @@ namespace RaceLimit
         public bool straightMode, onPit, pitLimiter; public int dial; // (which speedometer: DialNames)
         public int abs, tc, sc; // 0 standing by, 1 working, 2 off
         public string gearMode = "AUTO", bias = "62.0% front", top = "–", overtake = "–"; public int overtakeCls; // 0 muted, 1 ready, 2 on
+        public bool weather, wxSoon; public string wxRoad = "", wxNext = ""; public float wxWater, wxRain; // (the weather: how the road is, what's coming)
         public string hint = ""; public float hintAlpha;
     }
 
@@ -87,7 +88,7 @@ namespace RaceLimit
             Purple = Hex(0xA64DE0), Yellow = Hex(0xF2C21A), Ink = Hex(0x0E0F11), Strip = new Color(0.035f, 0.04f, 0.05f, 0.94f), Hair = new Color(1, 1, 1, 0.14f),
             Deploy = Hex(0xFF8A1F), Harvest = Hex(0x4C9BFF), LedOff = new Color(1, 1, 1, 0.17f), LedG = Hex(0x3CC46E), LedR = Hex(0xF0443A), LedB = Hex(0x4A7BFF);
         public static Color Accent = Hex(0xFFA51F); // (your team's colour: MenuUi.Dress)
-        public static readonly Color[] CompCol = { Hex(0xF0443A), Hex(0xF2C21A), Hex(0xF4F2EE) };
+        public static readonly Color[] CompCol = { Hex(0xF0443A), Hex(0xF2C21A), Hex(0xF4F2EE), Hex(0x3DB54A), Hex(0x3F8CF0) };
 
         public static Color Hex(int rgb, float a = 1) { return new Color(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, a); }
 
@@ -115,7 +116,7 @@ namespace RaceLimit
             if (s.hintAlpha > 0.01f && !string.IsNullOrEmpty(s.hint))
             {
                 float o = p.Opacity; p.Opacity = s.hintAlpha;
-                float hx = 24, hy = s.race ? H - 24 - 196 - 116 : 250; // (under the lap times)
+                float hx = 24, hy = s.race ? H - 24 - 196 - 116 - (s.weather && H >= 760 ? 58 : 0) : 250; // (under the lap times)
                 p.Fill(new Rect(hx, hy, 300, 104), Strip, 0);
                 p.Text(new Rect(hx + 14, hy + 11, 276, 88), s.hint, HudFont.B500, 14, Text, TextAnchor.UpperLeft);
                 p.Opacity = o;
@@ -171,7 +172,14 @@ namespace RaceLimit
                 y += 38;
                 if (full) { p.Fill(new Rect(x, y, w, 50), Strip, 0); Row(p, x + 10, y + 1, w - 20, "Last lap", s.last); Row(p, x + 10, y + 24, w - 20, "Best lap", s.best); }
             }
-            else if (full && s.hasBattery)
+            // the weather, over the map (in a race on a low screen: under your lap times): how wet the road is, and what's coming
+            if (s.weather)
+            {
+                float wy = low ? y + (full ? 58 : 8) : my - 8 - 50, wx = low ? x : mx; p.Fill(new Rect(wx, wy, w, 50), Strip, 0); Color wc = s.wxWater > 0.45f ? CompCol[4] : s.wxWater > 0.13f ? CompCol[3] : s.wxWater > 0.03f ? Yellow : Soft;
+                T(p, wx + 10, wy + 2, w - 20, 23, "Road", 13, Soft); T(p, wx + 10, wy + 2, w - 20, 23, s.wxRoad, 14, s.wxWater > 0.03f ? wc : Text, TextAnchor.MiddleRight);
+                T(p, wx + 10, wy + 22, w - 20, 22, s.wxNext, 13, s.wxSoon || s.wxRain > 0.02f ? Text : Soft); p.Fill(new Rect(wx, wy + 47, w, 3), new Color(1, 1, 1, 0.18f), 0); if (s.wxWater > 0.01f) p.Fill(new Rect(wx, wy + 47, w * Mathf.Clamp01(s.wxWater), 3), wc, 0);
+            }
+            if (!s.race && full && s.hasBattery)
             {
                 p.Fill(new Rect(mx + w + 10, H - 24 - 46, 96, 46), Strip, 0); float kx = mx + w + 20, ky = H - 24 - 44;
                 p.Fill(new Rect(kx, ky + 9, 12, 4), Deploy, 0); T(p, kx + 18, ky, 70, 22, "Using", 12, Soft); p.Fill(new Rect(kx, ky + 29, 12, 4), Harvest, 0); T(p, kx + 18, ky + 20, 70, 22, "Charging", 12, Soft);
@@ -255,7 +263,7 @@ namespace RaceLimit
                 p.Fill(new Rect(x + 118, ay + 12, pw - 132, 6), new Color(1, 1, 1, 0.18f), 3); if (s.airLevel > 0.04f) p.Fill(new Rect(x + 118, ay + 12, Mathf.Max(6, (pw - 132) * Mathf.Clamp01(s.airLevel)), 6), ac, 3);
                 p.Opacity = o;
             }
-            float wr = Mathf.Clamp01(s.wear); Color tc = wr > 0.75f ? Bad : wr > 0.5f ? Yellow : Good; Color cc = CompCol[Mathf.Clamp(s.compound, 0, 2)]; float kx = x + 100;
+            float wr = Mathf.Clamp01(s.wear); Color tc = wr > 0.75f ? Bad : wr > 0.5f ? Yellow : Good; Color cc = CompCol[Mathf.Clamp(s.compound, 0, 4)]; float kx = x + 100;
             if (full)
             {
                 p.Picture(new Rect(x + 12, y + 8, 67, 134), "car-top", 0.9f);

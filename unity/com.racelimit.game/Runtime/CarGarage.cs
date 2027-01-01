@@ -101,8 +101,8 @@ namespace RaceLimit
         int tyresOn = -1;
         public void Tyres(int compound)
         {
-            compound = Mathf.Clamp(compound, 0, 2); if (compound == tyresOn) return; tyresOn = compound;
-            var tx = Resources.Load<Texture2D>("RL_Tyres/" + "SMH"[compound] + (era == 1998 ? "_grooved" : "")); if (tx == null) return;
+            compound = Mathf.Clamp(compound, 0, 4); if (compound == tyresOn) return; tyresOn = compound;
+            var tx = Resources.Load<Texture2D>("RL_Tyres/" + "SMHIW"[compound] + (era == 1998 && compound < 3 ? "_grooved" : "")); if (tx == null) return;
             foreach (var r in GetComponentsInChildren<Renderer>(true))
             {
                 bool any = false; foreach (var m in r.sharedMaterials) if (m != null && m.name.StartsWith("rl_tyre")) any = true;

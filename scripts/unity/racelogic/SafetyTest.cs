@@ -1,5 +1,5 @@
 // How fast the safety car goes: its lap, its speed in the slowest and the other corners, and how the field keeps up with it.
-//   mcs -langversion:7.2 -out:/tmp/sc.exe Shim.cs SafetyTest.cs ../../../unity/com.racelimit.game/Runtime/RaceLogic.cs ; mono /tmp/sc.exe <circuit>.race.txt …
+//   mcs -langversion:7.2 -out:/tmp/sc.exe Shim.cs SafetyTest.cs ../../../unity/com.racelimit.game/Runtime/{RaceLogic,RLWeather}.cs ; mono /tmp/sc.exe <circuit>.race.txt …
 using System; using System.Collections.Generic; using System.IO; using System.Linq; using RaceLimit;
 static class M { static void Main(string[] a) { foreach (var file in a) {
   var d = new Dictionary<string, float[]>(); foreach (var ln in File.ReadAllLines(file)) { var p = ln.Split(' '); d[p[0]] = p.Skip(1).Where(x => x.Length > 0).Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); }

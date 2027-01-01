@@ -28,10 +28,12 @@ namespace RaceLimit
         // ---------------- the settings ----------------
         public int laps = 5, level = 1; public bool formation = true, safetyCars = true, damage = true, damageFull = false;
         public System.Random rnd = new System.Random(1);
+        public RLWeather wx;                                                // the weather (null: a dry day)
+        public float WaterUnder(Car c) { return wx == null || !wx.on ? 0 : wx.WaterAt(c.s, c.lat - LineAt(c.s)); }
         public System.Action<string, float> say = (t, s) => { };
         public System.Action onLightsOut = () => { }, onGridReady = () => { }, onPlayerFinished = () => { };
 
-        public static readonly float[] CompGrip = { 1.035f, 1f, 0.97f }, WearPerKm = { 0.013f, 0.0085f, 0.006f };
+        public static readonly float[] CompGrip = { 1.035f, 1f, 0.97f, 1f, 1f }, WearPerKm = { 0.013f, 0.0085f, 0.006f, 0.0075f, 0.0065f }; // soft, medium, hard, intermediate, wet
         static readonly float[] LevelPace = { 0.84f, 0.90f, 0.95f, 0.995f }; // (the racing line got 6% quicker; the easier levels give half of it back)
         static readonly float[] LevelMistake = { 0.0055f, 0.0032f, 0.0018f, 0.0009f }; // per corner, per car
         public static float LevelSkill(int lv) { return LevelPace[Mathf.Clamp(lv, 0, 3)]; }
@@ -43,7 +45,7 @@ namespace RaceLimit
             public int passSide; public float passHold, tryWait; public Car passCar; public bool lunge; public int lungeAt = -1, defend, defendAt = -1; // racing: which side it's going for, and whom
             public float aggr = -1, launch = 1f, form, slipT, offWant, offRate, pair;                                    // the driver: how bold, how good a start, how the lap's going
             public bool finished, retired, recovered; public float finishTime = -1, bestLap = -1, lapStartT; public int lapsDone;
-            public float penalty;
+            public float penalty; public float nerve, read = 1f, lastStopS = -99999, thinkT; // (what its pit wall is like when it rains: how much a stop must be worth to it, in seconds, and how wet it thinks it will get)
             public int compound = 1, stops; public float wear, damage, pitAt = 0.68f;
             public bool wantPit, inPit, inBox, served, noseChange; public float pd, boxT, boxDur, pitBase, boxBlend; public int nextCompound = 1;
             public int trouble; public float troubleT, yaw, spinRate; public int wideSide = 1; // trouble: 1 wide, 2 spun, 3 crashed
@@ -101,7 +103,7 @@ namespace RaceLimit
                 var c = cars[k]; c.startPos = k; SlotPose(k, out c.slotS, out c.slotLat);
                 if (!c.isPlayer) { c.s = c.slotS; c.lat = c.slotLat; c.v = 0; }
                 c.lastTrackS = c.s; c.nextCorner = NextCornerAfter(Pos(c.s));
-                c.pitAt = 0.6f + R() * 0.16f; c.launch = 0.95f + R() * 0.07f; if (c.aggr < 0) c.aggr = R(); c.offWant = c.lat - LineAt(c.s);
+                c.pitAt = 0.6f + R() * 0.16f; c.launch = 0.95f + R() * 0.07f; c.nerve = -6f + 20f * R(); c.read = 0.72f + 0.5f * R(); c.thinkT = 3f * R(); if (c.aggr < 0) c.aggr = R(); c.offWant = c.lat - LineAt(c.s);
             }
             sc = new Car { code = "SC", team = "Safety car", isSafetyCar = true, active = false, skill = 1f };
             MedicalSetup();
@@ -112,11 +114,12 @@ namespace RaceLimit
         // the tyres to start on: softs for a short race, otherwise most on mediums
         public int StartCompound(Car c)
         {
+            if (wx != null && wx.on) { float w = 0; for (int k = 0; k < 7; k++) w += wx.ahead[k] / 7f; int b = RLWeather.Best(Mathf.Max(w, wx.meanLine)); if (b > 2) return b; }
             float km = laps * L / 1000f;
             if (km < 45f) return 0;
             return R() < 0.3f ? 0 : R() < 0.85f ? 1 : 2;
         }
-        public static float TyreGrip(int compound, float wear) { return CompGrip[Mathf.Clamp(compound, 0, 2)] * (1f - 0.11f * wear * wear); }
+        public static float TyreGrip(int compound, float wear) { return CompGrip[Mathf.Clamp(compound, 0, 4)] * (1f - 0.11f * wear * wear); }
 
         // ======================================================================================== the step
         public bool botPlayer;  // (tests: the player's car is driven like the others)
@@ -300,6 +303,8 @@ namespace RaceLimit
             bool corner = inCorner[i]; float toB = toBrake[i]; int inside = insideOf[i]; bool lap1 = c.s < L * 0.9f && raceT < 100f;
             // tyres (worn or harder: slower through the corners) and damage
             float g = TyreGrip(c.compound, c.wear); vt *= 1f + (Mathf.Sqrt(g) - 1f) * (vline[i] < 75f ? 1f : 0.35f);
+            float wet = WaterUnder(c), wg = wet > 0 || c.compound > 2 ? RLWeather.Grip(c.compound, wet) : 1f;
+            if (wg < 1f) vt *= 1f + (Mathf.Sqrt(wg) - 1f) * Mathf.Lerp(1f, 0.4f, (vline[i] - 58f) / 32f); // (rain: slower everywhere, most of all where it's twisty)
             vt *= 1f - 0.06f * c.damage;
             if (c.finished) vt = Mathf.Min(vt, 50f);                       // the lap back to the pits
             if (c.bump > 0) { c.bump -= dt; vt *= 0.9f; }
@@ -469,7 +474,7 @@ namespace RaceLimit
             if (raceT < c.launchDelay) vt = 0;
 
             // ---- the pedals ----
-            float drag = dragK * c.v * c.v * (1f - 0.28f * tow), acc = Mathf.Min(12.5f * accGrip, accP * (1f + (c.lapsDone > 0 ? 0.36f : 0.08f) * tow) / (accMass * Mathf.Max(c.v, 8f))) * (raceT < 6f ? c.launch : 1f) - drag, before = c.v;
+            float drag = dragK * c.v * c.v * (1f - 0.28f * tow), acc = Mathf.Min(12.5f * accGrip * wg, accP * (1f + (c.lapsDone > 0 ? 0.36f : 0.08f) * tow) / (accMass * Mathf.Max(c.v, 8f))) * (raceT < 6f ? c.launch : 1f) - drag, before = c.v;
             c.v = c.v < vt ? Mathf.Min(vt, c.v + acc * dt) : Mathf.Max(vt, c.v - Brakes(c.v) * dt);
             c.acc = (c.v - before) / dt;
             // ---- the wheel: along the line, easing on and off it (never a sideways jump) ----
@@ -482,7 +487,7 @@ namespace RaceLimit
             float edge = half - 0.85f; if (Mathf.Abs(c.lat) > edge && Mathf.Abs(c.lat) > Mathf.Abs(lat0)) c.lat = Mathf.MoveTowards(lat0, Mathf.Sign(c.lat) * edge, 5f * dt);
             c.latRate = Mathf.Lerp(c.latRate, (c.lat - lat0) / dt, 1f - Mathf.Exp(-dt * 14f));
             // tyre wear: by distance, a little more when pushing in the corners
-            c.wear = Mathf.Min(1f, c.wear + c.v * dt / 1000f * WearPerKm[Mathf.Clamp(c.compound, 0, 2)] * (vline[i] < 70f ? 1.2f : 0.9f));
+            c.wear = Mathf.Min(1f, c.wear + c.v * dt / 1000f * WearPerKm[Mathf.Clamp(c.compound, 0, 4)] * (vline[i] < 70f ? 1.2f : 0.9f) * (wx != null && wx.on ? RLWeather.Wear(c.compound, wet) : 1f));
             // into the pit lane
             if (c.wantPit && hasPit && Crossed(pos0, Pos(c.s), pitEntryS)) { c.inPit = true; c.pd = 0; c.pitBase = c.s; c.wantPit = false; c.served = false; c.passSide = 0; c.passCar = null; }
         }
@@ -508,11 +513,27 @@ namespace RaceLimit
             float left = laps * L - c.s, leftKm = left / 1000f;
             if (left < L * 0.85f) return;                                   // (not on the last lap)
             bool slow = control == Control.SafetyCar || control == Control.Vsc;
+            if (wx != null && wx.on && Rain(c, left, slow)) return;
             bool go = c.wear > c.pitAt || c.damage > 0.4f || slow && c.wear > 0.3f && left > laps * L * 0.15f;
             if (!go) return;
             // the softest tyre that lasts to the end, else the hardest (and another stop later)
             int pick = 2; for (int k = 0; k < 3; k++) if (leftKm * WearPerKm[k] < 0.74f) { pick = k; break; }
+            if (wx != null && wx.on) { float w = 0; for (int k = 0; k < 8; k++) w += wx.ahead[k] / 8f; int b = RLWeather.Best(w); if (b > 2) pick = b; }
             c.nextCompound = pick; c.noseChange = c.damage > 0.25f; c.wantPit = true;
+        }
+        // rain coming, going or already here: is it worth stopping for other tyres? What the next few laps would cost on these
+        // and on the others, against what a stop costs. Some teams jump early, some hang on (nerve).
+        float lapSecs, stopSecs;
+        float Cost(int tyre, float secs, float read) { float sum = 0; int n = Mathf.Clamp(Mathf.RoundToInt(secs / 20f), 1, wx.ahead.Length); for (int k = 0; k < n; k++) sum += 20f * (1f / (1f + (Mathf.Sqrt(RLWeather.Grip(tyre, k == 0 ? wx.ahead[0] : wx.ahead[k] * read)) - 1f) * 0.75f) - 1f); return sum; }
+        bool Rain(Car c, float left, bool slow)
+        {
+            if (raceT < c.thinkT || c.s - c.lastStopS < L * 0.8f) return false; c.thinkT = raceT + 2f + R();
+            if (lapSecs <= 0) { for (int i = 0; i < N; i++) lapSecs += L / N / Mathf.Max(10f, vline[i] * cf); stopSecs = 2.6f + Mathf.Max(6f, pitLen / 22f - pitSpan / 62f); }
+            float secs = Mathf.Min(left / L * lapSecs * 1.1f, 420f), stay = Cost(c.compound, secs, c.read); int best = c.compound; float least = stay;
+            for (int k = 0; k <= RLWeather.FULLWET; k++) { if (k == 0 || k == 2) continue; if ((k < 3) == (c.compound < 3) && k < 3) continue; float q = Cost(k, secs, c.read); if (q < least) { least = q; best = k; } }
+            if (best == c.compound || stay - least < (slow ? stopSecs * 0.5f : stopSecs) + c.nerve) return false;
+            if (best < 3) { best = 2; for (int k = 0; k < 3; k++) if (left / 1000f * WearPerKm[k] < 0.74f) { best = k; break; } }
+            c.nextCompound = best; c.noseChange = c.damage > 0.25f; c.wantPit = true; return true;
         }
 
         // ---- the pit lane: the limiter, the box, the crew, back out ----
@@ -531,7 +552,7 @@ namespace RaceLimit
             if (c.inBox)
             {
                 c.v = 0; c.acc = 0; c.boxT += dt; c.boxBlend = 1;
-                if (c.boxT >= c.boxDur) { c.inBox = false; c.served = true; c.compound = c.nextCompound; c.wear = 0; if (c.noseChange) c.damage = 0; c.noseChange = false; c.stops++; }
+                if (c.boxT >= c.boxDur) { c.inBox = false; c.served = true; c.compound = c.nextCompound; c.wear = 0; c.lastStopS = c.s; if (c.noseChange) c.damage = 0; c.noseChange = false; c.stops++; }
                 return;
             }
             foreach (var o in cars) if (o != c && o.inPit && !o.inBox) { float gp = o.pd - c.pd; if (gp > 0 && gp < 14f) vt = Mathf.Min(vt, Mathf.Max(0, o.v + (gp - 8f) * 0.8f)); }
@@ -547,6 +568,8 @@ namespace RaceLimit
         }
         static float Smooth(float a, float b, float x) { float t = Mathf.Clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); }
 
+        // (rain: more slips, and a lot more on the wrong tyres)
+        float Slippery(Car c) { if (wx == null || !wx.on) return 1f; float w = WaterUnder(c); if (w < 0.02f) return 1f; return 1f + 0.9f * w + 9f * Mathf.Max(0, RLWeather.Grip(RLWeather.Best(w), w) - RLWeather.Grip(c.compound, w)); }
         // ---- mistakes: a chance at each corner, more on worn tyres, with damage, on the first lap ----
         void Mistakes(Car c, int i, float now)
         {
@@ -558,7 +581,7 @@ namespace RaceLimit
             c.form = Mathf.Clamp(c.form * 0.8f + (R() - 0.5f) * 0.007f, -0.008f, 0.008f); // (no two laps the same)
             // someone filling the mirrors: more slips
             bool pressed = false; foreach (var o in cars) if (o != c && !o.inPit && !o.retired) { float gp = Wrapped(c.s - o.s); if (gp > 0 && gp < 16f) pressed = true; }
-            float p = LevelMistake[Mathf.Clamp(level, 0, 3)] * (1f + 1.5f * c.wear * c.wear) * (1f + c.damage) * (c.lapsDone < 1 ? 1.4f : 1f) * (pressed ? 1.5f : 1f) * (YellowAt(c.s) > 0 || control != Control.Green ? 0.4f : 1f);
+            float p = LevelMistake[Mathf.Clamp(level, 0, 3)] * (1f + 1.5f * c.wear * c.wear) * (1f + c.damage) * (c.lapsDone < 1 ? 1.4f : 1f) * (pressed ? 1.5f : 1f) * Slippery(c) * (YellowAt(c.s) > 0 || control != Control.Green ? 0.4f : 1f);
             if (R() >= p * 1.6f) return;
             float r = R();
             c.wideSide = Mathf.Abs(line[i]) > 0.8f ? (line[i] > 0 ? -1 : 1) : R() < 0.5f ? -1 : 1;

@@ -1,5 +1,5 @@
 // The player doing the things real players do, against RaceLogic: checks the other cars react sensibly.
-//   mcs -langversion:7.2 -out:/tmp/pt.exe Shim.cs PlayerTest.cs ../../../unity/com.racelimit.game/Runtime/RaceLogic.cs && mono /tmp/pt.exe /tmp/spa.race.txt
+//   mcs -langversion:7.2 -out:/tmp/pt.exe Shim.cs PlayerTest.cs ../../../unity/com.racelimit.game/Runtime/{RaceLogic,RLWeather}.cs && mono /tmp/pt.exe /tmp/spa.race.txt
 //  1 formation lap: pass two cars, then ease off: they must come back past; nobody rolls backwards
 //  2 formation lap: stop on the track: the cars behind must go round
 //  3 under the safety car: pass a car, then ease off: it must come back past, and no penalty

@@ -35,7 +35,7 @@ namespace RaceLimit
 
         static Color32 C(int rgb) { return new Color32((byte)(rgb >> 16), (byte)(rgb >> 8 & 255), (byte)(rgb & 255), 255); }
         static readonly Color32 White = C(0xFFFFFF), Black = C(0), Grey = C(0xA9ACB2), Green = C(0x12B34B), Red = C(0xE0262B), Yellow = C(0xF0C419), Blue = C(0x2F6BFF), Orange = C(0xF07A12), Dark = C(0x26282C), Off = C(0x1B1C1F);
-        static readonly Color32[] Comp = { C(0xF0443A), C(0xF2C21A), C(0xF4F2EE) }; static readonly string[] CompName = { "SOFT", "MED", "HARD" };
+        static readonly Color32[] Comp = { C(0xF0443A), C(0xF2C21A), C(0xF4F2EE), C(0x3DB54A), C(0x3F8CF0) }; static readonly string[] CompName = { "SOFT", "MED", "HARD", "INTER", "WET" };
 
         void Dot(int x, int y, Color32 c, int a)
         {
@@ -91,7 +91,7 @@ namespace RaceLimit
             }
             // along the bottom: the pit lane, or the tyres, the brake bias and the wings
             if (lane) { Box(0, 356, UW, 92, lc); Text(d.limiter ? "PIT LIMITER 80" : "PIT LANE", UW / 2, 402, 76, lt, 1); return; }
-            int cp = Mathf.Clamp(d.compound, 0, 2); int left = Mathf.RoundToInt(100 * (1 - Mathf.Clamp01(d.wear)));
+            int cp = Mathf.Clamp(d.compound, 0, 4); int left = Mathf.RoundToInt(100 * (1 - Mathf.Clamp01(d.wear)));
             Box(6, 356, 290, 88, Comp[cp]); Text(CompName[cp], 26, 400, 46, Black, 0); Text(left + "%", 280, 400, 60, Black, 2);
             Box(302, 356, 260, 88, Dark); Text("BIAS", 320, 400, 34, Grey, 0); Text(d.bias.ToString("0.0"), 546, 400, 60, White, 2);
             Box(568, 356, 194, 88, d.wingsOpen ? Blue : Dark); Text(d.wingsOpen ? "OPEN" : "WINGS", 665, 400, 46, d.wingsOpen ? White : Grey, 1);

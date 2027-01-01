@@ -38,7 +38,7 @@ namespace RaceLimit
                 formation = RaceSettings.FormationLap, safetyCars = RaceSettings.SafetyCar, damage = RaceSettings.Damage > 0, damageFull = RaceSettings.Damage == 2, rnd = new System.Random(System.Environment.TickCount),
             };
             g.LEN = CarShape.Length(era) + 0.15f; g.WIDE = CarShape.Width(era) + 0.4f;
-            BuildLine(g);
+            BuildLine(g); g.wx = session.weather;
             g.wallL = d.wallL != null && d.wallL.Length == N ? d.wallL : Fill(N, d.half + 8f); g.wallR = d.wallR != null && d.wallR.Length == N ? d.wallR : Fill(N, d.half + 8f);
             // how this era's car compares with the 2026 one the line's speeds were worked out for
             g.cf = Mathf.Sqrt(e.grip * (0.4f + 0.6f * e.downforce * 800f / e.mass));
@@ -96,7 +96,7 @@ namespace RaceLimit
             var scGo = new GameObject("Safety car"); sc = scGo.AddComponent<AiCar>(); sc.SetupSafetyCar(Resources.Load<GameObject>("RL_SafetyCar"), player.gameObject.layer); sc.rc = g.sc; sc.Sound(loop, loopRpm * 0.7f, player.gearTops, player.rpmShown * 0.55f); scGo.SetActive(false);
             // the medical car: behind the last row, before the race and at its start
             var mcGo = new GameObject("Medical car"); mc = mcGo.AddComponent<AiCar>(); mc.SetupSafetyCar(Resources.Load<GameObject>("RL_MedicalCar"), player.gameObject.layer, true); mc.rc = g.mc; mc.Sound(loop, loopRpm * 0.7f, player.gearTops, player.rpmShown * 0.5f); mcGo.SetActive(g.mc.active); if (g.mc.active) mc.Place(track, 0);
-            session.Say(g.laps + " laps. You start P" + (playerSlot + 1) + " of " + total + " on " + RaceCar.CompoundNames[player.compound].ToLower() + "s", 4f);
+            session.Say(g.laps + " laps. You start P" + (playerSlot + 1) + " of " + total + " on " + RaceCar.CompoundNames[player.compound].ToLower() + "s" + (g.wx != null && g.wx.on ? ". " + g.wx.Forecast() : ""), 4f);
             if (RaceSettings.ClutchStart) clutchMsgT = 0;
         }
 
@@ -366,7 +366,7 @@ namespace RaceLimit
                 HudLayout.Num(p, new Rect(x, ry, 28, rh - 1), (first + k + 1).ToString(), 17, sub, TextAnchor.MiddleRight);
                 p.Fill(new Rect(x + 37, ry + 4, 5, rh - 9), you ? GameData.Team(RaceSettings.Team).body : GameData.Team(r.team).body, 0);
                 p.Text(new Rect(x + 51, ry, 60, rh - 1), r.code, HudFont.BC700, 19, ink, TextAnchor.MiddleLeft);
-                int cp = Mathf.Clamp(r.compound, 0, 2); HudLayout.Ring(p, x + 112, ry + 4, rh - 8, HudLayout.CompCol[cp], "SMH".Substring(cp, 1));
+                int cp = Mathf.Clamp(r.compound, 0, 4); HudLayout.Ring(p, x + 112, ry + 4, rh - 8, HudLayout.CompCol[cp], "SMHIW".Substring(cp, 1));
                 string gtx;
                 if (r.retired) gtx = "Out";
                 else if (r.inPit) gtx = "Pit";

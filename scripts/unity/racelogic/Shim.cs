@@ -16,6 +16,8 @@ namespace UnityEngine
         public static float Lerp(float a, float b, float t) { return a + (b - a) * Clamp01(t); }
         public static float MoveTowards(float a, float b, float d) { return Math.Abs(b - a) <= d ? b : a + Math.Sign(b - a) * d; }
         public static float Round(float a) { return (float)Math.Round(a); } public static int RoundToInt(float a) { return (int)Math.Round(a); }
+        public static float Pow(float a, float b) { return (float)Math.Pow(a, b); }
         public static float Floor(float a) { return (float)Math.Floor(a); } public static int FloorToInt(float a) { return (int)Math.Floor(a); }
     }
+    public struct Vector2 { public float x, y; public Vector2(float a, float b) { x = a; y = b; } public static Vector2 operator +(Vector2 a, Vector2 b) { return new Vector2(a.x + b.x, a.y + b.y); } public static Vector2 operator -(Vector2 a, Vector2 b) { return new Vector2(a.x - b.x, a.y - b.y); } public static Vector2 operator *(Vector2 a, float k) { return new Vector2(a.x * k, a.y * k); } public float magnitude { get { return (float)Math.Sqrt(x * x + y * y); } } }
 }

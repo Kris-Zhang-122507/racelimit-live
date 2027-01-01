@@ -38,6 +38,18 @@ public static class Program
 
     public static void Main()
     {
+        // (WET=1: each tyre on roads from dry to soaked: 0-200, 250 to 80 on the brakes, and the most it corners at)
+        if (Environment.GetEnvironmentVariable("WET") != null)
+        {
+            foreach (int ty in new[] { 1, 3, 4 }) foreach (float w in new[] { 0f, 0.1f, 0.3f, 0.5f, 0.8f })
+            {
+                Make(); car.FitTyres(ty); car.water = w; car.abs = car.tractionControl = true; car.autoGears = true; Step(1f); float tz = T, w200 = -1; inp.throttle = 1; Step(30f, (t) => { if (w200 < 0 && Kmh > 200) w200 = t - tz; return Kmh > 250; }); float w250 = T - tz;
+                inp.throttle = 0; inp.brake = 1; float z0 = rb.position.z; Step(12f, (t) => Kmh < 80); float stop = rb.position.z - z0; inp.brake = 0;
+                float most = 0, slide = 0; Make(); car.FitTyres(ty); car.water = w; car.abs = car.tractionControl = true; Step(0.5f); inp.throttle = 1; Step(20f, (t) => Kmh > 170); inp.steer = 1f; Step(4f, (t) => { inp.throttle = Kmh < 160 ? 1f : 0.3f; most = Math.Max(most, Math.Abs(car.lateralG)); slide = Math.Max(slide, Math.Abs(Vector3.Dot(rb.linearVelocity, car.transform.right)) / Math.Max(5f, rb.linearVelocity.magnitude)); return false; });
+                Console.WriteLine("{0,-12} water {1:0.0}: 0-200 {2:0.0} s, 250-80 in {3:0} m, corner {4:0.0} g at {5:0} km/h, sideways {6:0.00}", RaceCar.CompoundNames[ty], w, w200, stop, most, Kmh, slide);
+            }
+            return;
+        }
         // 1. settle at rest
         Make(); Step(3f); Console.WriteLine("REST     " + State());
         // 2. full throttle

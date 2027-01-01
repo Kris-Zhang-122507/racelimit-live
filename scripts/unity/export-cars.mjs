@@ -46,6 +46,7 @@ for (const era of ERAS) {
     { // the tyres of each compound (grooved for 1998)
       const kit = await import((await (await fetch("car.js")).text()).match(/"(\.\/car-kit\.js[^"]*)"/)[1]);
       if (wantLiveries) for (const [k, col, name] of [["S", "#E8002D", "SOFT"], ["M", "#FFD23F", "MEDIUM"], ["H", "#F2F2F2", "HARD"]]) for (const gr of [false, true]) tyres[k + (gr ? "_grooved" : "")] = flipped(kit.tyreMap(col, name, gr).image);
+      if (wantLiveries) for (const [k, col, name, cut] of [["I", "#3DB54A", "INTER", "inter"], ["W", "#2F80E0", "WET", "wet"]]) tyres[k] = flipped(kit.tyreMap(col, name, cut).image);
     }
     if (wantLiveries) {
       const src = [...document.querySelectorAll("script")].map((s) => s.textContent).join("") + (await (await fetch("main.js")).text());

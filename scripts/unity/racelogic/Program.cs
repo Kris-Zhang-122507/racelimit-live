@@ -2,7 +2,7 @@
 // with the player's car driven like the others, and checks what happens: the formation lap ends with everyone in
 // their slot, nobody gets stuck, the pit stops happen, nobody passes under the safety car, the race finishes.
 //   python3 prep.py spa-francorchamps > /tmp/spa.race.txt
-//   mcs -langversion:7.2 -out:/tmp/race.exe Shim.cs Program.cs ../../../unity/com.racelimit.game/Runtime/RaceLogic.cs && mono /tmp/race.exe /tmp/spa.race.txt [laps] [level] [seed] [sc-at-lap] [grid]
+//   mcs -langversion:7.2 -out:/tmp/race.exe Shim.cs Program.cs ../../../unity/com.racelimit.game/Runtime/{RaceLogic,RLWeather}.cs && mono /tmp/race.exe /tmp/spa.race.txt [laps] [level] [seed] [sc-at-lap] [grid]
 using System; using System.Collections.Generic; using System.IO; using System.Linq;
 using RaceLimit;
 
@@ -65,7 +65,7 @@ static class Program
         foreach (var l in log) Console.WriteLine(l);
         Console.WriteLine("\nformation lap {0:0} s · race {1:0.0} min · stops {2} · mistakes {3} · passes under SC {4} · longest unexpected stop {5:0.0} s", formEnd, g.raceT / 60, g.cars.Sum(c => c.stops), mistakes, scPasses, stuckWorst);
         int pos = 1;
-        foreach (var c in g.order) Console.WriteLine("{0,2} {1} {2,9} best {3,6:0.000} stops {4} tyre {5} wear {6:0.00} dmg {7:0.00}{8}", pos++, c.code, c.retired ? "DNF" : c.finished ? Fmt(g.EstimatedTime(c)) : "running", c.bestLap, c.stops, "SMH"[c.compound], c.wear, c.damage, c.penalty > 0 ? " +" + c.penalty + "s" : "");
+        foreach (var c in g.order) Console.WriteLine("{0,2} {1} {2,9} best {3,6:0.000} stops {4} tyre {5} wear {6:0.00} dmg {7:0.00}{8}", pos++, c.code, c.retired ? "DNF" : c.finished ? Fmt(g.EstimatedTime(c)) : "running", c.bestLap, c.stops, "SMHIW"[c.compound], c.wear, c.damage, c.penalty > 0 ? " +" + c.penalty + "s" : "");
         return scPasses > 0 || stuckWorst > 20f ? 1 : 0;
     }
     static string Fmt(float t) { int m = (int)(t / 60); return m + ":" + (t - m * 60).ToString("00.000"); }

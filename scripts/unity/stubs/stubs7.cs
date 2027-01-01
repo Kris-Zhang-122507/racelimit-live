@@ -36,5 +36,5 @@ namespace UnityEngine
     public enum FindObjectsSortMode { None }
     public struct RefreshRate { public double value { get { return 60; } } } public struct Resolution { public int width, height; public RefreshRate refreshRateRatio; }
     public static class ScreenCapture { public static void CaptureScreenshot(string f) { } }
-    public static class SystemInfo { public static string operatingSystem, processorType, graphicsDeviceName, graphicsDeviceType; public static int processorCount, graphicsMemorySize, systemMemorySize; }
+    public static class SystemInfo { public static bool SupportsRenderTextureFormat(RenderTextureFormat f) { return true; } public static string operatingSystem, processorType, graphicsDeviceName, graphicsDeviceType; public static int processorCount, graphicsMemorySize, systemMemorySize; }
 }

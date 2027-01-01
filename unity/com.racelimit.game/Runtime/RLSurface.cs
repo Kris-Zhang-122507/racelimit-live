@@ -26,6 +26,19 @@ namespace RaceLimit
             return 1f;
         }
 
+        // what's left of that in the wet, besides what the water does to the tyre: paint and kerbs get slippery, grass more so
+        public static float WhenWet(SurfaceKind k, float water)
+        {
+            float w = Mathf.Clamp01(water * 2f);
+            switch (k)
+            {
+                case SurfaceKind.Line: case SurfaceKind.Kerb: return 1f - 0.16f * w;
+                case SurfaceKind.Runoff: case SurfaceKind.Escape: return 1f - 0.06f * w;
+                case SurfaceKind.Grass: case SurfaceKind.Terrain: return 1f - 0.25f * w;
+            }
+            return 1f;
+        }
+
         // drag in g at speed u (m/s)
         public static float Drag(SurfaceKind k, float u)
         {

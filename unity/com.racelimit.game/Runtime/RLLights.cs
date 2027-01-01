@@ -73,7 +73,7 @@ namespace RaceLimit
             float d = cam.nearClipPlane * 4f + 0.5f, h = d * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad), w = h * cam.aspect; Vector2 s = new Vector2(vp.x * 2 - 1, vp.y * 2 - 1); Vector3 R = cam.transform.right, U = cam.transform.up, mid = cp + cam.transform.forward * d;
             for (int i = 0; i < GHOSTS.Length; i++)
             {
-                var g = GHOSTS[i]; int q = i * 4; float k = g.at > 0 ? 1 - g.at : 1, r = g.size * h * (g.kind == 1 ? 1.15f : 1f), a = seen * (g.at > 0 || g.kind == 1 ? tv : Mathf.Lerp(0.7f, 1f, tv));
+                var g = GHOSTS[i]; int q = i * 4; float k = g.at > 0 ? 1 - g.at : 1, r = g.size * h * (g.kind == 1 ? 1.15f : 1f), a = seen * RLWeatherSky.Open * RLWeatherSky.Open * (g.at > 0 || g.kind == 1 ? tv : Mathf.Lerp(0.7f, 1f, tv));
                 Vector3 c = mid + R * (s.x * k * w) + U * (s.y * k * h); v[q] = c - R * r - U * r; v[q + 1] = c + R * r - U * r; v[q + 2] = c + R * r + U * r; v[q + 3] = c - R * r + U * r;
                 Color e = g.c * a; e.a = 1; col[q] = col[q + 1] = col[q + 2] = col[q + 3] = e;
             }

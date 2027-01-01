@@ -1,5 +1,5 @@
 // How the other cars race: whole races at a circuit, several seeds, and what a viewer would notice.
-//   mcs -langversion:7.2 -out:/tmp/craft.exe Shim.cs Craft.cs ../../../unity/com.racelimit.game/Runtime/RaceLogic.cs && mono /tmp/craft.exe /tmp/spa.race.txt [laps=6] [seeds=4] [level=1] [trace]
+//   mcs -langversion:7.2 -out:/tmp/craft.exe Shim.cs Craft.cs ../../../unity/com.racelimit.game/Runtime/{RaceLogic,RLWeather}.cs && mono /tmp/craft.exe /tmp/spa.race.txt [laps=6] [seeds=4] [level=1] [trace]
 // three wide in a corner, cars inside each other, places changed (and where), how they brake and move across the road.
 using System; using System.Collections.Generic; using System.IO; using System.Linq; using RaceLimit;
 static class Craft

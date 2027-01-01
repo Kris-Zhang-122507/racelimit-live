@@ -42,7 +42,12 @@ function tyreMap(compound, label, grooves = false) {
     // the tread: matt, greyer where it has scrubbed, streaked round the tyre
     const grd = g.createLinearGradient(0, H * 0.3, 0, H * 0.7); grd.addColorStop(0, "#1A1B1D"); grd.addColorStop(0.14, "#2B2C2E"); grd.addColorStop(0.5, "#313234"); grd.addColorStop(0.86, "#2B2C2E"); grd.addColorStop(1, "#1A1B1D"); g.fillStyle = grd; g.fillRect(0, H * 0.3, W, H * 0.4);
     for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${rnd(i) < 0.55 ? "8,8,9" : "92,92,94"},${0.05 + rnd(i + 0.3) * 0.09})`; g.fillRect(rnd(i + 0.1) * W, H * (0.3 + 0.4 * rnd(i + 0.2)), 20 + rnd(i + 0.4) * 160, 1 + rnd(i + 0.5) * 1.5); }
-    if (grooves) { g.fillStyle = "#08090A"; for (const q of [0.38, 0.46, 0.54, 0.62]) g.fillRect(0, H * q - 5, W, 10); }
+    // (rain tyres: channels cut through the tread, sweeping back from the middle; the full wet has more of them, and deeper)
+    if (typeof grooves === "string") {
+      const wet = grooves === "wet", n = wet ? 46 : 38, T0 = H * 0.3, TH = H * 0.4; g.strokeStyle = "#060607"; g.lineCap = "round"; const line = (w, ...p) => { g.lineWidth = w; g.beginPath(); p.forEach(([x, y], i) => (i ? g.lineTo(x, T0 + y * TH) : g.moveTo(x, T0 + y * TH))); g.stroke(); };
+      for (let i = -1; i <= n; i++) { const x = (i * W) / n, st = W / n; for (const m of [0, 1]) { const q = (v) => (m ? 1 - v : v), o = m ? st * 0.5 : 0; line(wet ? 13 : 9, [x + o, q(0.02)], [x + o + st * 0.9, q(0.2)], [x + o + st * 1.5, q(0.44)]); line(wet ? 8 : 5, [x + o + st * 0.5, q(0.02)], [x + o + st * 1.05, q(0.15)]); } }
+      g.fillStyle = "#060607"; for (const v of wet ? [0.27, 0.5, 0.73] : [0.33, 0.67]) g.fillRect(0, T0 + v * TH - (wet ? 7 : 4), W, wet ? 14 : 8);
+    } else if (grooves) { g.fillStyle = "#08090A"; for (const q of [0.38, 0.46, 0.54, 0.62]) g.fillRect(0, H * q - 5, W, 10); }
     for (const [v0, dir] of [[0.7, 1], [0.3, -1]]) {
       const y = (t) => H * (v0 + dir * t * 0.3); // t: 0 at the shoulder, 1 at the rim
       g.fillStyle = "rgba(255,255,255,.05)"; for (const t of [0.16, 0.9]) g.fillRect(0, y(t) - 1, W, 2); // (moulded ribs)

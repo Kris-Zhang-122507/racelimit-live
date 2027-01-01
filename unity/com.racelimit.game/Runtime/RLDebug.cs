@@ -132,6 +132,7 @@ namespace RaceLimit
             s.Add("Off the ground", F(height, "0.00") + " m", height > 0.8f ? 3 : height > 0.2f ? 2 : 0); s.Add("Going up", F(upSpeed, "0.0") + " m/s", Mathf.Abs(upSpeed) > 4 ? 2 : 0);
             s.Add("Barrier, left", F(Mathf.Max(0, track.data.wallL[i] - lat - 0.95f), "0.0") + " m"); s.Add("Barrier, right", F(Mathf.Max(0, track.data.wallR[i] + lat - 0.95f), "0.0") + " m");
             float near = 999; foreach (var o in AiCar.All) if (o != null) near = Mathf.Min(near, Vector3.Distance(o.transform.position, p)); s.Add("Nearest car", near > 900 ? "–" : F(near, "0.0") + " m"); s.Add("Damage rules", RaceSettings.DamageNames[RaceSettings.Damage]);
+            if (session != null && session.weather != null && session.weather.on) { var wx = session.weather; s.Add("Road under you", F(car.water * 100, "0") + "% wet", car.water > 0.3f ? 1 : 0); s.Add("Tyre grip in it", F(RLWeather.Grip(car.compound, car.water) * 100, "0") + "%"); if (RLWeatherSky.Current != null) s.Add("Sky", RLWeatherSky.Current.Info()); }
             s.Add("Body damage", F(car.damage * 100, "0") + "%", car.damage > 0.3f ? 3 : 0); s.Add("Front wing", F(car.wingDamage * 100, "0") + "% broken", car.wingDamage > 0.3f ? 3 : 0);
             s.head = new[] { "When", "Hit", "How hard", "Where", "Flew" }; s.at = new[] { 0f, 66f, 200f, 292f, 372f }; s.none = "No hits yet."; s.rows = Mathf.Min(6, car.hits.Count);
             for (int r = 0; r < s.rows; r++) { var h = car.hits[car.hits.Count - 1 - r]; s.cell[r, 0] = F(Time.time - h.t, "0") + " s ago"; s.cell[r, 1] = Thing(h.what, h.other); s.cell[r, 2] = F(h.dv * 3.6f, "0") + " km/h"; s.cell[r, 3] = h.front ? "Nose" : "Side, rear"; s.cell[r, 4] = F(h.high, "0.00") + " m"; }
@@ -148,7 +149,7 @@ namespace RaceLimit
             for (int r = 0; r < s.rows; r++)
             {
                 var c = g.order[a + r]; if (c == g.player) s.lit = r; s.cell[r, 0] = (a + r + 1).ToString(); s.cell[r, 1] = c.isPlayer ? "You" : c.code; s.cell[r, 2] = c == g.player ? "" : F(c.s - g.player.s, "+0;-0;0") + " m"; s.cell[r, 3] = F((c.isPlayer ? car.kmh / 3.6f : c.v) * 3.6f, "0") + " km/h";
-                s.cell[r, 4] = RaceCar.CompoundNames[Mathf.Clamp(c.compound, 0, 2)].Substring(0, 1) + ", " + F((c.isPlayer ? car.wear : c.wear) * 100, "0") + "%"; s.cell[r, 5] = Doing(c);
+                s.cell[r, 4] = RaceCar.CompoundNames[Mathf.Clamp(c.compound, 0, 4)].Substring(0, 1) + ", " + F((c.isPlayer ? car.wear : c.wear) * 100, "0") + "%"; s.cell[r, 5] = Doing(c);
             }
         }
         static string Doing(RaceLogic.Car c) { return c.retired ? "Out" : c.finished ? "Finished" : c.inBox ? "In its box" : c.inPit ? "In the pit lane" : c.trouble == 1 ? "Ran wide" : c.trouble == 2 ? "Spinning" : c.trouble == 3 ? "Crashed" : c.isPlayer ? "Driving" : c.lunge ? "Braking late" : c.passSide != 0 ? "Passing" : c.defend != 0 ? "Defending" : c.wantPit ? "Pitting next" : "Racing"; }

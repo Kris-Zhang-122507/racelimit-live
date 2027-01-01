@@ -30,14 +30,15 @@ namespace RaceLimit
         // Set up like the web game's car: at the limit it runs wide (understeers) rather than spinning. The wide rear
         // tyres have a lot more sideways grip than the fronts and don't lose it past their limit (cRear 1), and
         // traction control and ABS always leave the tyres enough grip to keep turning.
-        // the compound (0 soft, 1 medium, 2 hard) and how worn the set is (0 new … 1 finished): softs grip more and wear
+        // the compound (0 soft, 1 medium, 2 hard, 3 intermediate, 4 full wet) and how worn the set is (0 new … 1 finished): softs grip more and wear
         // quicker. Worn tyres lose up to 11 % of their grip. A pit stop fits a new set (RaceSession).
         public int compound = 1;
         [System.NonSerialized] public float wear;
-        public static readonly string[] CompoundNames = { "Soft", "Medium", "Hard" };
-        static readonly float[] CompGrip = { 1.035f, 1f, 0.97f }, CompWearPerKm = { 0.013f, 0.0085f, 0.006f };
-        public float TyreGrip { get { return CompGrip[Mathf.Clamp(compound, 0, 2)] * (1f - 0.11f * wear * wear); } }
-        public void FitTyres(int c) { compound = Mathf.Clamp(c, 0, 2); wear = 0; }
+        public static readonly string[] CompoundNames = { "Soft", "Medium", "Hard", "Intermediate", "Wet" };
+        [System.NonSerialized] public float water; // (how wet the road is under it, 0 to 1: RLWeather, from RaceSession)
+        static readonly float[] CompGrip = { 1.035f, 1f, 0.97f, 1f, 1f }, CompWearPerKm = { 0.013f, 0.0085f, 0.006f, 0.0075f, 0.0065f };
+        public float TyreGrip { get { return CompGrip[Mathf.Clamp(compound, 0, 4)] * (1f - 0.11f * wear * wear) * RLWeather.Grip(compound, water); } }
+        public void FitTyres(int c) { compound = Mathf.Clamp(c, 0, 4); wear = 0; }
         // ---- damage (Settings → race rules): hitting a barrier or another car breaks the front wing (less grip at the
         // front: the car pushes wide) and bends the car (less downforce, more drag). A new nose at a pit stop mends it. ----
         [System.NonSerialized] public float wingDamage, damage; [System.NonSerialized] public int damageMode; // 0 off, 1 light (slower, never out of the race), 2 full
@@ -328,7 +329,7 @@ namespace RaceLimit
                 w.surface = surf ? surf.kind : SurfaceKind.Track; wheelSurface[k] = w.surface;
                 if (!RLSurface.OffTrack(w.surface)) offTrack = false;
                 float sens = Mathf.Clamp(1 - loadSensitivity * (fz / Mathf.Max(1, w.staticLoad) - 1), 0.8f, 1.05f), sg = sens * RLSurface.Grip(w.surface) * fz;
-                sg *= TyreGrip;
+                sg *= TyreGrip; if (water > 0) sg *= RLSurface.WhenWet(w.surface, water);
                 w.grip = (w.front ? muFront : muRearSide) * sg;   // the most sideways force this tyre can make
                 w.gripX = (w.front ? muFront : muRearDrive) * sg; // ...and along the car
                 if (w.front) dFront += w.gripX; else { dRear += w.gripX; rearLoad += fz; }
@@ -439,7 +440,7 @@ namespace RaceLimit
             { Vector3 rn = Vector3.zero; foreach (var w in wheels) if (w.grounded) rn += w.hit.normal; if (rn.sqrMagnitude > 0.5f) roadUp = rn.normalized; } // (which way is up from the road here)
             lateralG = Mathf.Lerp(lateralG, Vector3.Dot(acc, transform.right) / G, 0.1f);
             // tyre wear: by distance, more when cornering hard and when the wheels spin or lock
-            if (wheelsDown > 0 && !offTrack) wear = Mathf.Min(1f, wear + kmh / 3.6f * dt / 1000f * CompWearPerKm[Mathf.Clamp(compound, 0, 2)] * (1f + 0.25f * Mathf.Abs(lateralG) + (wheelspin || lockFront || lockRear ? 1.5f : 0f)));
+            if (wheelsDown > 0 && !offTrack) wear = Mathf.Min(1f, wear + kmh / 3.6f * dt / 1000f * CompWearPerKm[Mathf.Clamp(compound, 0, 4)] * (compound > 2 || water > 0 ? RLWeather.Wear(compound, water) : 1f) * (1f + 0.25f * Mathf.Abs(lateralG) + (wheelspin || lockFront || lockRear ? 1.5f : 0f)));
             longitudinalG = Mathf.Lerp(longitudinalG, Vector3.Dot(acc, fwd) / G, 0.1f);
         }
         Vector3 lastVel;
