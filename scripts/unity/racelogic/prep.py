@@ -15,5 +15,5 @@ if d.get("hasPit"):
     left = np.array([f[1], -f[0]]); side = 1 if (np.array([px[k] - X[j], pz[k] - Z[j]]) @ left) > 0 else -1
     boxes = [float(pdist[int(np.argmin((px - b["x"]) ** 2 + (pz - b["z"]) ** 2))]) for b in d.get("boxes", [])]
     out.update({"pit": [e * L / n, x * L / n, pdist[-1], d["pitLimitFrom"], d["pitLimitTo"], side], "boxes": boxes})
-out["x"], out["z"] = d["x"], d["z"]  # (for the weather)
+out["x"], out["z"], out["roof"], out["posts"], out["panels"] = d["x"], d["z"], d.get("roof") or [], d.get("posts") or [], d.get("panels") or []  # (for the weather)
 for k, v in out.items(): print(k, " ".join("%.3f" % float(a) for a in v))

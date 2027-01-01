@@ -71,6 +71,12 @@ namespace RaceLimit
         }
         float Adv(int size, char ch) { Glyph g; if (ch >= '0' && ch <= '9' && size < 300) ch = '0'; return font.TryGetValue(size << 16 | ch, out g) ? g.adv : 0; }
 
+        // a word on a plain ground in the middle of the picture, for boards and signs: w x h dots of it, the bottom row first
+        public Color32[] Word(string s, int w, int h, Color32 ground, Color32 ink)
+        {
+            for (int i = 0; i < px.Length; i++) px[i] = ground; Text(s, UW / 2, H / K / 2 - L, 46, ink, 1); var o = new Color32[w * h]; int x0 = (W - w) / 2, y0 = (H - h) / 2; for (int j = 0; j < h; j++) System.Array.Copy(px, (y0 + j) * W + x0, o, j * w, w); return o;
+        }
+
         public void Draw(Data d)
         {
             for (int i = 0; i < px.Length; i++) px[i] = Black;
