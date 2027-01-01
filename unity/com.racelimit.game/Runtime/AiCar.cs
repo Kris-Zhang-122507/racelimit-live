@@ -8,6 +8,9 @@ namespace RaceLimit
     // It is solid, so the player's car can hit it. The safety car is one of these too.
     public class AiCar : MonoBehaviour
     {
+        public static readonly System.Collections.Generic.List<AiCar> All = new System.Collections.Generic.List<AiCar>(); // (every one that's out there now)
+        void OnEnable() { All.Add(this); }
+        void OnDisable() { All.Remove(this); }
         public string team, code; public int number;
         [System.NonSerialized] public RaceLogic.Car rc;
         [System.NonSerialized] public Color colour = Color.white;

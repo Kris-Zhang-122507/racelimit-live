@@ -131,7 +131,7 @@ namespace RaceLimit
             s.Add("Touching", Touching() ? "Yes" : "Nothing", Touching() ? 2 : 0); s.Add("Wheels down", car.wheelsDown + " of 4", car.wheelsDown == 4 ? 0 : air ? 3 : 2);
             s.Add("Off the ground", F(height, "0.00") + " m", height > 0.8f ? 3 : height > 0.2f ? 2 : 0); s.Add("Going up", F(upSpeed, "0.0") + " m/s", Mathf.Abs(upSpeed) > 4 ? 2 : 0);
             s.Add("Barrier, left", F(Mathf.Max(0, track.data.wallL[i] - lat - 0.95f), "0.0") + " m"); s.Add("Barrier, right", F(Mathf.Max(0, track.data.wallR[i] + lat - 0.95f), "0.0") + " m");
-            float near = 999; if (others != null) foreach (var o in others) if (o != null) near = Mathf.Min(near, Vector3.Distance(o.transform.position, p)); s.Add("Nearest car", near > 900 ? "–" : F(near, "0.0") + " m"); s.Add("Damage rules", RaceSettings.DamageNames[RaceSettings.Damage]);
+            float near = 999; foreach (var o in AiCar.All) if (o != null) near = Mathf.Min(near, Vector3.Distance(o.transform.position, p)); s.Add("Nearest car", near > 900 ? "–" : F(near, "0.0") + " m"); s.Add("Damage rules", RaceSettings.DamageNames[RaceSettings.Damage]);
             s.Add("Body damage", F(car.damage * 100, "0") + "%", car.damage > 0.3f ? 3 : 0); s.Add("Front wing", F(car.wingDamage * 100, "0") + "% broken", car.wingDamage > 0.3f ? 3 : 0);
             s.head = new[] { "When", "Hit", "How hard", "Where", "Flew" }; s.at = new[] { 0f, 66f, 200f, 292f, 372f }; s.none = "No hits yet."; s.rows = Mathf.Min(6, car.hits.Count);
             for (int r = 0; r < s.rows; r++) { var h = car.hits[car.hits.Count - 1 - r]; s.cell[r, 0] = F(Time.time - h.t, "0") + " s ago"; s.cell[r, 1] = Thing(h.what, h.other); s.cell[r, 2] = F(h.dv * 3.6f, "0") + " km/h"; s.cell[r, 3] = h.front ? "Nose" : "Side, rear"; s.cell[r, 4] = F(h.high, "0.00") + " m"; }
@@ -172,7 +172,7 @@ namespace RaceLimit
         }
 
         // ---- the lines ----
-        readonly DebugDraw draw = new DebugDraw(); Mesh mesh; MeshRenderer shown; readonly List<Collider> mine = new List<Collider>(); readonly List<BoxCollider> near = new List<BoxCollider>(); BoxCollider[] walls; AiCar[] others; float lookAt;
+        readonly DebugDraw draw = new DebugDraw(); Mesh mesh; MeshRenderer shown; readonly List<Collider> mine = new List<Collider>(); readonly List<BoxCollider> near = new List<BoxCollider>(); BoxCollider[] walls; float lookAt;
         void MakeMesh()
         {
             if (shown != null) return; var sh = Resources.Load<Shader>("RL_Fx/RL_Debug"); if (sh == null || !sh.isSupported) return;
@@ -185,14 +185,14 @@ namespace RaceLimit
             var cam = Camera.main; if (cam == null) return; Vector3 p = car.transform.position; draw.Clear(cam.transform.position);
             if (Time.unscaledTime > lookAt)
             {
-                lookAt = Time.unscaledTime + 0.25f; others = FindObjectsByType<AiCar>(FindObjectsSortMode.None); mine.Clear(); car.GetComponentsInChildren<Collider>(false, mine);
+                lookAt = Time.unscaledTime + 0.25f; mine.Clear(); car.GetComponentsInChildren<Collider>(false, mine);
                 if (walls == null || walls.Length == 0) { var w = track.transform.Find("RL_Walls"); walls = w != null ? w.GetComponentsInChildren<BoxCollider>() : new BoxCollider[0]; }
                 near.Clear(); foreach (var w in walls) if (w != null && (w.transform.position - p).sqrMagnitude < 40f * 40f) near.Add(w);
             }
             if ((mode & 2) != 0)
             {
                 foreach (var w in near) if (w != null) draw.Shape(w, DebugDraw.Wall);
-                if (others != null) foreach (var o in others) if (o != null && (o.transform.position - p).sqrMagnitude < 45f * 45f) foreach (var q in o.GetComponentsInChildren<Collider>()) draw.Shape(q, DebugDraw.Other);
+                foreach (var o in AiCar.All) if (o != null && (o.transform.position - p).sqrMagnitude < 45f * 45f) foreach (var q in o.GetComponentsInChildren<Collider>()) draw.Shape(q, DebugDraw.Other);
                 bool hit = Touching(); foreach (var q in mine) if (q != null && q.enabled) draw.Shape(q, hit ? DebugDraw.Bad : DebugDraw.Solid);
             }
             if ((mode & 1) != 0) draw.Forces(car, car.transform, car.body.linearVelocity, car.transform.TransformPoint(car.body.centerOfMass));
