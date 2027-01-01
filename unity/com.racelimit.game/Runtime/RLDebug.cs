@@ -100,7 +100,7 @@ namespace RaceLimit
         void Fill(DebugState s, int page)
         {
             s.page = page; s.Clear(); s.head = new string[0]; s.rows = 0; s.lit = -1; s.fps = Fps(avgMs) + " fps"; s.fpsCls = FpsCls(avgMs);
-            bool note = Time.unscaledTime < savedUntil; s.foot = "F3: next page"; s.footR = "F4 lines: " + RaceSettings.DebugLineNames[RaceSettings.DebugLines].ToLower(); s.foot2 = note ? saved : "F5 time: " + (speed == 0 ? "normal" : F(Speeds[speed] * 100, "0") + "% speed"); s.foot2R = note ? "" : "F6: save a report";
+            bool note = Time.unscaledTime < savedUntil; int er = RLConsole.Errors; s.foot = er > 0 ? er + (er == 1 ? " console error" : " console errors") + ", in the F6 report" : "F3: next page"; s.footR = "F4 lines: " + RaceSettings.DebugLineNames[RaceSettings.DebugLines].ToLower(); s.foot2 = note ? saved : "F5 time: " + (speed == 0 ? "normal" : F(Speeds[speed] * 100, "0") + "% speed"); s.foot2R = note ? "" : "F6: save a report";
             if (page == 1) Car(s); else if (page == 2) Collisions(s); else if (page == 3) Race(s); else Speed(s);
         }
         void Car(DebugState s)
@@ -226,7 +226,7 @@ namespace RaceLimit
                 if (s.head.Length > 0) { b.Append(string.Join(" | ", s.head) + "\n"); if (s.rows == 0) b.Append(s.none + "\n"); for (int r = 0; r < s.rows; r++) { for (int c = 0; c < s.head.Length; c++) b.Append((c > 0 ? " | " : "") + s.cell[r, c]); b.Append("\n"); } }
             }
             b.Append("\nALL HITS\n"); foreach (var h in car.hits) b.Append(F(h.t, "0.00") + " s: " + Thing(h.what, h.other) + " (" + h.what + "), speed changed by " + F(h.dv, "0.0") + " m/s, counted as " + F(h.counted, "0.0") + ", going " + F(h.speed * 3.6f, "0") + " km/h, " + (h.front ? "nose" : "side or rear") + ", went up at " + F(h.up, "0.0") + " m/s, " + F(h.high, "0.00") + " m high\n");
-            return b.ToString().Replace('−', '-');
+            return b.ToString().Replace('−', '-') + RLConsole.Text();
         }
         static string YesNo(bool v) { return v ? "on" : "off"; }
         string Csv()

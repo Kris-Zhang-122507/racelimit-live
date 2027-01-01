@@ -56,6 +56,8 @@ namespace RaceLimit
         // the debug display: 0 off, then its pages; and what it draws round the car (F3 and F4 while you drive)
         public static readonly string[] DebugNames = { "Off", "Car", "Collisions", "Race", "Frame rate" }, DebugLineNames = { "Off", "Forces", "Solid shapes", "Both" };
         public static int DebugPage { get { return Mathf.Clamp(I("debug", 0), 0, 4); } set { I_("debug", value); } }
+        public static readonly string[] ParticleNames = { "Off", "Some", "All" };
+        public static int Particles { get { return Mathf.Clamp(I("particles", 2), 0, 2); } set { I_("particles", value); } } // (smoke, dust, sparks, broken bits: RLFx)
         public static int DebugLines { get { return Mathf.Clamp(I("debugLines", 1), 0, 3); } set { I_("debugLines", value); } }
         public static bool VSync { get { return I("vsync", 1) == 1; } set { I_("vsync", value ? 1 : 0); } }
         // the resolution the 3D picture is drawn at, against the screen's (the menus and display stay sharp either way):

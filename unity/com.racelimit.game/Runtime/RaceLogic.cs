@@ -32,7 +32,7 @@ namespace RaceLimit
         public System.Action onLightsOut = () => { }, onGridReady = () => { }, onPlayerFinished = () => { };
 
         public static readonly float[] CompGrip = { 1.035f, 1f, 0.97f }, WearPerKm = { 0.013f, 0.0085f, 0.006f };
-        static readonly float[] LevelPace = { 0.88f, 0.93f, 0.965f, 0.995f };
+        static readonly float[] LevelPace = { 0.84f, 0.90f, 0.95f, 0.995f }; // (the racing line got 6% quicker; the easier levels give half of it back)
         static readonly float[] LevelMistake = { 0.0055f, 0.0032f, 0.0018f, 0.0009f }; // per corner, per car
         public static float LevelSkill(int lv) { return LevelPace[Mathf.Clamp(lv, 0, 3)]; }
 
@@ -449,7 +449,7 @@ namespace RaceLimit
                 }
             }
             // under the safety car: close up at a steady pace, no faster than the cars can safely go
-            if (sc_) vt = Mathf.Min(vt, vline[i] * cf * 0.82f);
+            if (sc_) vt = Mathf.Min(vt, vline[i] * cf * 0.9f);
             if (control == Control.Restart && !c.passedRestart && Leader() == c && Pos(c.s) < L - 320f) vt = Mathf.Min(vt, ScPace(i));
             // to the pit lane: over to its side, and down to the entry speed
             if (c.wantPit && hasPit)
@@ -707,12 +707,14 @@ namespace RaceLimit
             control = Control.Vsc; controlT = 0; scClearAt = 22f + R() * 18f; vscDelta = 0.5f; vscFast = 0;
             say("Virtual safety car: slow down and keep your delta positive", 4f);
         }
-        float ScPace(int i) { return Mathf.Min(vline[i] * cf * 0.68f, 46f); }
+        // (a fast road car driven hard: RoadPace below. It used to do 68% of a Formula 1 car's speed everywhere, and crawled through the slow
+        // corners, where a Formula 1 car has hardly any downforce and isn't much quicker)
+        float ScPace(int i) { return Mathf.Min((scV != null ? scV[i] : vline[i] * 0.72f) * Mathf.Min(1f, cf), 52f); }
         void DriveSafetyCar(float dt)
         {
             int i = IndexAt(sc.s); sc.lastTrackS = sc.s;
             float vt = ScPace(i), before = sc.v;
-            sc.v = sc.v < vt ? Mathf.Min(vt, sc.v + 7f * dt) : Mathf.Max(vt, sc.v - 12f * dt); sc.acc = (sc.v - before) / dt;
+            sc.v = sc.v < vt ? Mathf.Min(vt, sc.v + Mathf.Min(7f, 250f / Mathf.Max(8f, sc.v)) * dt) : Mathf.Max(vt, sc.v - 12f * dt); sc.acc = (sc.v - before) / dt;
             float want = Mathf.Clamp(line[i] * 0.4f, -(half - 1.5f), half - 1.5f);
             if (control == Control.ScIn && hasPit && Pos(pitEntryS - Pos(sc.s)) < 200f) want = pitSide * (half - 1.3f);
             sc.latRate = Mathf.Clamp((want - sc.lat) * 1.5f, -2.5f, 2.5f); sc.lat += sc.latRate * dt; sc.s += sc.v * dt;
@@ -726,21 +728,28 @@ namespace RaceLimit
         // car later on, it's sent to it. A fast road car: a good deal slower than the field, and it keeps out of its way.
         public enum Medical { Grid, Chasing, Pits, Parked, Leaving }
         public Medical medical = Medical.Grid; public bool medicalCar = true, medicalStopped;
-        float[] medV; float medStopT, medFrom, medPark, medSideT; int medSide; Car medFor; readonly List<Car> medSeen = new List<Car>(), road = new List<Car>();
+        float[] medV, scV; float medStopT, medFrom, medPark, medSideT; int medSide; Car medFor; readonly List<Car> medSeen = new List<Car>(), road = new List<Car>();
         void MedicalSetup()
         {
             mc = new Car { code = "MC", team = "Medical car", isSafetyCar = true, finished = true, active = medicalCar, skill = 1f };
             mc.slotS = -(8f + 8f * Mathf.Max(0, cars.Count - 1)) - 22f; mc.s = mc.lastTrackS = mc.slotS; mc.lat = mc.slotLat = 0; medical = Medical.Grid; medSeen.Clear(); medFor = null;
             for (int b = 0; b < boxPd.Length; b++) if (boxPd[b] > boxPd[mc.teamIdx]) mc.teamIdx = b;
             medPark = boxPd.Length > 0 ? Mathf.Min(limTo - 6f, boxPd[mc.teamIdx] + 28f) : limTo - 12f;
-            // how fast it can go all round: about 1.3 g in the corners, a tenth harder on the brakes, 240 km/h at the most
-            float ds = L / N; int w = Mathf.Max(1, (int)(40f / ds)); medV = new float[N];
+            medV = RoadPace(0.78f, 0.56f, 67f, 9f); // about 1.3 g in the corners, a tenth harder on the brakes, 240 km/h at the most
+            scV = RoadPace(0.9f, 0.63f, 60f, 10f);  // (the safety car: 1.6 g, on racing tyres)
+        }
+        // How fast a road car can go all round: `slow` of a Formula 1 car's speed in its slowest corners (65 km/h and less), `quick` in
+        // the fastest, where downforce makes all the difference, and braking in time for each of them.
+        float[] RoadPace(float slow, float quick, float most, float brake)
+        {
+            float ds = L / N; int w = Mathf.Max(1, (int)(40f / ds)); var V = new float[N];
             for (int i = 0; i < N; i++)
             {
                 float v = vline[i], low = v; for (int k = 1; k <= w; k++) low = Mathf.Min(low, Mathf.Min(vline[(i + k) % N], vline[(i - k + N * 2) % N]));
-                medV[i] = inCorner[i] && v < low * 1.06f ? v * Mathf.Lerp(0.78f, 0.56f, (v - 18f) / 60f) : 67f;
+                V[i] = inCorner[i] && v < low * 1.06f ? v * Mathf.Lerp(slow, quick, (v - 18f) / 60f) : most;
             }
-            for (int n = 2 * N; n >= 0; n--) { int i = n % N, j = (i + 1) % N; medV[i] = Mathf.Min(medV[i], Mathf.Sqrt(medV[j] * medV[j] + 2f * 9f * ds)); }
+            for (int n = 2 * N; n >= 0; n--) { int i = n % N, j = (i + 1) % N; V[i] = Mathf.Min(V[i], Mathf.Sqrt(V[j] * V[j] + 2f * brake * ds)); }
+            return V;
         }
         // along and across the road from here, towards a speed and a place on it
         void MedicalMove(float vt, float want, float dt)

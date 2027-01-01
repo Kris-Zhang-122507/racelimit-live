@@ -8,7 +8,7 @@
 // scaled to the official length, with a rough height profile.
 
 // Every circuit the game can build. lengthM and laps are the official figures. half = half the track
-// width (m); run = run-off before the barriers on a permanent circuit; street = walls right by the
+// width (m; was: what it was before it was put right); run = run-off before the barriers on a permanent circuit; street = walls right by the
 // track. scenery and time pick the surroundings and the light (the night races are lit).
 // names: what the corners are called (corner number → name), where they're well known.
 // runoff: what's beyond the kerbs on a permanent circuit — "mixed" (the default: gravel traps on the
@@ -21,22 +21,22 @@
 // wall (Monaco: the yellow line down to Sainte Dévote).
 export const CIRCUITS = {
   melbourne: { slug: "melbourne", name: "Albert Park", short: "Melbourne", country: "Australia", cc: "AU", lengthM: 5278, laps: 58, half: 6.2, run: 6, street: true, runoff: "gravel", scenery: "park", time: "day" },
-  shanghai: { slug: "shanghai", garageMid: 148, name: "Shanghai International Circuit", short: "Shanghai", country: "China", cc: "CN", lengthM: 5451, laps: 56, half: 7.5, run: 16, scenery: "plains", time: "day", runoff: "tarmac",
+  shanghai: { slug: "shanghai", garageMid: 148, name: "Shanghai International Circuit", short: "Shanghai", country: "China", cc: "CN", lengthM: 5451, laps: 56, half: 6.8, was: 7.5, run: 16.7, scenery: "plains", time: "day", runoff: "tarmac",
     // F1's position data has no positions in this pit lane, so it's laid out by hand: on the right, in
     // after the last corner, out before Turn 1
     pit: { side: "right", entry: -300, lane: [-230, 300], exit: [330, 400], garages: [-150, 150], limit: [-240, 300] } },
-  suzuka: { slug: "suzuka", name: "Suzuka", short: "Suzuka", country: "Japan", cc: "JP", lengthM: 5807, laps: 53, half: 6, run: 9, scenery: "park", time: "day", runoff: "gravel",
+  suzuka: { slug: "suzuka", name: "Suzuka", short: "Suzuka", country: "Japan", cc: "JP", lengthM: 5807, laps: 53, half: 5.4, was: 6, run: 9.6, scenery: "park", time: "day", runoff: "gravel",
     names: { 3: "S Curves", 7: "Dunlop", 8: "Degner 1", 9: "Degner 2", 11: "Hairpin", 13: "Spoon", 15: "130R", 16: "Casio Triangle" } },
   miami: { slug: "miami", name: "Miami International Autodrome", short: "Miami", country: "USA", cc: "US", lengthM: 5412, laps: 57, half: 6.5, run: 4, street: true, scenery: "tropical", time: "day", runoff: "tarmac" },
   montreal: { slug: "montreal", name: "Circuit Gilles Villeneuve", short: "Montreal", country: "Canada", cc: "CA", lengthM: 4361, laps: 70, half: 5.8, run: 4, street: true, scenery: "park", time: "day", runoff: "gravel",
     names: { 1: "Virage Senna", 10: "L'Épingle", 14: "Wall of Champions" } },
   "monte-carlo": { slug: "monte-carlo", name: "Circuit de Monaco", short: "Monaco", country: "Monaco", cc: "MC", lengthM: 3337, laps: 78, half: 4.6, run: 1.6, street: true, scenery: "city", time: "day", tunnel: true, tunnelOpen: "left", garages: "track", pitExitLine: true,
     names: { 1: "Sainte Dévote", 3: "Massenet", 4: "Casino", 5: "Mirabeau", 6: "Grand Hotel Hairpin", 8: "Portier", 9: "Tunnel", 10: "Nouvelle Chicane", 12: "Tabac", 13: "Swimming Pool", 17: "La Rascasse", 19: "Anthony Noghès" } },
-  catalunya: { slug: "catalunya", name: "Circuit de Barcelona-Catalunya", short: "Barcelona", country: "Spain", cc: "ES", lengthM: 4657, laps: 66, half: 6.5, run: 14, scenery: "plains", time: "day" },
-  spielberg: { slug: "spielberg", name: "Red Bull Ring", short: "Spielberg", country: "Austria", cc: "AT", lengthM: 4318, laps: 71, half: 7, run: 14, scenery: "alpine", time: "day", names: { 1: "Niki Lauda" } },
+  catalunya: { slug: "catalunya", name: "Circuit de Barcelona-Catalunya", short: "Barcelona", country: "Spain", cc: "ES", lengthM: 4657, laps: 66, half: 5.8, was: 6.5, run: 14.7, scenery: "plains", time: "day" },
+  spielberg: { slug: "spielberg", name: "Red Bull Ring", short: "Spielberg", country: "Austria", cc: "AT", lengthM: 4318, laps: 71, half: 6.3, was: 7, run: 14.7, scenery: "alpine", time: "day", names: { 1: "Niki Lauda" } },
   silverstone: { slug: "silverstone", name: "Silverstone", short: "Silverstone", country: "Great Britain", cc: "GB", lengthM: 5891, laps: 52, half: 7.5, run: 16, scenery: "countryside", time: "day",
     names: { 1: "Abbey", 2: "Farm", 3: "Village", 4: "The Loop", 5: "Aintree", 6: "Brooklands", 7: "Luffield", 8: "Woodcote", 9: "Copse", 10: "Maggotts", 11: "Becketts", 13: "Chapel", 15: "Stowe", 16: "Vale", 18: "Club" } },
-  spa: { slug: "spa-francorchamps", name: "Spa-Francorchamps", short: "Spa", country: "Belgium", cc: "BE", lengthM: 7004, laps: 44, half: 7.5, run: 13, scenery: "forest", time: "day",
+  spa: { slug: "spa-francorchamps", name: "Spa-Francorchamps", short: "Spa", country: "Belgium", cc: "BE", lengthM: 7004, laps: 44, half: 5.6, was: 7.5, run: 14.9, scenery: "forest", time: "day",
     elev: [[0, 0], [1, 3], [2, -19], [3, -4], [4, 16], [5, 40], [8, 20], [10, -8], [12, -24], [14, -60], [15, -63], [17, -40], [18, -6]],
     names: { 1: "La Source", 2: "Eau Rouge", 3: "Raidillon", 5: "Les Combes", 8: "Bruxelles", 10: "Pouhon", 12: "Fagnes", 14: "Stavelot", 17: "Blanchimont", 18: "Bus Stop" },
     sectors: [0.32, 0.71], steepen: [[2, 4, 0.175]],
@@ -48,7 +48,7 @@ export const CIRCUITS = {
     // the banked corners: Hugenholtz (Turn 3, 19°) and Arie Luyendyk (Turn 14, 18°)
     bank: [{ c: 3, deg: 19 }, { c: 14, deg: 18 }],
     names: { 1: "Tarzan", 3: "Hugenholtz", 7: "Scheivlak", 14: "Arie Luyendyk" } },
-  monza: { slug: "monza", name: "Monza", short: "Monza", country: "Italy", cc: "IT", lengthM: 5793, laps: 53, half: 6.5, run: 12, scenery: "park", time: "day",
+  monza: { slug: "monza", name: "Monza", short: "Monza", country: "Italy", cc: "IT", lengthM: 5793, laps: 53, half: 5.6, was: 6.5, run: 12.9, scenery: "park", time: "day",
     names: { 1: "Variante del Rettifilo", 3: "Curva Grande", 4: "Variante della Roggia", 6: "Lesmo 1", 7: "Lesmo 2", 8: "Variante Ascari", 11: "Parabolica" } },
   madring: { slug: "madring", name: "Madring", short: "Madrid", country: "Spain", cc: "ES", lengthM: 5416, laps: 57, half: 6.5, run: 4, street: true, scenery: "city", time: "day", runoff: "tarmac",
     // La Monumental (Turn 12): 550 m, about 270°, banked up to a 24% gradient (13.5°)
@@ -731,6 +731,8 @@ function computeWalls(tr) {
     if (q.noLine === 1) q.noLine = [-1e9, 1e9]; if (q.kerb) { const bit = q.k ? 2 : 1; for (let i = q.kerb[0] - 60; i <= q.kerb[1] + 60; i++) kerb[wrapI(i)] &= ~bit; for (let i = q.kerb[0]; i <= q.kerb[1]; i++) kerb[wrapI(i)] |= bit; }
     // (an escape road: what the ground is made of, place by place; the last area a point is in counts, the rest is what it all lies on)
     const inside = (Q, x, z) => { let c = false; for (let m = 0, l = Q.length - 1; m < Q.length; l = m++) { const [x0, z0] = Q[m], [x1, z1] = Q[l]; if (z0 > z !== z1 > z && x < ((x1 - x0) * (z - z0)) / (z1 - z0) + x0) c = !c; } return c; };
+    // (shapes measured when the road was drawn wider, `was` its half width then: what ran along its edge comes in with it)
+    if (cfg.was && q.areas) { const inn = cfg.was - half, pull = ([x, z]) => { let m = 0, bd = 1e9; for (let i = a - 30; i <= b + 30; i++) { const j = wrapI(i), d = (X[j] - x) ** 2 + (Z[j] - z) ** 2; if (d < bd) { bd = d; m = j; } } const l = ((x - X[m]) * LX[m] + (z - Z[m]) * LZ[m]) * s; return l > cfg.was - 0.4 && l < cfg.was + 1.1 ? [x - LX[m] * s * inn, z - LZ[m] * s * inn] : [x, z]; }; q.areas = q.areas.map((A) => (A.c[0] === "#" ? A : { ...A, l: A.l.map(pull), r: A.r.map(pull) })); }
     const rings = (q.areas ?? []).filter((A) => A.c[0] !== "#").map((A) => ({ c: A.c === "gravel" || A.c === "grass" ? A.c : "tarmac", Q: [...A.l, ...[...A.r].reverse()] })), base = q.ground ?? "tarmac";
     const made = (x, z) => { let c = base; for (const r of rings) if (inside(r.Q, x, z)) c = r.c; return c; };
     tr.open.push({ ...q, p: P, s, a, b, along, len: D, made });
@@ -1047,20 +1049,24 @@ export function racingLine(tr, margin = 1.3) {
   const { N, X, Z, LX, LZ } = tr, lim = tr.half - margin, off = new Float32Array(N);
   const qx = new Float32Array(N), qz = new Float32Array(N);
   const upd = () => { for (let i = 0; i < N; i++) { qx[i] = X[i] + LX[i] * off[i]; qz[i] = Z[i] + LZ[i] * off[i]; } };
-  for (const [s, iters] of [[48, 150], [24, 150], [12, 150], [6, 150]]) {
-    for (let it = 0; it < iters; it++) {
-      upd();
-      for (let i = 0; i < N; i++) {
-        // minimise the bend: the point the 4 neighbours (at this scale) would put it at
-        const a = tr.wrap(i - s), b = tr.wrap(i + s), a2 = tr.wrap(i - 2 * s), b2 = tr.wrap(i + 2 * s);
-        const mx = (4 * (qx[a] + qx[b]) - (qx[a2] + qx[b2])) / 6, mz = (4 * (qz[a] + qz[b]) - (qz[a2] + qz[b2])) / 6;
-        const want = (mx - X[i]) * LX[i] + (mz - Z[i]) * LZ[i];
-        off[i] = Math.max(-lim, Math.min(lim, off[i] + (want - off[i]) * 0.5));
-      }
+  // The line that bends the least: the sum of (bend² × length) over the lap, as small as the road's width allows. It goes in wide, clips the
+  // inside and runs out wide. First with few points far apart, then with more and more between them. (The bend is measured over the line's own
+  // length: round a hairpin the inside is far shorter than the middle of the road, and a line that hugged it used to pass for a good one.)
+  for (const [s, iters] of [[32, 500], [16, 400], [8, 300], [4, 160]]) {
+    const M = Math.round(N / s), at = Array.from({ length: M }, (_, k) => Math.round((k * N) / M) % N), o = Float64Array.from(at, (i) => off[i]), x = new Float64Array(M), z = new Float64Array(M);
+    for (let k = 0; k < M; k++) { x[k] = X[at[k]] + LX[at[k]] * o[k]; z[k] = Z[at[k]] + LZ[at[k]] * o[k]; }
+    // the vector of the bend at b (between a and c), times the root of the length it stands for
+    const B = [0, 0], bend = (a, b, c) => { const ax = x[b] - x[a], az = z[b] - z[a], cx = x[c] - x[b], cz = z[c] - z[b], la = Math.sqrt(ax * ax + az * az) + 1e-3, lc = Math.sqrt(cx * cx + cz * cz) + 1e-3, w = Math.sqrt(2 / (la + lc)); B[0] = (cx / lc - ax / la) * w; B[1] = (cz / lc - az / la) * w; };
+    for (let it = 0; it < iters; it++) for (let q = 0; q < M; q++) {
+      const k = it % 2 ? M - 1 - q : q, a = (k + M - 1) % M, a2 = (k + M - 2) % M, c = (k + 1) % M, c2 = (k + 2) % M, i = at[k], h = 0.05, x0 = x[k], z0 = z[k]; let g = 0, H = 1e-9;
+      for (const [p, b, n] of [[a2, a, k], [a, k, c], [k, c, c2]]) { bend(p, b, n); const e0 = B[0], e1 = B[1]; x[k] = x0 + LX[i] * h; z[k] = z0 + LZ[i] * h; bend(p, b, n); x[k] = x0; z[k] = z0; const d0 = (B[0] - e0) / h, d1 = (B[1] - e1) / h; g += e0 * d0 + e1 * d1; H += d0 * d0 + d1 * d1; }
+      o[k] = Math.max(-lim, Math.min(lim, o[k] - Math.max(-1, Math.min(1, (1.5 * g) / H)))); x[k] = X[i] + LX[i] * o[k]; z[k] = Z[i] + LZ[i] * o[k];
     }
+    // the points between: a smooth curve through them
+    for (let k = 0; k < M; k++) { const i0 = at[k], n = (at[(k + 1) % M] - i0 + N) % N || N, p0 = o[(k + M - 1) % M], p1 = o[k], p2 = o[(k + 1) % M], p3 = o[(k + 2) % M]; for (let m = 0; m < n; m++) { const t = m / n, v = 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t * t * t); off[(i0 + m) % N] = Math.max(-lim, Math.min(lim, v)); } }
   }
   // light smoothing so the line has no kinks
-  for (let pass = 0; pass < 4; pass++) { const c = Float32Array.from(off); for (let i = 0; i < N; i++) { let a = 0; for (let k = -3; k <= 3; k++) a += c[tr.wrap(i + k)]; off[i] = Math.max(-lim, Math.min(lim, a / 7)); } }
+  for (let pass = 0; pass < 2; pass++) { const c = Float32Array.from(off); for (let i = 0; i < N; i++) { let a = 0; for (let k = -2; k <= 2; k++) a += c[tr.wrap(i + k)]; off[i] = Math.max(-lim, Math.min(lim, a / 5)); } }
   upd();
   const K = new Float32Array(N);
   for (let i = 0; i < N; i++) {

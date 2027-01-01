@@ -316,6 +316,7 @@ namespace RaceLimit
                 cvel = Mathf.Clamp(cvel, -5f, 5f); w.lastCompression = w.compression;
                 float fz = Mathf.Max(0, springRate * w.compression + damping * cvel);
                 if (w.compression > bumpStop) fz += 400000f * (w.compression - bumpStop);
+                if (w.compression > bumpStop * 0.97f && preVel.sqrMagnitude > 55f * 55f) RLFx.Floor(transform.TransformPoint(0, 0.03f, w.front ? 0.9f : -1.1f), preVel, Mathf.Clamp01((w.compression / bumpStop - 0.97f) / 0.25f), w.hit.point.y); // (the skid blocks under the floor)
                 // (a wheel shoved a long way up, by a step in the ground or by the car being knocked down on it, holds enough
                 // in its spring to throw the car over the barriers. It lifts the car back to its height, no faster: the
                 // force fades out as the car comes up at more than about 1 m/s. Kerbs and bumps never get near that.)
@@ -493,14 +494,21 @@ namespace RaceLimit
             Vector3 w = transform.InverseTransformDirection(body.angularVelocity), w0 = transform.InverseTransformDirection(preSpin); const float T = 1.5f;
             body.angularVelocity = transform.TransformDirection(new Vector3(Mathf.Clamp(w.x, Mathf.Min(w0.x, -T), Mathf.Max(w0.x, T)), w.y, Mathf.Clamp(w.z, Mathf.Min(w0.z, -T), Mathf.Max(w0.z, T))));
         }
-        void OnCollisionStay(Collision c) { KeepDown(c); OffGround(c); Feel(c); }
+        void OnCollisionStay(Collision c) { KeepDown(c); OffGround(c); Feel(c); Bits(c, false); }
+        [System.NonSerialized] public Color paintA = new Color(0.9f, 0.9f, 0.9f), paintB = new Color(0.1f, 0.1f, 0.1f);
+        // what flies off where it touches: sparks along a barrier, broken bodywork from a hard knock
+        void Bits(Collision c, bool first)
+        {
+            if (c.collider == null || c.contacts.Length == 0 || c.collider.GetComponent<RLSurface>() != null) return; var ct = c.contacts[0]; Vector3 n = ct.normal; bool other = c.rigidbody != null;
+            bool soft = c.collider.name.StartsWith("RL_Tecpro"); RLFx.Hit(ct.point, n, preVel, first ? Mathf.Abs(Vector3.Dot(other ? c.relativeVelocity : preVel, n)) : 0, !soft, paintA, paintB, transform.position.y - 0.02f);
+        }
 
         // a hit: how hard (the change of speed it caused) and where
         void OnCollisionEnter(Collision c)
         {
             OffGround(c);
             if (c.collider == null || c.collider.GetComponent<RLSurface>() != null) return;   // (the ground)
-            KeepDown(c);
+            Bits(c, true); KeepDown(c);
             if (hitT < 0) { hitWhat = c.collider.name; hitT = Time.time; hitSum = Vector3.zero; hitFront = false; hitOther = c.rigidbody != null; }
             Feel(c);
         }

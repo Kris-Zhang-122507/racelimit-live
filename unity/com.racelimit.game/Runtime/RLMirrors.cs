@@ -117,6 +117,6 @@ namespace RaceLimit
 #else
         void OnDisable() { RLTrees.behindToo = false; }
 #endif
-        void OnDestroy() { if (Current == this) Current = null; foreach (var t in new[] { lt, rt, strip }) if (t != null) t.Release(); }
+        void OnDestroy() { if (Current == this) Current = null; foreach (var c in new[] { left, right, rear }) if (c != null) c.targetTexture = null; /* (or Unity complains that the picture is still in use) */ foreach (var t in new[] { lt, rt, strip }) if (t != null) t.Release(); }
     }
 }

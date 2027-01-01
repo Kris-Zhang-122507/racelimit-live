@@ -4,14 +4,14 @@
 // start gantry and brake boards. Everything is generated, nothing is downloaded.
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { addProps } from "./trackprops.js?v=mycatlsh";
-import { pitKit, pitBuilding, pitStand, heap } from "./pits.js?v=mycatlsh";
-import { TEAMS } from "./car.js?v=mycatlsh";
-import { prepareMap, settleWater, buildMap } from "./trackworld.js?v=mycatlsh";
-import { pointInPoly as inPoly } from "./trackworld.js?v=mycatlsh";
-import { stand, standMaterials, Kit } from "./stands.js?v=mycatlsh";
-import { keepFree } from "./landmarks.js?v=mycatlsh";
-import { farLand } from "./farland.js?v=mycatlsh";
+import { addProps } from "./trackprops.js?v=mycj7238";
+import { pitKit, pitBuilding, pitStand, heap } from "./pits.js?v=mycj7238";
+import { TEAMS } from "./car.js?v=mycj7238";
+import { prepareMap, settleWater, buildMap } from "./trackworld.js?v=mycj7238";
+import { pointInPoly as inPoly } from "./trackworld.js?v=mycj7238";
+import { stand, standMaterials, Kit } from "./stands.js?v=mycj7238";
+import { keepFree } from "./landmarks.js?v=mycj7238";
+import { farLand } from "./farland.js?v=mycj7238";
 
 const smoothstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -169,8 +169,8 @@ export function buildCircuit(tr, scene, { profile, team, line } = {}) {
   function runs(test, minLen = 1) {
     const out = []; let s = -1;
     let start = 0; while (start < N && test(start)) start++;
+    if (start === N) return [[0, N]]; // (the whole lap: once. It used to come out twice, and everything that runs all the way round was built twice, on top of itself)
     for (let k = start; k < start + N; k++) { const ok = test(at(k)); if (ok && s < 0) s = k; if ((!ok || k === start + N - 1) && s >= 0) { if (k - s >= minLen) out.push([s, k]); s = -1; } }
-    if (start === N) out.push([0, N]);
     return out;
   }
   // mirror a profile for the right-hand side so triangles face up
@@ -922,7 +922,7 @@ export function buildCircuit(tr, scene, { profile, team, line } = {}) {
     // the message screen, to the right of the lights as the drivers see it (their right is -x here): a black LED board in a frame
     const sx = mid - 4.55, sw = 3.5, sh = 1.75; put(new THREE.BoxGeometry(sw + 0.24, sh + 0.24, 0.3), box, sx, 7.55, -0.81); for (const d of [-1, 1]) tube(sx + d * 1.2, y1, -0.6, sx + d * 1.2, 7.4, -0.65, 0.05);
     const scr = tex(canvas(768, 384, (c, W0, H0) => { c.fillStyle = "#050607"; c.fillRect(0, 0, W0, H0); c.fillStyle = "#FFB52E"; c.font = "700 150px BC, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("RACE", W0 / 2, H0 * 0.3); c.fillText("START", W0 / 2, H0 * 0.72); c.fillStyle = "rgba(4,5,6,.72)"; for (let x = 0; x < W0; x += 8) c.fillRect(x, 0, 2.4, H0); for (let y = 0; y < H0; y += 8) c.fillRect(0, y, W0, 2.4); })), sm = new THREE.MeshStandardMaterial({ name: "rl_start_screen", color: 0x050607, emissive: 0xffffff, emissiveMap: scr, emissiveIntensity: 1.4, roughness: 0.4 });
-    { const q = put(new THREE.PlaneGeometry(sw, sh), sm, sx, 7.55, -0.965); q.rotation.y = Math.PI; q.castShadow = false; }
+    { const q = put(new THREE.PlaneGeometry(sw, sh), sm, sx, 7.55, -0.985); q.rotation.y = Math.PI; q.castShadow = false; }
     g.position.set(X[g8], Y[g8], Z[g8]); g.rotation.y = Math.atan2(TX[g8], TZ[g8]); group.add(g);
     group.userData.startLights = lights;
   }
@@ -937,7 +937,7 @@ export function buildCircuit(tr, scene, { profile, team, line } = {}) {
         let j = i; while (profile[at(j + 1)] < profile[at(j)] && j - i < 600) j++;
         if (v0 - profile[at(j)] < 25) continue;
         const s = Math.sign(tr.K[at(j)]) > 0 ? 1 : -1; // on the outside of the approach
-        for (const d of [150, 100, 50]) { const kk = at(i + Math.max(0, (j - i) - d)), b = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.5, 0.08), mats[d]); const o = s * (half + 2.2); if (!clearOfPit(X[kk] + LX[kk] * o, Z[kk] + LZ[kk] * o, 0.3)) continue; b.position.set(X[kk] + LX[kk] * o, hAt(kk, o) + 1.1, Z[kk] + LZ[kk] * o); b.rotation.y = Math.atan2(TX[kk], TZ[kk]) + Math.PI; group.add(b); }
+        for (const d of [150, 100, 50]) { const kk = at(j - d); if (d > j - i) { let bend = 0; for (let m = kk; m !== i && bend < 0.5; m = at(m + 1)) bend += Math.abs(tr.K[m]); if (bend > 0.12) continue; } /* (a short stop: its far boards stand where they belong, before the braking starts, if the road is straight there; they all used to stand in one place) */ const kk0 = kk, b = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.5, 0.08), mats[d]); const o = s * (half + 2.2); if (!clearOfPit(X[kk] + LX[kk] * o, Z[kk] + LZ[kk] * o, 0.3)) continue; b.position.set(X[kk] + LX[kk] * o, hAt(kk, o) + 1.1, Z[kk] + LZ[kk] * o); b.rotation.y = Math.atan2(TX[kk], TZ[kk]) + Math.PI; group.add(b); }
         i = j;
       }
     }

@@ -30,6 +30,7 @@ await p.route("http://x/**", (r) => { const u = decodeURIComponent(new URL(r.req
   if (u === "/sky.jpg") return file(`${RT}/Resources/RL_Sky/${name}.jpg`, "image/jpeg");
   if (u === "/start.png") return file((process.env.START || "").split("|")[3] || "", "image/png"); // (START="reds|green 0/1|amber 0/1|picture for the screen")
   if (u === "/lines") return file(process.env.LINES, "application/json");
+  if (u === "/puffs") return file(process.env.PUFFS, "application/json");
   if (u === "/tec") return file(process.env.TEC, "application/json");
   if (u.startsWith("/res/")) return file(`${RT}/Resources/${u.slice(5)}`, "image/png");
   if (u === "/stars") return file(`${RT}/Resources/RL_Sky/stars.txt`, "text/plain");
@@ -37,7 +38,7 @@ await p.route("http://x/**", (r) => { const u = decodeURIComponent(new URL(r.req
   if (u.startsWith("/jsm/")) return file(EX + u.slice(4), f);
   if (u === "/three.js") return file(ROOT + "public/vendor/three/three.module.min.js", f);
   if (u === "/page.js") return file(ROOT + "scripts/unity/pbr/preview-page.js", f);
-  return r.fulfill({ contentType: "text/html", body: `<body style="margin:0"><script type="importmap">{"imports":{"three":"/three.js"}}</script><script>window.P=${JSON.stringify({ slug, night, w: W, h: H, plants: process.env.PLANTS !== "0", cars: (process.env.CARS || "").split(";").filter(Boolean), ultra: !!process.env.ULTRA, fx: process.env.FX, start: process.env.START, tec: !!process.env.TEC, lines: !!process.env.LINES, walls: !!process.env.WALLS, eyes: !!process.env.EYES, clock: +(process.env.CLOCK || 40), time: !!process.env.TIME, shadow: +(process.env.SHADOW || 4096) })}</script><script type="module" src="/page.js"></script>` }); });
+  return r.fulfill({ contentType: "text/html", body: `<body style="margin:0"><script type="importmap">{"imports":{"three":"/three.js"}}</script><script>window.P=${JSON.stringify({ slug, night, w: W, h: H, plants: process.env.PLANTS !== "0", cars: (process.env.CARS || "").split(";").filter(Boolean), ultra: !!process.env.ULTRA, fx: process.env.FX, start: process.env.START, tec: !!process.env.TEC, lines: !!process.env.LINES, puffs: !!process.env.PUFFS, walls: !!process.env.WALLS, eyes: !!process.env.EYES, clock: +(process.env.CLOCK || 40), time: !!process.env.TIME, shadow: +(process.env.SHADOW || 4096) })}</script><script type="module" src="/page.js"></script>` }); });
 await p.goto("https://x/".replace("s", "")); await p.waitForFunction(() => window.ok, null, { timeout: 280000 });
 const SK = existsSync(`${ROOT}public/data/race-skyline/${slug}.json`) ? JSON.parse(readFileSync(`${ROOT}public/data/race-skyline/${slug}.json`)) : null, at = (t) => { if (t[0] === "=") return t.slice(1).split(",").map(Number); /* (straight in the circuit's own metres: @=x,z) */ const [la, lo] = t.split(",").map(Number), [c0, c1] = SK.center, [th, s, tx, tz] = SK.fit, e = (lo - c1) * Math.cos((c0 * Math.PI) / 180) * 111320, v = -(la - c0) * 110574; return [s * (Math.cos(th) * e - Math.sin(th) * v) + tx, s * (Math.sin(th) * e + Math.cos(th) * v) + tz]; };
 for (const c of cams) { if (c.split("|")[1].startsWith("@")) { const [n, a, h, b, h2, fov = "50"] = c.split("|"); await p.evaluate((q) => window.view(...q), [...at(a.slice(1)), +h, ...at(b), +h2, +fov]); await p.screenshot({ path: `${out}/${n}.jpg`, type: "jpeg", quality: 92, timeout: 250000 }); continue; }

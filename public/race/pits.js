@@ -2,7 +2,7 @@
 // race control tower above), what stands in front of it, and along the pit wall each team's stand, where the engineers sit.
 // Everything of one material is joined into one mesh. Lettering comes from two sheets: a row (or a cell) for each team.
 import * as THREE from "three";
-import { pitTop, pitFront, tint, PIT_STYLE } from "./pitstyles.js?v=mycatlsh";
+import { pitTop, pitFront, tint, PIT_STYLE } from "./pitstyles.js?v=mycj7238";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
 const lum = (c) => { const n = parseInt(c.slice(1), 16); return (0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255)) / 255; };
@@ -96,7 +96,7 @@ export function pitBuilding(kit, { seg, depth, order, slug }) {
       // what's in it: tool chests down one side, sets of tyres down the other, a screen on an arm
       for (let c = 0; c < 4; c++) { H.box(M.teamIn, 0.6, 0.95, 1.3, xc - d * (dw / 2 - 0.36), 0.52, -2.2 - c * 1.5, 0, H.col(t, 1)); H.box(M.steel, 0.62, 0.05, 1.32, xc - d * (dw / 2 - 0.36), 1.02, -2.2 - c * 1.5); }
       for (let c = 0; c < 2; c++) for (let h = 0; h < 4; h++) { H.put(tyreG, M.rubber, xc + d * (dw / 2 - 0.45), 0.24 + h * 0.31, -2.0 - c * 0.85); if (h === 3) H.put(ringG, M.steel, xc + d * (dw / 2 - 0.45), 0.24 + h * 0.31, -2.0 - c * 0.85); }
-      H.box(M.steel, 0.06, 1.0, 0.06, xc, DH - 0.5, -gd * 0.55); H.box(M.dark, 1.3, 0.75, 0.06, xc, DH - 1.25, -gd * 0.55); H.face(M.screen, 1.2, 0.66, xc, DH - 1.25, -gd * 0.55 + 0.035);
+      H.box(M.steel, 0.06, 1.0, 0.06, xc, DH - 0.5, -gd * 0.55); H.box(M.dark, 1.3, 0.75, 0.06, xc, DH - 1.25, -gd * 0.55); H.face(M.screen, 1.2, 0.66, xc, DH - 1.25, -gd * 0.55 + 0.055);
       // the roller door's housing, the frame, and the boom that carries the air lines out over the car
       H.box(M.dark, dw + 0.3, 0.42, 0.5, xc, DH + 0.1, -0.05); for (const sd of [-1, 1]) H.box(M.steel, 0.14, DH, 0.3, xc + sd * (dw / 2 + 0.05), DH / 2, 0.0);
       H.box(M.steel, 0.12, 0.12, 4.6, xc, 3.42, 1.5); H.box(M.steel, 0.09, 0.5, 0.09, xc, 3.65, 0.1); H.box(M.team, 0.8, 0.22, 0.5, xc, 3.36, 3.6, 0, H.col(t)); for (const sd of [-1, 1]) H.box(M.rubber, 0.05, 1.3, 0.05, xc + sd * 0.34, 2.65, 3.6);
@@ -107,13 +107,13 @@ export function pitBuilding(kit, { seg, depth, order, slug }) {
     }
     // the wall between the two garages, and either side of them: panels in the team's colour, a door, plain cladding
     H.tiled(CL, mid - 0.2, F1, 0.4, x0, F1 / 2, -0.2, 4); H.box(M.signs, mid - 0.4, 0.4, 0.04, x0, 2.6, 0.03, 0, H.sign(t));
-    H.box(M.inner, mid - 0.2, DH, gd, x0, DH / 2, -gd / 2 - 0.4);
+    H.box(M.inner, mid - 0.2, DH, gd, x0, DH / 2, -gd / 2 - 0.37);
     for (const d of [-1, 1]) if (wing > 0.4) {
       const xw = x0 + d * (seg / 2 - wing / 2); H.tiled(CL, wing, F1, 0.5, xw, F1 / 2, -0.25, 4);
       if (wing > 3) { H.box(M.team, wing - 2.4, 2.9, 0.06, xw - d * 0.5, 2.05, 0.03, 0, H.col(t, d > 0 ? 1 : 0)); H.face(M.signs, Math.min(wing - 2.8, 4.6), Math.min(wing - 2.8, 4.6) / 7, xw - d * 0.5, 2.3, 0.07, 0, H.sign(t)); H.box(M.dark, 1.0, 2.2, 0.05, xw + d * (wing / 2 - 0.95), 1.1, 0.03); H.box(M.lamp, 0.5, 0.08, 0.1, xw + d * (wing / 2 - 0.95), 2.5, 0.05); }
     }
     // the name over the garages
-    H.box(M.dark, seg - 0.5, 1.25, 0.3, x0, 4.85, 0.12); H.face(M.signs, Math.min(8.2, seg * 0.42), Math.min(8.2, seg * 0.42) / 8, x0, 4.85, 0.28, 0, H.sign(t));
+    H.box(M.dark, seg - 0.5, 1.25, 0.3, x0, 4.85, 0.12); H.face(M.signs, Math.min(8.2, seg * 0.42), Math.min(8.2, seg * 0.42) / 8, x0, 4.85, 0.3, 0, H.sign(t));
     // ---- upstairs: glass over the garages, cladding over the walls between, fins, the balcony ----
     H.tiled(M.concrete, 0.45, RF + 0.9, 1.7, x0 + seg / 2, (RF + 0.9) / 2, 0.05, 4);
   }
@@ -124,11 +124,11 @@ export function pitBuilding(kit, { seg, depth, order, slug }) {
   // its two ends: a strip of windows on each floor
   for (const d of [-1, 1]) for (let y = F1 + 1.75, f = 0; f <= (ST.floors ?? 0); f++, y = RF + f * 3.7 - 1.85) { const w = depth - 3, gg = new THREE.PlaneGeometry(w, 1.8), uv = gg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * w / 14 + f * 0.4); H.put(gg, M.glass, d * (L / 2 + 0.43), y, -depth / 2 - 0.3, d * Math.PI / 2); H.box(TL, 0.3, 0.2, depth + 0.6, d * (L / 2 + 0.5), y - 1.6, -depth / 2); }
   pitFront(H, kit, ST, { L, seg, n, y: F1, h: RF - F1, z: -1.2, C: CL, T: TL, f: 1, glass: (w, h, x, y, z, ry = 0, k = 0) => { const gg = new THREE.PlaneGeometry(w, h), uv = gg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * w / 14 + k * 0.375); H.put(gg, M.glass, x, y, z, ry); } });
-  H.box(TL, L + 1, 0.32, 3.0, 0, F1, 0.05); H.box(M.dark, L + 1.02, 0.1, 0.06, 0, F1 - 0.2, 1.52);        // the balcony's slab
+  H.box(TL, L + 1, 0.32, 3.0, 0, F1, 0.05); H.box(M.dark, L + 1.04, 0.1, 0.06, 0, F1 - 0.2, 1.55);        // the balcony's slab
   H.face(M.rail, L, 1.0, 0, F1 + 0.72, 1.4); H.box(M.steel, L, 0.06, 0.06, 0, F1 + 1.25, 1.4); for (let x = -L / 2; x <= L / 2 + 0.1; x += L / Math.round(L / 2.6)) H.box(M.steel, 0.05, 1.1, 0.05, x, F1 + 0.7, 1.4);
   // ---- the back, the sides, the roof ----
   H.tiled(CL, L + 0.4, RF, 0.4, 0, RF / 2, -depth + 0.2, 4); for (const d of [-1, 1]) H.tiled(CL, 0.4, RF, depth, d * (L / 2 + 0.2), RF / 2, -depth / 2, 4);
-  if (depth > gd + 1) H.box(M.inner, L, 0.1, depth - gd, 0, 0.0, -(depth + gd) / 2);
+  if (depth > gd + 1) H.box(M.inner, L, 0.1, depth - gd - 0.3, 0, 0.0, -(depth + gd) / 2);
   for (let x = -L / 2; x <= L / 2 + 0.1; x += L / Math.round(L / 6)) H.box(M.lamp, 1.2, 0.05, 0.16, x, RF - 0.02, 1.6); // (lights under the roof)
   // the floors and the roof over it, and race control: each circuit has its own (pitstyles.js)
   pitTop(H, kit, { L, seg, n, depth, RF, order, slug });
@@ -140,10 +140,10 @@ export function pitStand(kit, H, k, place, wall) {
   const { M } = kit, w = 5.2, { x, y, z, ry } = place, s = Math.sin(ry), t = Math.cos(ry), at = (dx, dy, dz) => [x + dx * t + dz * s, y + dy, z - dx * s + dz * t], B = (mat, a, b, c, dx, dy, dz, cell = null) => H.box(mat, a, b, c, ...at(dx, dy, dz), ry, cell);
   B(M.steel, w, 0.06, 0.62, 0, wall - 0.42, 0.42); for (const d of [-1, 1]) B(M.steel, 0.06, wall - 0.4, 0.06, d * (w / 2 - 0.1), (wall - 0.4) / 2, 0.68);        // the platform
   B(M.dark, w, 0.06, 0.55, 0, wall + 0.12, -0.02); B(M.team, w, 0.34, 0.05, 0, wall - 0.08, -0.3, H.col(k));                                                    // the desk
-  for (let q = 0; q < 6; q++) { B(M.dark, 0.76, 0.48, 0.05, -w / 2 + 0.52 + q * 0.83, wall + 0.5, -0.12); H.face(M.screen, 0.68, 0.4, ...at(-w / 2 + 0.52 + q * 0.83, wall + 0.5, -0.09), ry); B(M.dark, 0.76, 0.42, 0.05, -w / 2 + 0.52 + q * 0.83, wall + 1.0, -0.14); H.face(M.screen, 0.68, 0.34, ...at(-w / 2 + 0.52 + q * 0.83, wall + 1.0, -0.11), ry); }
+  for (let q = 0; q < 6; q++) { B(M.dark, 0.76, 0.48, 0.05, -w / 2 + 0.52 + q * 0.83, wall + 0.5, -0.12); H.face(M.screen, 0.68, 0.4, ...at(-w / 2 + 0.52 + q * 0.83, wall + 0.5, -0.07), ry); B(M.dark, 0.76, 0.42, 0.05, -w / 2 + 0.52 + q * 0.83, wall + 1.0, -0.14); H.face(M.screen, 0.68, 0.34, ...at(-w / 2 + 0.52 + q * 0.83, wall + 1.0, -0.09), ry); }
   for (const d of [-1, 0, 1]) { B(M.steel, 0.08, 1.9, 0.08, d * (w / 2 - 0.1), wall + 0.95, -0.22); }
   B(M.team, w + 0.5, 0.12, 1.75, 0, wall + 1.95, 0.32, H.col(k)); B(M.dark, w + 0.52, 0.42, 0.06, 0, wall + 1.86, -0.56); B(M.dark, w + 0.52, 0.42, 0.06, 0, wall + 1.86, 1.2);   // the roof, with the name both ways
-  H.face(M.signs, 3.2, 0.4, ...at(0, wall + 1.86, 1.235), ry, H.sign(k)); H.face(M.signs, 3.2, 0.4, ...at(0, wall + 1.86, -0.595), ry + Math.PI, H.sign(k));
+  H.face(M.signs, 3.2, 0.4, ...at(0, wall + 1.86, 1.26), ry, H.sign(k)); H.face(M.signs, 3.2, 0.4, ...at(0, wall + 1.86, -0.62), ry + Math.PI, H.sign(k));
   for (const d of [-1, 1]) B(M.team, 0.05, 1.2, 0.9, d * (w / 2 + 0.2), wall + 1.25, 0.2, H.col(k, 1));
   for (let q = 0; q < 4; q++) { const dx = -1.75 + q * 1.15 + (q % 2) * 0.1; B(M.dark, 0.36, 0.06, 0.34, dx, wall + 0.1 - 0.02, 0.46); B(M.steel, 0.06, 0.5, 0.06, dx, wall - 0.16, 0.46); const p = at(dx, wall - 0.5, 0.46); person(H, kit, k, p[0], p[1], p[2], ry + Math.PI, true); }
 }

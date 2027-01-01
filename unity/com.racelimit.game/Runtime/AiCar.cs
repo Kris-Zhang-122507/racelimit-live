@@ -128,11 +128,12 @@ namespace RaceLimit
         }
 
         // the height of the ground here: the surface nearest where the road should be
+        static Collider under;
         static float Ground(Vector3 p, out Vector3 n)
         {
-            n = Vector3.up; float gy = p.y, bd = 0.6f;
+            under = null; n = Vector3.up; float gy = p.y, bd = 0.6f;
             int nh = Physics.RaycastNonAlloc(p + Vector3.up * 2.5f, Vector3.down, hits, 7f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-            for (int h = 0; h < nh; h++) { var hit = hits[h]; if (hit.rigidbody != null || hit.normal.y < 0.55f) continue; float dd = Mathf.Abs(hit.point.y - p.y); if (dd < bd) { bd = dd; gy = hit.point.y; n = hit.normal; } }
+            for (int h = 0; h < nh; h++) { var hit = hits[h]; if (hit.rigidbody != null || hit.normal.y < 0.55f) continue; float dd = Mathf.Abs(hit.point.y - p.y); if (dd < bd) { bd = dd; gy = hit.point.y; n = hit.normal; under = hit.collider; } }
             return gy;
         }
 
@@ -163,8 +164,8 @@ namespace RaceLimit
             if (rc != null && !rc.isSafetyCar && dt > 0)
             {
                 float slide = rc.trouble == 3 || rc.trouble == 2 && Mathf.Abs(rc.yaw) > 0.05f ? 0.9f : rc.trouble == 1 ? 0.45f : rc.v < 14f && rc.v > 0.6f && rc.acc > 6f ? 0.55f : 0;
-                if (rc.v < 0.5f) slide = 0; Vector3 r = Vector3.Cross(upNow, dir); int id = 16 + skidId * 4;
-                for (int i = 0; i < 4; i++) { bool front = i < 2; if (front && rc.trouble < 2) continue; RLSkids.Mark(id + i, p + dir * (front ? AXLE : -AXLE) + r * (i % 2 == 0 ? -0.78f : 0.78f), upNow, front ? 0.3f : 0.4f, slide, SurfaceKind.Track); }
+                if (rc.v < 0.5f) slide = 0; SurfaceKind on = SurfaceKind.Track; if ((rc.trouble != 0 || Mathf.Abs(rc.lat) > 4.2f) && under != null) { var sf = under.GetComponent<RLSurface>(); if (sf != null) on = sf.kind; } Vector3 r = Vector3.Cross(upNow, dir); int id = 16 + skidId * 4;
+                for (int i = 0; i < 4; i++) { bool front = i < 2; if (front && rc.trouble < 2) continue; RLSkids.Mark(id + i, p + dir * (front ? AXLE : -AXLE) + r * (i % 2 == 0 ? -0.78f : 0.78f), upNow, front ? 0.3f : 0.4f, slide, on); }
             }
             if (rc != null) spinAngle = (spinAngle + rc.v / wheelR * Mathf.Rad2Deg * dt) % 360f;
         }

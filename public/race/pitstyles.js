@@ -64,7 +64,7 @@ export function pitTop(H, kit, { L, seg, n, depth, RF, order, slug }) {
   let Y = RF;
   // ---- the floors over the first ----
   for (let f = 0; f < S.floors; f++) {
-    H.box(T, L + 1, 0.34, depth + 2.4, 0, Y + 0.1, -depth / 2 + 0.7); lip(Y + 0.12, 1.95); H.face(M.soffit, L + 0.8, 3, 0, Y - 0.08, 0.45, 0, null, PI / 2);
+    H.box(T, L + 1, 0.34, depth + 2.4, 0, Y + 0.1, -depth / 2 + 0.7); lip(Y + 0.12, 1.95); H.face(M.soffit, L + 0.8, 3, 0, Y - 0.11, 0.45, 0, null, PI / 2);
     rail(Y + 0.25, 1.75); H.tiled(C, L + 0.4, FH, 0.4, 0, Y + FH / 2, -depth + 0.2, 4); for (const d of [-1, 1]) H.tiled(C, 0.4, FH, depth, d * (L / 2 + 0.2), Y + FH / 2, -depth / 2, 4);
     pitFront(H, kit, S, { L, seg, n, y: Y, h: FH, z: -0.9, C, T, glass, f });
     for (let x = -L / 2; x <= L / 2 + 0.1; x += L / Math.round(L / 7)) H.box(M.lamp, 1.1, 0.05, 0.14, x, Y + FH - 0.08, 0.6);
@@ -72,7 +72,7 @@ export function pitTop(H, kit, { L, seg, n, depth, RF, order, slug }) {
   }
   // ---- the roof ----
   const posts = (h, z, every, w = 0.22) => { for (let x = -L / 2 + 1; x <= L / 2 - 0.9; x += (L - 2) / Math.round(L / every)) H.box(M.steel, w, h, w, x, Y + h / 2, z); };
-  const deck = () => { H.box(T, L + 1.6, 0.36, depth + 4, 0, Y + 0.16, -depth / 2 + 1.4); lip(Y + 0.16, 3.4); H.face(M.soffit, L + 1.2, 4.4, 0, Y - 0.03, 1.2, 0, null, PI / 2); };
+  const deck = () => { H.box(T, L + 1.6, 0.36, depth + 4, 0, Y + 0.16, -depth / 2 + 1.4); lip(Y + 0.16, 3.4); H.face(M.soffit, L + 1.2, 4.4, 0, Y - 0.07, 1.2, 0, null, PI / 2); };
   const crowd = (z0, rows, l) => { if (!S.people || !kit.crowd) return; const g = new THREE.PlaneGeometry(l, Math.hypot(rows * 0.4, rows * 0.7)), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * l) / 40, (uv.getY(i) * rows) / 8); H.put(g, kit.crowd, 0, Y + 1.1 + rows * 0.2, z0 - rows * 0.35, 0, null, -Math.atan2(rows * 0.7, rows * 0.4)); };
   const plant = (z) => { for (let x = -L / 2 + 6, k = 0; x < L / 2 - 4; x += 11 + (k % 3) * 4, k++) { const w = 2.2 + (k % 3), h = 1.1 + (k % 2) * 0.5; H.box(M.concrete, w, h, 2.4, x, Y + 0.4 + h / 2, z - (k % 2) * 2); H.box(M.dark, w * 0.8, h * 0.5, 0.04, x, Y + 0.4 + h / 2, z - (k % 2) * 2 + 1.21); } };
   const R = S.roof, back = -depth - 1;

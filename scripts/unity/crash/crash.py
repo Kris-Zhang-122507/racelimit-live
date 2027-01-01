@@ -1,6 +1,6 @@
 """Crashes the player's car (the game's own RaceCar.cs, through Bridge.cs) into another car and into walls, with the Bullet
 physics engine doing the contacts, and says how high it flew. Needs: pip install pybullet; mono.
-  mcs -langversion:7.2 -out:/tmp/crash.exe ../sim/SimUnity.cs Bridge.cs ../../../unity/com.racelimit.game/Runtime/RaceCar.cs ../../../unity/com.racelimit.game/Runtime/RLSurface.cs
+  mcs -langversion:7.2 -out:/tmp/crash.exe ../sim/SimUnity.cs ../puffs/More.cs Bridge.cs ../../../unity/com.racelimit.game/Runtime/RaceCar.cs ../../../unity/com.racelimit.game/Runtime/RLSurface.cs
   python3 crash.py /tmp/crash.exe [-v]
 The other car can't be moved, as in the game (it's driven by the race, not by physics)."""
 import math, subprocess, sys

@@ -51,7 +51,7 @@ namespace RaceLimit
             else if (prefab == null) year = model != null ? (era != 0 ? era : 2026) : wantEra; // (no model for that era in this scene: keep the car that's here)
             built = true; era = year; team = wantTeam;
             if (model == null) return;
-            Paint(model, GameData.Team(wantTeam)); tyresOn = -1;
+            Paint(model, GameData.Team(wantTeam)); tyresOn = -1; if (car != null) { car.paintA = GameData.Team(wantTeam).body; car.paintB = GameData.Team(wantTeam).accent; }
             steering = Find(model, "RL_Steering");
             if (steering != null)
             {

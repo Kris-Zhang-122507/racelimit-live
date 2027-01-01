@@ -41,6 +41,12 @@ namespace RaceLimit.EditorTools
             return AppDomain.CurrentDomain.GetAssemblies().Any(a => a.GetName().Name == "glTFast");
         }
 
+        [MenuItem("RaceLimit/Copy the console's errors", priority = 21)]
+        static void CopyErrors()
+        {
+            string t = "Unity " + Application.unityVersion + ", " + SystemInfo.operatingSystem + ", " + SystemInfo.graphicsDeviceName + "\n" + RLConsole.Text(); EditorGUIUtility.systemCopyBuffer = t;
+            EditorUtility.DisplayDialog("RaceLimit", "Every error since Unity was opened is copied: paste it where you're asking for help.", "OK");
+        }
         [MenuItem("RaceLimit/Install glTFast", priority = 20)]
         public static void InstallGltfast()
         {

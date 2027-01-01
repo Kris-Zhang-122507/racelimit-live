@@ -42,7 +42,7 @@ namespace UnityEngine
         public void SetPositionAndRotation(Vector3 p, Quaternion q) { position = p; rotation = q; }
     }
     public struct Vector3
-    {
+    { public static Vector3 Lerp(Vector3 a, Vector3 b, float t) { return a + (b - a) * (t < 0 ? 0 : t > 1 ? 1 : t); }
         public float x, y, z; public Vector3(float x, float y, float z) { this.x = x; this.y = y; this.z = z; }
         public static Vector3 down { get { return new Vector3(0, -1, 0); } } public static Vector3 up { get { return new Vector3(0, 1, 0); } } public static Vector3 forward { get { return new Vector3(0, 0, 1); } } public static Vector3 right { get { return new Vector3(1, 0, 0); } } public static Vector3 zero { get { return new Vector3(); } }
         public float sqrMagnitude { get { return x * x + y * y + z * z; } } public float magnitude { get { return (float)Math.Sqrt(sqrMagnitude); } }
@@ -70,7 +70,7 @@ namespace UnityEngine
     }
     public struct Pose { public Vector3 position; public Quaternion rotation; public Pose(Vector3 p, Quaternion r) { position = p; rotation = r; } }
     public static class Mathf
-    {
+    { public static int FloorToInt(float v) { return (int)System.Math.Floor(v); } public static int Min(int a, int b) { return a < b ? a : b; }
         public const float Rad2Deg = 57.29578f, Deg2Rad = 0.01745329f;
         public static float Clamp(float v, float a, float b) { return v < a ? a : v > b ? b : v; } public static int Clamp(int v, int a, int b) { return v < a ? a : v > b ? b : v; } public static float Clamp01(float v) { return Clamp(v, 0, 1); }
         public static float Max(float a, float b) { return a > b ? a : b; } public static float Min(float a, float b) { return a < b ? a : b; } public static float Cos(float a) { return (float)Math.Cos(a); } public static int Abs(int a) { return Math.Abs(a); } public static float Abs(float a) { return Math.Abs(a); } public static float Sign(float a) { return a >= 0 ? 1 : -1; }
@@ -136,4 +136,5 @@ namespace UnityEngine
     public class RequireComponent : Attribute { public RequireComponent(Type t) { } }
     public static class Sim { public static List<Object> all = new List<Object>(); }
 }
+namespace RaceLimit { public static class RLFx { public static int floor; public static void Floor(UnityEngine.Vector3 at, UnityEngine.Vector3 v, float hard, float ground) { floor++; } public static void Hit(UnityEngine.Vector3 at, UnityEngine.Vector3 n, UnityEngine.Vector3 v, float hard, bool metal, UnityEngine.Color a, UnityEngine.Color b, float ground) { } } }
 namespace RaceLimit { public static class RLSkids { public static void Mark(int key, UnityEngine.Vector3 at, UnityEngine.Vector3 n, float width, float slide, SurfaceKind on) { } } }

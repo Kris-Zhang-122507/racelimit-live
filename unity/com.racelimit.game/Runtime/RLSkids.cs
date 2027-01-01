@@ -30,7 +30,7 @@ namespace RaceLimit
         // One tyre this moment: `key` which one, where it touches, the ground's normal, how wide it is and how hard it slides (0 none, 1 locked)
         public static void Mark(int key, Vector3 at, Vector3 normal, float width, float slide, SurfaceKind on)
         {
-            RLFoam.Tyre(key, at); if (me == null) return; Trail t; if (!me.trails.TryGetValue(key, out t)) { if (slide < 0.05f) return; me.trails[key] = t = new Trail(); }
+            RLFoam.Tyre(key, at); RLFx.Tyre(key, at, slide, on); if (me == null) return; Trail t; if (!me.trails.TryGetValue(key, out t)) { if (slide < 0.05f) return; me.trails[key] = t = new Trail(); }
             if (slide < 0.05f || on == SurfaceKind.Grass || on == SurfaceKind.Gravel || on == SurfaceKind.Terrain) { if (t.on) { me.End(t); t.on = false; } return; }
             at += normal * LIFT; float want = Mathf.Clamp01(slide) * 0.85f;
             if (!t.on || (at - t.last).sqrMagnitude > 9f) { t.on = true; t.last = at; t.side = Vector3.zero; t.a = 0; return; }
