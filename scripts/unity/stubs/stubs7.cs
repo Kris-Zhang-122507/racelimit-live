@@ -19,3 +19,22 @@ namespace UnityEngine.Rendering.Universal
     public class ScriptableRendererData : UnityEngine.ScriptableObject { public System.Collections.Generic.List<ScriptableRendererFeature> rendererFeatures = new System.Collections.Generic.List<ScriptableRendererFeature>(); }
     public class UniversalRenderPipelineAsset : UnityEngine.Rendering.RenderPipelineAsset { }
 }
+
+namespace Unity.Profiling
+{
+    public struct ProfilerCategory { public static ProfilerCategory Render, Memory; }
+    public struct ProfilerRecorder { public static ProfilerRecorder StartNew(ProfilerCategory c, string n, int cap = 1) { return default(ProfilerRecorder); } public long LastValue { get { return 0; } } public bool Valid { get { return false; } } public void Dispose() { } }
+}
+namespace UnityEngine
+{
+    public struct FrameTiming { public double cpuFrameTime, cpuMainThreadFrameTime, cpuRenderThreadFrameTime, gpuFrameTime; }
+    public static class FrameTimingManager { public static void CaptureFrameTimings() { } public static uint GetLatestTimings(uint n, FrameTiming[] t) { return 0; } }
+}
+
+namespace UnityEngine
+{
+    public enum FindObjectsSortMode { None }
+    public struct RefreshRate { public double value { get { return 60; } } } public struct Resolution { public int width, height; public RefreshRate refreshRateRatio; }
+    public static class ScreenCapture { public static void CaptureScreenshot(string f) { } }
+    public static class SystemInfo { public static string operatingSystem, processorType, graphicsDeviceName, graphicsDeviceType; public static int processorCount, graphicsMemorySize, systemMemorySize; }
+}

@@ -84,6 +84,25 @@ namespace RaceLimit
         public CarInput input;
         public Rigidbody body { get; private set; }
 
+        // ---- what the debug display shows (RLDebug); written down only while it's on (`record`) ----
+        public struct WheelInfo
+        {
+            public bool down, locked; public SurfaceKind on;
+            public float travel, load, still;     // how far the spring is squashed (m), the weight on the tyre now and standing still (N)
+            public float grip, side, along, slip; // the most it can hold, what it's holding sideways and along (N), its slip angle (rad)
+            public Vector3 at, sideWay, alongWay; // where it touches and which way those two point, as the car sees them
+        }
+        public struct Touch { public Vector3 at, n; public float push, t; public bool car; }                    // one moment of touching something (n: away from it)
+        public class HitInfo { public float t, dv, counted, speed, up, high; public string what; public bool front, other; } // one hit: m/s, and how high it threw the car
+        [System.NonSerialized] public bool record;
+        [System.NonSerialized] public readonly WheelInfo[] info = new WheelInfo[4];
+        [System.NonSerialized] public readonly System.Collections.Generic.List<Touch> touches = new System.Collections.Generic.List<Touch>();
+        [System.NonSerialized] public readonly System.Collections.Generic.List<HitInfo> hits = new System.Collections.Generic.List<HitInfo>();
+        [System.NonSerialized] public float downforce, dragForce, engineW, brakeShare;
+        public static float MaxTravel { get { return MAX_TRAVEL; } }
+        void Note(float dv, float counted, string what, bool front, bool other) { if (!record) return; hits.Add(new HitInfo { t = Time.time, dv = dv, counted = counted, what = what, front = front, other = other, speed = preVel.magnitude }); if (hits.Count > 40) hits.RemoveAt(0); }
+        string hitWhat = "";
+
         class Wheel
         {
             public Transform pivot, spin;
@@ -159,7 +178,7 @@ namespace RaceLimit
         public void Teleport(Pose pose)
         {
             body.position = pose.position; body.rotation = pose.rotation;
-            transform.SetPositionAndRotation(pose.position, pose.rotation);
+            transform.SetPositionAndRotation(pose.position, pose.rotation); touches.Clear();
             body.linearVelocity = Vector3.zero; body.angularVelocity = Vector3.zero; preVel = preSpin = Vector3.zero; touchT = -9f; hitT = -1f; tow = dirtyAir = 0;
             gear = 1; rpm = idleRpm; reverse = false; steerAngle = 0; throttle = brake = 0;
         }
@@ -250,6 +269,7 @@ namespace RaceLimit
             cd *= 1f - TOW_DRAG * Mathf.Clamp01(tow); cl *= 1f - DIRTY_CL * Mathf.Clamp01(dirtyAir); float aeroFront = this.aeroFront - DIRTY_FRONT * Mathf.Clamp01(dirtyAir);
             body.AddForceAtPosition(-up * q * cl * aeroFront * (1f - 0.55f * Mathf.Clamp01(wingDamage)), frontAxle);
             body.AddForceAtPosition(-up * q * cl * (1 - aeroFront), rearAxle);
+            downforce = q * cl; dragForce = 0.5f * RHO * body.linearVelocity.sqrMagnitude * cd;
             if (body.linearVelocity.sqrMagnitude > 0.01f) body.AddForceAtPosition(-body.linearVelocity.normalized * 0.5f * RHO * body.linearVelocity.sqrMagnitude * cd, transform.TransformPoint(body.centerOfMass + Vector3.up * 0.15f));
 
             // ---- power unit (2026: the electric motor fades from 290 km/h and is gone at 355) ----
@@ -319,11 +339,13 @@ namespace RaceLimit
             // on it, so without ABS every firm stop locked the front wheels.)
             float gripAll = dFront + dRear, share = gripAll > 0 ? dFront / gripAll : 0.6f;
             float biasNow = Mathf.Clamp(share + (brakeBias - 0.62f) * 0.9f, 0.3f, 0.85f), pedal = brakeTotal * (!analog ? 0.93f : brakeTotal < 0.92f ? 1f : 1f + (brakeTotal - 0.92f) * 0.5f);
+            brakeShare = biasNow; engineW = iceW;
             // ---- then the tyre forces ----
             float usedDrive = 0; wheelsDown = 0; foreach (var w in wheels) if (w.grounded) wheelsDown++;
             for (int k = 0; k < wheels.Length; k++)
             {
                 var w = wheels[k];
+                if (!w.grounded && record) info[k] = new WheelInfo { on = w.surface, still = w.staticLoad, at = w.restLocal + Vector3.down * (wheelRadius + 0.06f), sideWay = Vector3.right, alongWay = Vector3.forward };
                 if (!w.grounded) { RLSkids.Mark(k, Vector3.zero, Vector3.up, 0, 0, SurfaceKind.Track); continue; }
                 float D = w.grip, fz = w.load; // (D: sideways grip)
                 Vector3 n = w.hit.normal;
@@ -393,6 +415,7 @@ namespace RaceLimit
                 { float sideways = Mathf.Clamp01((Mathf.Abs(alpha) - (w.front ? 0.17f : 0.15f)) / 0.14f) * wLow; RLSkids.Mark(k, w.hit.point, n, w.front ? 0.3f : 0.4f, locked ? 1f : spun || wheelspin && !w.front && u < 40f ? 0.75f : sideways * 0.8f, w.surface); }
 
                 body.AddForceAtPosition(wf * fx + wr * fy, w.hit.point + up * 0.05f);
+                if (record) info[k] = new WheelInfo { down = true, locked = locked, on = w.surface, travel = w.compression, load = fz, still = w.staticLoad, grip = D, side = fy, along = fx, slip = Mathf.Abs(vx) > 1f ? alpha : 0, at = transform.InverseTransformPoint(w.hit.point), sideWay = transform.InverseTransformDirection(wr), alongWay = transform.InverseTransformDirection(wf) };
             }
 
             // ---- stability help: if the car rotates faster than its grip allows, a calming turn force ----
@@ -443,6 +466,7 @@ namespace RaceLimit
         void KeepDown(Collision c)
         {
             if (c.collider == null || c.collider.GetComponent<RLSurface>() != null) return; // (the ground)
+            if (record) foreach (var ct in c.contacts) { if (touches.Count > 300) touches.RemoveRange(0, 100); touches.Add(new Touch { at = ct.point, n = ct.normal, push = c.impulse.magnitude / Time.fixedDeltaTime, t = Time.time, car = c.rigidbody != null }); }
             Settle(); Calm(true);
         }
         void Settle()
@@ -456,6 +480,7 @@ namespace RaceLimit
         }
         // something else that shoved the car: the Tecpro
         public void Shoved() { Settle(); }
+        public void Foam(float dv, bool front) { if (dv > 0.3f) Note(dv, dv * 0.6f, "RL_Tecpro", front, false); Knock(dv * 0.6f, front, false); }
         // the car's own floor or nose on the ground, after a knock has tipped it or where the ground steps up: it's pushed
         // clear, but doesn't bounce off it
         void OffGround(Collision c)
@@ -476,7 +501,7 @@ namespace RaceLimit
             OffGround(c);
             if (c.collider == null || c.collider.GetComponent<RLSurface>() != null) return;   // (the ground)
             KeepDown(c);
-            if (hitT < 0) { hitT = Time.time; hitSum = Vector3.zero; hitFront = false; hitOther = c.rigidbody != null; }
+            if (hitT < 0) { hitWhat = c.collider.name; hitT = Time.time; hitSum = Vector3.zero; hitFront = false; hitOther = c.rigidbody != null; }
             Feel(c);
         }
         // How hard a hit was: the push over its first tenth of a second. (The first instant alone often missed it: two
@@ -495,6 +520,7 @@ namespace RaceLimit
             float dv = hitSum.magnitude / Mathf.Max(1f, mass);
             // (the other cars are moved by the game, so they hit like something immovable: a third of it counts. Scraping along
             // a wall or another car is one hit, not dozens: that's how a few brushes used to add up to being out.)
+            if (dv > 0.3f) Note(dv, hitOther ? dv * 0.35f : dv, hitWhat, hitFront, hitOther);
             Knock(hitOther ? dv * 0.35f : dv, hitFront, hitOther);
         }
 

@@ -3,7 +3,7 @@ using System;
 using System.Collections.Generic;
 namespace UnityEngine
 {
-    public class Object { public string name = ""; public static implicit operator bool(Object o) { return !ReferenceEquals(o, null); } public static T FindAnyObjectByType<T>() where T : Object { foreach (var o in Sim.all) if (o is T) return (T)o; return null; } }
+    public class Object { public string name = ""; public static void Destroy(Object o) { } public static implicit operator bool(Object o) { return !ReferenceEquals(o, null); } public static T FindAnyObjectByType<T>() where T : Object { foreach (var o in Sim.all) if (o is T) return (T)o; return null; } }
     public class Component : Object
     {
         public GameObject gameObject; public Transform transform { get { return gameObject.transform; } } public new string name { get { return gameObject.name; } }
@@ -19,6 +19,7 @@ namespace UnityEngine
         public GameObject(string n) { name = n; transform = new Transform(); transform.gameObject = this; comps.Add(transform); Sim.all.Add(this); }
         public T AddComponent<T>() where T : Component, new() { var c = new T(); c.gameObject = this; comps.Add(c); Sim.all.Add(c); return c; }
         public T GetComponent<T>() { foreach (var c in comps) if (c is T) return (T)(object)c; return default(T); }
+        public T[] GetComponents<T>() { return comps.FindAll(c => c is T).ConvertAll(c => (T)(object)c).ToArray(); } public T[] GetComponentsInChildren<T>() { var l = new List<T>(); Collect(l); return l.ToArray(); }
         public void Collect<T>(List<T> l) { foreach (var c in comps) if (c is T) l.Add((T)(object)c); foreach (var ch in transform.children) ch.gameObject.Collect(l); }
     }
     public class Transform : Component
@@ -26,6 +27,7 @@ namespace UnityEngine
         public List<Transform> children = new List<Transform>(); Transform _parent;
         public Vector3 localPosition; public Quaternion localRotation = Quaternion.identity;
         public Transform parent { get { return _parent; } set { _parent = value; value.children.Add(this); } }
+        public void SetParent(Transform p, bool stay) { parent = p; }
         public int childCount { get { return children.Count; } }
         public Transform GetChild(int i) { return children[i]; }
         public Quaternion rotation { get { return _parent == null ? localRotation : _parent.rotation * localRotation; } set { localRotation = _parent == null ? value : Quaternion.Inverse(_parent.rotation) * value; } }
@@ -42,7 +44,7 @@ namespace UnityEngine
     public struct Vector3
     {
         public float x, y, z; public Vector3(float x, float y, float z) { this.x = x; this.y = y; this.z = z; }
-        public static Vector3 up { get { return new Vector3(0, 1, 0); } } public static Vector3 forward { get { return new Vector3(0, 0, 1); } } public static Vector3 right { get { return new Vector3(1, 0, 0); } } public static Vector3 zero { get { return new Vector3(); } }
+        public static Vector3 down { get { return new Vector3(0, -1, 0); } } public static Vector3 up { get { return new Vector3(0, 1, 0); } } public static Vector3 forward { get { return new Vector3(0, 0, 1); } } public static Vector3 right { get { return new Vector3(1, 0, 0); } } public static Vector3 zero { get { return new Vector3(); } }
         public float sqrMagnitude { get { return x * x + y * y + z * z; } } public float magnitude { get { return (float)Math.Sqrt(sqrMagnitude); } }
         public Vector3 normalized { get { float m = magnitude; return m > 1e-6f ? this / m : new Vector3(); } } public void Normalize() { this = normalized; }
         public static Vector3 Cross(Vector3 a, Vector3 b) { return new Vector3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x); }
@@ -57,6 +59,7 @@ namespace UnityEngine
     {
         public float x, y, z, w; public Quaternion(float x, float y, float z, float w) { this.x = x; this.y = y; this.z = z; this.w = w; }
         public static Quaternion identity { get { return new Quaternion(0, 0, 0, 1); } }
+        public static Quaternion FromToRotation(Vector3 a, Vector3 b) { a = a.normalized; b = b.normalized; var c = Vector3.Cross(a, b); float d = Vector3.Dot(a, b); return d < -0.9999f ? AngleAxis(180, Vector3.up) : new Quaternion(c.x, c.y, c.z, 1 + d).Normalized(); }
         public static Quaternion AngleAxis(float deg, Vector3 a) { a = a.normalized; float h = deg * Mathf.Deg2Rad / 2, s = (float)Math.Sin(h); return new Quaternion(a.x * s, a.y * s, a.z * s, (float)Math.Cos(h)); }
         public static Quaternion Euler(float x, float y, float z) { return AngleAxis(y, Vector3.up) * AngleAxis(x, Vector3.right) * AngleAxis(z, Vector3.forward); }
         public static Quaternion Inverse(Quaternion q) { return new Quaternion(-q.x, -q.y, -q.z, q.w); }
@@ -70,7 +73,7 @@ namespace UnityEngine
     {
         public const float Rad2Deg = 57.29578f, Deg2Rad = 0.01745329f;
         public static float Clamp(float v, float a, float b) { return v < a ? a : v > b ? b : v; } public static int Clamp(int v, int a, int b) { return v < a ? a : v > b ? b : v; } public static float Clamp01(float v) { return Clamp(v, 0, 1); }
-        public static float Max(float a, float b) { return a > b ? a : b; } public static float Min(float a, float b) { return a < b ? a : b; } public static float Abs(float a) { return Math.Abs(a); } public static float Sign(float a) { return a >= 0 ? 1 : -1; }
+        public static float Max(float a, float b) { return a > b ? a : b; } public static float Min(float a, float b) { return a < b ? a : b; } public static float Cos(float a) { return (float)Math.Cos(a); } public static int Abs(int a) { return Math.Abs(a); } public static float Abs(float a) { return Math.Abs(a); } public static float Sign(float a) { return a >= 0 ? 1 : -1; }
         public static float Atan2(float a, float b) { return (float)Math.Atan2(a, b); } public static float Atan(float a) { return (float)Math.Atan(a); } public static float Sin(float a) { return (float)Math.Sin(a); } public static float Tan(float a) { return (float)Math.Tan(a); } public static float Sqrt(float a) { return (float)Math.Sqrt(a); }
         public static float Lerp(float a, float b, float t) { return a + (b - a) * Clamp01(t); } public static float MoveTowards(float a, float b, float d) { return Math.Abs(b - a) <= d ? b : a + Math.Sign(b - a) * d; }
         public static float Round(float a) { return (float)Math.Round(a); } public static int RoundToInt(float a) { return (int)Math.Round(a); } public static float Exp(float a) { return (float)Math.Exp(a); } public static float Pow(float a, float b) { return (float)Math.Pow(a, b); }
@@ -124,7 +127,7 @@ namespace UnityEngine
     }
     public enum PhysicsMaterialCombine { Average, Minimum }
     public class PhysicsMaterial : Object { public PhysicsMaterial(string n) { } public float dynamicFriction, staticFriction, bounciness; public PhysicsMaterialCombine frictionCombine, bounceCombine; }
-    public class Collider : Component { public PhysicsMaterial sharedMaterial; }
+    public class Collider : Component { public bool enabled = true; public PhysicsMaterial sharedMaterial; }
     public class Collision { public Rigidbody rigidbody; public Vector3 relativeVelocity, impulse; public Collider collider; public ContactPoint[] contacts; } public struct ContactPoint { public Vector3 point, normal; }
     public class BoxCollider : Collider { public Vector3 center, size; }
     public static class Time { public static float fixedDeltaTime = 0.02f, deltaTime = 1 / 60f, time; }
@@ -133,3 +136,4 @@ namespace UnityEngine
     public class RequireComponent : Attribute { public RequireComponent(Type t) { } }
     public static class Sim { public static List<Object> all = new List<Object>(); }
 }
+namespace RaceLimit { public static class RLSkids { public static void Mark(int key, UnityEngine.Vector3 at, UnityEngine.Vector3 n, float width, float slide, SurfaceKind on) { } } }

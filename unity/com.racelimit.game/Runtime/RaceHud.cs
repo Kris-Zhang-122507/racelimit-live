@@ -192,11 +192,13 @@ namespace RaceLimit
             if (RaceSettings.MenuAvailable) { if (MenuUi.Item(p, x, y, w, 48, "Main menu")) session.ToMenu(); y += 54; }
             // (brings it out now: a crash at the back. Only while it can: racing, no flags out, not on the last lap)
             if (session.race != null && session.race.logic != null && session.race.logic.CanCallSafetyCar()) { if (MenuUi.Item(p, x, y, w, 48, "Bring out the safety car")) { session.race.logic.CallSafetyCar(); session.TogglePause(); } y += 54; }
-            y += 18; p.Fill(new Rect(x, y, w, 4 * MenuUi.RowH), MenuUi.Panel, 0);
+            y += 18; p.Fill(new Rect(x, y, w, (RaceSettings.DebugPage > 0 ? 6 : 5) * MenuUi.RowH), MenuUi.Panel, 0);
             int c = MenuUi.Row(p, x, y, w, "Assists", new[] { "Lots", "Some", "None" }, RaceSettings.Assists); if (c >= 0) { RaceSettings.Assists = c; RaceSettings.Apply(car); } y += MenuUi.RowH;
             c = MenuUi.Row(p, x, y, w, "Speedometer", HudLayout.DialNames, RaceSettings.Dial); if (c >= 0) RaceSettings.Dial = c; y += MenuUi.RowH;
             c = MenuUi.Row(p, x, y, w, "Mirrors", RaceSettings.MirrorShort, RaceSettings.Mirrors); if (c >= 0) RaceSettings.Mirrors = c; y += MenuUi.RowH;
-            c = MenuUi.Row(p, x, y, w, "Music", new[] { "Off", "Quiet", "Medium", "Loud" }, RaceSettings.MusicVolume == 0 ? 0 : RaceSettings.MusicVolume <= 4 ? 1 : RaceSettings.MusicVolume <= 7 ? 2 : 3); if (c >= 0) RaceSettings.MusicVolume = c == 0 ? 0 : c == 1 ? 4 : c == 2 ? 7 : 10;
+            c = MenuUi.Row(p, x, y, w, "Music", new[] { "Off", "Quiet", "Medium", "Loud" }, RaceSettings.MusicVolume == 0 ? 0 : RaceSettings.MusicVolume <= 4 ? 1 : RaceSettings.MusicVolume <= 7 ? 2 : 3); if (c >= 0) RaceSettings.MusicVolume = c == 0 ? 0 : c == 1 ? 4 : c == 2 ? 7 : 10; y += MenuUi.RowH;
+            c = MenuUi.Row(p, x, y, w, "Debug info", RaceSettings.DebugNames, RaceSettings.DebugPage); if (c >= 0) RaceSettings.DebugPage = c; y += MenuUi.RowH;
+            if (RaceSettings.DebugPage > 0) { c = MenuUi.Row(p, x, y, w, "Debug lines", RaceSettings.DebugLineNames, RaceSettings.DebugLines); if (c >= 0) RaceSettings.DebugLines = c; y += MenuUi.RowH; }
             // (the speedometer as it will look)
             if (Event.current.type == EventType.Repaint) HudLayout.Speedometer(p, st, W - 24, H - 24, Mathf.Clamp(RaceSettings.Dial, 0, 3));
             MenuUi.Hints(p, W, H, x, "", true);

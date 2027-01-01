@@ -128,6 +128,34 @@ static class Program
         for (int i = 0; i < 2; i++) HudLayout.Speedometer(p, new HudState { rpm = i == 0 ? 9700 : 11900, throttle = i == 0 ? 0.7f : 1, brake = 0, soc = i == 0 ? 0.64f : 0.41f, battPct = i == 0 ? "64%" : "41%", barCls = i == 0 ? 0 : 1, gear = i == 0 ? "5" : "7", speed = i == 0 ? "214" : "301" }, i == 0 ? 440 : 920, 390, style);
         File.WriteAllText(prefix + "-dial" + style + ".svg", "<svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='1536' height='864' viewBox='0 0 960 540'>\n" + p.sb + "</svg>", new UTF8Encoding(false));
     }
+    // the debug panel's pages over a picture (DEBUG=values.txt from ../debugpreview; page 4's figures are only examples)
+    static string F(float v, string f) { return v.ToString(f, CultureInfo.InvariantCulture).Replace('-', '−'); }
+    static void DebugPanel(IHudPainter p, float W, int page, RaceLogic g)
+    {
+        var q = new System.Collections.Generic.Dictionary<string, float>(); foreach (var l in File.ReadAllLines(Environment.GetEnvironmentVariable("DEBUG"))) { var z = l.Split(' '); q[z[0]] = float.Parse(z[1], CultureInfo.InvariantCulture); }
+        int lines; int.TryParse(Environment.GetEnvironmentVariable("LINESMODE") ?? "1", out lines); var s = new DebugState { page = page, fps = "58 fps", fpsCls = 1, foot = "F3: next page", footR = "F4 lines: " + RaceSettings.DebugLineNames[lines].ToLower(), foot2 = "F5 time: normal", foot2R = "F6: save a report" }; float d = 57.29578f;
+        if (page == 1)
+        {
+            s.stop01 = q["stop"] / 0.16f; for (int k = 0; k < 4; k++) { s.down[k] = q["down" + k] > 0; s.on[k] = "Track"; s.travel01[k] = q["travel" + k] / 0.16f; s.travel[k] = F(q["travel" + k] * 1000, "0") + " mm"; s.grip01[k] = q["used" + k]; s.grip[k] = F(q["used" + k] * 100, "0") + "%"; s.load[k] = F(q["load" + k] / 9.81f, "0") + " kg"; s.slip[k] = F(Math.Abs(q["slip" + k]) * d, "0.0") + "°"; }
+            s.Add("Speed", F(q["kmh"], "0") + " km/h"); s.Add("Gear, revs", q["gear"] + ", " + F(q["rpm"], "0")); s.Add("Sideways", F(Math.Abs(q["latG"]), "0.0") + " g"); s.Add("Speeding up", F(q["longG"], "0.0") + " g"); s.Add("Nose up", F(q["pitch"] * d, "0.0") + "°"); s.Add("Leaning", F(Math.Abs(q["roll"]) * d, "0.0") + "°"); s.Add("Steering", F(Math.Abs(q["steer"]) * d, "0.0") + "°"); s.Add("Turning", F(Math.Abs(q["yaw"]) * d, "0") + "°/s");
+            s.Add("Downforce", F(q["down"] / 9.81f, "0") + " kg"); s.Add("Drag", F(q["drag"] / 9.81f, "0") + " kg"); s.Add("Engine", F(q["engine"] / 1000, "0") + " kW"); s.Add("Electric", F((q["deploy"] - q["harvest"]) / 1000, "0") + " kW"); s.Add("Brakes, front", F(q["brakes"] * 100, "0") + "%"); s.Add("Battery", F(q["ers"] / 1e6f, "0.00") + " MJ"); s.Add("Slipstream", "0%"); s.Add("Dirty air", "0%"); string h = (q["abs"] > 0 ? "ABS " : "") + (q["tc"] > 0 ? "TC " : "") + (q["stab"] > 0 ? "Stability" : ""); s.Add("Helping now", h == "" ? "Nothing" : h.Trim(), h == "" ? 0 : 2); s.Add("Tyre wear", F(q["wear"] * 100, "0") + "%");
+        }
+        else if (page == 2)
+        {
+            s.Add("Touching", "Yes", 2); s.Add("Wheels down", "4 of 4"); s.Add("Off the ground", "0.00 m"); s.Add("Going up", "0.0 m/s"); s.Add("Barrier, left", "0.0 m"); s.Add("Barrier, right", "23.8 m"); s.Add("Nearest car", "–"); s.Add("Damage rules", "Light"); s.Add("Body damage", "2%"); s.Add("Front wing", "24% broken");
+            s.head = new[] { "When", "Hit", "How hard", "Where", "Flew" }; s.at = new[] { 0f, 66f, 200f, 292f, 372f }; s.rows = 3; string[,] c = { { "0 s ago", "Barrier", F(q["dv"] * 3.6f, "0") + " km/h", "Nose", "0.00 m" }, { "41 s ago", "Another car", "9 km/h", "Side, rear", "0.00 m" }, { "96 s ago", "Tecpro", "38 km/h", "Nose", "0.03 m" } }; for (int r = 0; r < 3; r++) for (int k = 0; k < 5; k++) s.cell[r, k] = c[r, k];
+        }
+        else if (page == 3 && g != null)
+        {
+            s.Add("Round the lap", "2840 m"); s.Add("From the middle", "1.2 m left"); s.Add("Next corner", "7"); s.Add("On the track", "Yes", 1); s.Add("In the pit lane", "No"); s.Add("Escape road", "No"); s.Add("Race", "Racing"); s.Add("Under", "Green flag", 1); s.Add("Time", "412 s"); s.Add("Track limits", "1 of 3"); s.head = new[] { "Place", "Driver", "Gap", "Speed", "Tyres", "Doing" }; s.at = new[] { 0f, 48f, 108f, 172f, 246f, 316f }; s.rows = 7; string[] doing = { "Racing", "Racing", "Defending", "Driving", "Passing", "Pitting next", "Racing" };
+            for (int r = 0; r < 7; r++) { var c = g.order[r + 3]; if (c.isPlayer) s.lit = r; s.cell[r, 0] = (r + 4).ToString(); s.cell[r, 1] = c.isPlayer ? "You" : c.code; s.cell[r, 2] = c.isPlayer ? "" : F(c.s - g.player.s, "+0;-0;0") + " m"; s.cell[r, 3] = F(204 - r * 3, "0") + " km/h"; s.cell[r, 4] = RaceCar.CompoundNames[c.compound].Substring(0, 1) + ", " + (18 + r * 5) + "%"; s.cell[r, 5] = doing[r]; }
+        }
+        else if (page == 4)
+        {
+            var rnd = new System.Random(4); for (int i = 0; i < 120; i++) s.frames[i] = 16.7f + (float)rnd.NextDouble() * 1.5f + (i % 37 == 20 ? 22 : 0); s.Add("Average", "58 fps", 1); s.Add("Slowest 1%", "27 fps", 3); s.Add("Worst frame", "39 ms"); s.Add("Waiting for", "Graphics card"); s.Add("Processor", "9.4 ms"); s.Add("Graphics card", "16.2 ms"); s.Add("Screen", "1920 × 1080"); s.Add("Drawn at", "85%"); s.Add("Quality", "Medium"); s.Add("Matches screen", "Yes"); s.Add("Triangles", "1.9 million"); s.Add("Things drawn", "1240"); s.Add("Memory", "3.1 GB"); s.Add("Physics", "200 a second");
+        }
+        DebugLayout.Draw(p, s, W);
+    }
     static void Driving(HudMap lap, float W, float H, string prefix, string what)
     {
         Svg.Lit = null; MenuUi.RowH = 42; var map = new HudMap { lap = lap.lap, pit = lap.pit, start = lap.start }; int n = lap.lap.Length, S = 60; map.segs = new Vector2[S][]; map.segState = new sbyte[S];
@@ -137,6 +165,7 @@ static class Program
             rpm = 11000, throttle = 0.9f, brake = 0, soc = 0.64f, battPct = "64%", mode = "Deploy", modeKw = "+260 kW", lapEnergy = "This lap: 1.8 out, 1.2 MJ in", barCls = 1, gear = "7", speed = "301", rpmText = "11,000", delta2 = "−0.214", delta2Cls = 1, bias = "62.0%", top = "318 km/h", overtake = "Ready", overtakeCls = 1, tyreSub = "38% worn", wear = 0.38f, compound = 1,
             hint = "W throttle, S brake\nA D steer, E / Q gears\nSpace overtake, C camera\nR back on the track, Esc pause", hintAlpha = what == "practice" ? 1 : 0 };
         st.secTimes = new[] { "31.884", "––.–––", "––.–––" }; st.secCls = new[] { 1, 0, 0 }; st.tyres = new[] { "TRK", "TRK", "TRK", "KERB" }; st.tyreCls = new[] { 1, 1, 1, 2 }; st.tc = 1; st.sc = 2;
+        if (Environment.GetEnvironmentVariable("DEBUG") != null) { st.gear = "5"; st.speed = "204"; st.rpm = 9959; st.mode = "Hold"; st.modeKw = ""; st.barCls = 0; }
         float air; if (float.TryParse(Environment.GetEnvironmentVariable("AIR") ?? "", out air)) { st.air = 1; st.airLevel = Math.Abs(air); st.airDirty = air < 0; } // (AIR=0.7: in a slipstream; −0.7: dirty air)
         if (what == "sc") { st.message = "Safety car: no overtaking, close up behind the car ahead"; st.delta = ""; }
         if (what == "lights") { st.message = "Hold W to rev. The car goes when the lights go out"; st.gear = "1"; st.speed = "0"; st.delta = ""; st.delta2 = "–"; st.cur = "0:00.000"; st.last = st.best = "–:––.–––"; }
@@ -155,6 +184,7 @@ static class Program
             for (int k = 0; k < 20; k++) { map.otherPos[k] = lap.lap[(n * 3 / 10 + k * 3 + n) % n]; map.otherCol[k] = GameData.Teams[k / 2].body; } map.others = 20;
         }
         HudLayout.Draw(p, st, W, H); if (v != null) { v.Top(p, W, H); v.Tower(p, H); if (what == "results") v.Results(p, W, H); }
+        int dbg; if (int.TryParse(Environment.GetEnvironmentVariable("DEBUGPAGE") ?? "", out dbg)) DebugPanel(p, W, dbg, v != null ? v.logic : null);
         File.WriteAllText(prefix + "-drive-" + what + ".svg", "<svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='" + W + "' height='" + H + "' viewBox='0 0 " + W + " " + H + "'>\n" + p.sb + "</svg>", new UTF8Encoding(false));
     }
 }

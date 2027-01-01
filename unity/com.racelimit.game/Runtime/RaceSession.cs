@@ -53,7 +53,7 @@ namespace RaceLimit
               // the mirrors, showing what's behind (Settings → Mirrors)
               if (car.GetComponent<RLMirrors>() == null) car.gameObject.AddComponent<RLMirrors>().Setup(FindAnyObjectByType<ChaseCamera>());
               // the trees (grown here, from the circuit's list) and, on Medium and High, grass by the track
-              RLTrees.Build(track, RLLook.IsSandy(slug)); RLGrass.Build(track, RLLook.IsSandy(slug)); RLSkids.Build(track); RLFoam.Build(track); RLStart.Build(track, night); { var sky = RLSky.For(slug, night); RLLights.Build(track, night, sky != null ? sky.sun : 0); }
+              RLTrees.Build(track, RLLook.IsSandy(slug)); RLGrass.Build(track, RLLook.IsSandy(slug)); RLSkids.Build(track); RLFoam.Build(track); gameObject.AddComponent<RLDebug>().Setup(this); RLStart.Build(track, night); { var sky = RLSky.For(slug, night); RLLights.Build(track, night, sky != null ? sky.sun : 0); }
               if (up > 0) Debug.Log("RaceLimit: " + up + " ground pieces in the high-detail look"); }
             if (RaceSettings.Session == 3 && RaceSettings.FromMenu)
             {

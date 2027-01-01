@@ -53,6 +53,10 @@ namespace RaceLimit
         // graphics and sound
         public static int Graphics { get { return I("graphics", 1); } set { I_("graphics", value); } }   // 0 low, 1 medium, 2 high, 3 ultra
         public static bool ShowFps { get { return I("fps", 0) == 1; } set { I_("fps", value ? 1 : 0); } }
+        // the debug display: 0 off, then its pages; and what it draws round the car (F3 and F4 while you drive)
+        public static readonly string[] DebugNames = { "Off", "Car", "Collisions", "Race", "Frame rate" }, DebugLineNames = { "Off", "Forces", "Solid shapes", "Both" };
+        public static int DebugPage { get { return Mathf.Clamp(I("debug", 0), 0, 4); } set { I_("debug", value); } }
+        public static int DebugLines { get { return Mathf.Clamp(I("debugLines", 1), 0, 3); } set { I_("debugLines", value); } }
         public static bool VSync { get { return I("vsync", 1) == 1; } set { I_("vsync", value ? 1 : 0); } }
         // the resolution the 3D picture is drawn at, against the screen's (the menus and display stay sharp either way):
         // Auto follows the quality (Low 70%, Medium 85%, High 100%); 125% draws more pixels than the screen has (crisper, slower)

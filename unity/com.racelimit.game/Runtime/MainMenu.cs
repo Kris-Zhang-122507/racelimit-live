@@ -282,7 +282,7 @@ namespace RaceLimit
         {
             Backdrop(W, H, "cockpit", 0.62f); float y = Header(W, H, "Settings", tab < 4), x = X, w = Mathf.Min(760, W * 0.56f), rh = MenuUi.RowH = 46; int c; float tx = X;
             for (int i = 0; i < Tabs.Length; i++) { float tw = MenuUi.OptionWidth(p, Tabs[i]) + 30; if (MenuUi.Option(p, new Rect(tx, y, tw, 38), Tabs[i], tab == i)) { tab = i; bindAction = -1; } tx += tw + 6; } y += 54;
-            if (tab < 4) { p.Fill(new Rect(X, y, w, (tab == 0 ? 7 : tab == 1 ? 4 : tab == 2 ? 7 : 2) * rh), MenuUi.Panel, 0); }
+            if (tab < 4) { p.Fill(new Rect(X, y, w, (tab == 0 ? 7 : tab == 1 ? 4 : tab == 2 ? 8 : 2) * rh), MenuUi.Panel, 0); }
             float ny = y;
             if (tab == 0)
             {
@@ -325,6 +325,8 @@ namespace RaceLimit
                 c = MenuUi.Row(p, x, y, w, "Safety and medical car lights", new[] { "Steady", "Flashing" }, RaceSettings.SafetyCarFlash ? 1 : 0); if (c >= 0) RaceSettings.SafetyCarFlash = c == 1; y += rh;
                 Note(x, ref y, w, "Flashing is how the real one does it: about twice a second. Nothing else in the game flashes.");
                 c = MenuUi.Row(p, x, y, w, "Show frames per second", OffOn, RaceSettings.ShowFps ? 1 : 0); if (c >= 0) RaceSettings.ShowFps = c == 1; y += rh;
+                c = MenuUi.Row(p, x, y, w, "Debug info", RaceSettings.DebugNames, RaceSettings.DebugPage); if (c >= 0) RaceSettings.DebugPage = c; y += rh;
+                Note(x, ref y, w, "A panel of numbers for finding out what the game is doing. While you drive: F3 next page, F4 lines round the car, F5 slow motion, F6 save a report.");
             }
             else if (tab == 3)
             {
