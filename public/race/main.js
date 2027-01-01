@@ -1,15 +1,15 @@
 // RaceLimit Race — step 1: one car at Spa. Drive with the keyboard or a controller.
 import * as THREE from "three";
 import { Sky } from "three/addons/objects/Sky.js";
-import { CIRCUITS, buildTrack, speedProfile, racingLine } from "./trackdata.js?v=mycj7238";
-import { newCar, stepCar, resetCar, ENVELOPE, CAR, COMPOUNDS, fitTyres, TYRE_NAMES } from "./physics.js?v=mycj7238";
-import { buildCircuit } from "./trackmesh.js?v=mycj7238";
-import { createInput } from "./input.js?v=mycj7238";
-import { createHud } from "./hud.js?v=mycj7238";
-import { createEngineAudio } from "./audio.js?v=mycj7238";
-import { mergeCar } from "./optimize.js?v=mycj7238";
-import { sfx } from "../games/sfx.js?v=mycj7238";
-import { load, save } from "../games/common.js?v=mycj7238";
+import { CIRCUITS, buildTrack, speedProfile, racingLine } from "./trackdata.js?v=mycy0kom";
+import { newCar, stepCar, resetCar, ENVELOPE, CAR, COMPOUNDS, fitTyres, TYRE_NAMES } from "./physics.js?v=mycy0kom";
+import { buildCircuit } from "./trackmesh.js?v=mycy0kom";
+import { createInput } from "./input.js?v=mycy0kom";
+import { createHud } from "./hud.js?v=mycy0kom";
+import { createEngineAudio } from "./audio.js?v=mycy0kom";
+import { mergeCar } from "./optimize.js?v=mycy0kom";
+import { sfx } from "../games/sfx.js?v=mycy0kom";
+import { load, save } from "../games/common.js?v=mycy0kom";
 
 const q = new URLSearchParams(location.search);
 const settings = Object.assign({ auto: true, abs: true, tc: true, stability: true, line: "full", camera: "chase", quality: "high", engine: "raw", hud: "normal", hudInfo: "full" }, load("race.settings", {}));
@@ -20,10 +20,10 @@ const applyHud = () => document.documentElement.style.setProperty("--hud", { nor
 applyHud();
 const saveSettings = () => save("race.settings", settings);
 // ---------- what to drive: the menus (skipped when the address says what, for testing) ----------
-const { f1car, drawWheelScreen, TEAMS, setTyreLook } = await import("./car.js?v=mycj7238");
+const { f1car, setFlap, drawWheelScreen, TEAMS, setTyreLook } = await import("./car.js?v=mycy0kom");
 let choice;
 if (q.get("track") || q.get("place") || q.get("auto")) choice = { track: q.get("track") && CIRCUITS[q.get("track")] ? q.get("track") : "spa", session: q.get("session") || (q.get("auto") ? "grid" : "practice") };
-else { document.getElementById("loading").hidden = true; const { openMenus } = await import("./menu.js?v=mycj7238"); choice = await openMenus({ CIRCUITS, settings, saveSettings, TEAMS }); document.getElementById("loading").hidden = false; }
+else { document.getElementById("loading").hidden = true; const { openMenus } = await import("./menu.js?v=mycy0kom"); choice = await openMenus({ CIRCUITS, settings, saveSettings, TEAMS }); document.getElementById("loading").hidden = false; }
 const circuitId = choice.track, CFG = CIRCUITS[circuitId], SESSION = choice.session;
 document.title = `${CFG.short} · Race — RaceLimit Live`;
 const $ = (id) => document.getElementById(id);
@@ -87,7 +87,7 @@ const raw = await (await fetch(`../data/tracks/${CFG.slug}.json`)).json();
 // the real shape, heights and pit lane (from F1's position data), if we have them for this circuit
 const real = await fetch(`../data/race/${CFG.slug}.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 // and its real surroundings from OpenStreetMap, lined up with the track (buildings, water, tunnels, gravel traps…)
-const map = await fetch(`../data/race-world/${CFG.slug}.json?v=mycj7238`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+const map = await fetch(`../data/race-world/${CFG.slug}.json?v=mycy0kom`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 // (for the Unity version only, asked for by export-track.mjs: the far skyline and where the landmarks go)
 if (globalThis.RL_DENSE && map) map.skyline = await fetch(`../data/race-skyline/${CFG.slug}.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 const tr = buildTrack(raw, CFG, real, map);
@@ -141,17 +141,7 @@ const livery = { era: [1998, 2009, 2014, 2017, 2022, 2026].includes(eraQ) ? eraQ
 const startTyre = COMPOUNDS[load("race.tyre", "medium")] ? load("race.tyre", "medium") : "medium";
 const tyreLabel = (k) => `C · ${COMPOUNDS[k].name.toUpperCase()}`;
 const car = f1car({ ...livery, aero: "corner", compound: COMPOUNDS[startTyre].color, compoundName: tyreLabel(startTyre) });
-{
-  // the 2026 wings move: build the "straight mode" car too and keep its flaps, hidden, in the same places
-  const other = f1car({ ...livery, aero: "straight" }), a = [], b = [];
-  car.traverse((m) => m.isMesh && a.push(m)); other.traverse((m) => m.isMesh && b.push(m));
-  if (a.length === b.length) for (let k = 0; k < a.length; k++) {
-    const pa = a[k].geometry.attributes.position, pb = b[k].geometry.attributes.position;
-    if (pa.count !== pb.count) continue;
-    let diff = false; for (let j = 0; j < pa.array.length && !diff; j += 97) if (Math.abs(pa.array[j] - pb.array[j]) > 1e-4) diff = true;
-    if (diff || a[k].rotation.x !== b[k].rotation.x) { a[k].userData.aero = "corner"; b[k].userData.aero = "straight"; b[k].visible = false; a[k].parent.add(b[k]); }
-  }
-}
+const flaps = []; car.traverse((o) => o.userData.flap && flaps.push(o)); // (the 2026 wings move)
 const CK = car.userData.ck;
 car.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; if (m.material?.clearcoat !== undefined) { m.material.envMapIntensity = 0.4; m.material.clearcoat = Math.min(m.material.clearcoat, 0.3); } } });
 // wheels: a steering pivot around each wheel so the front ones can turn while they spin
@@ -168,7 +158,7 @@ const armRig = arms.map((m) => {
   pivot.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
   return { pivot, mesh: m, len, side: Math.sign(shoulder.x) };
 });
-const merged = mergeCar(car, [...wheels.map((w) => w.pivot), car.userData.steering, ...armRig.map((a) => a.pivot)]);
+const merged = mergeCar(car, [...flaps, ...wheels.map((w) => w.pivot), car.userData.steering, ...armRig.map((a) => a.pivot)]);
 for (const w of wheels) mergeCar(w.group); if (car.userData.steering) mergeCar(car.userData.steering);
 // suspension: everything except the wheels sits on a "body" that moves on springs (dives under braking,
 // squats when accelerating, rolls in corners, rides the bumps and sinks with downforce); the wheels stay on the road
@@ -177,8 +167,9 @@ for (const ch of [...car.children]) if (!wheels.some((w) => w.pivot === ch)) bod
 car.add(body);
 const susp = { y: null, v: 0 };
 scene.add(car);
-let aeroShown = "corner";
-const showAero = (mode) => { if (mode === aeroShown) return; aeroShown = mode; car.traverse((m) => { if (m.userData.aero) m.visible = m.userData.aero === mode; }); };
+// the flaps take 0.3 s to turn (the rules allow 0.4)
+let flapAt = 0;
+const moveFlaps = (mode, dt) => { const to = mode === "straight" ? 1 : 0; if (flapAt === to) return; flapAt = to > flapAt ? Math.min(to, flapAt + dt / 0.3) : Math.max(to, flapAt - dt / 0.3); const t = flapAt * flapAt * (3 - 2 * flapAt); for (const f of flaps) setFlap(f, t); };
 let cockpitShown = false;
 const showCockpit = (on) => { if (on === cockpitShown) return; cockpitShown = on; car.traverse((m) => { if (m.userData.helmet || m.userData.lid || m.userData.inner || m.userData.extTub) m.visible = !on; if (m.userData.cockpitOnly) m.visible = on; }); };
 
@@ -449,7 +440,7 @@ function frame(now) {
       }
     }
   }
-  showAero(c.aeroMode);
+  if (flaps.length) moveFlaps(c.aeroMode, paused ? 0 : dt);
   // the steering wheel's screen (only redrawn when you can see it, about 15 times a second)
   if ((viewMode === "cockpit" || viewMode === "tcam") && now - (wheelDrawnAt || 0) > 66) {
     wheelDrawnAt = now;

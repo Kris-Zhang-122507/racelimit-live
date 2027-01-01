@@ -61,6 +61,7 @@ namespace RaceLimit
                 steeringDir = transform.InverseTransformDirection(steering.TransformDirection(Vector3.forward)).z <= 0 ? 1f : -1f;
             }
             var sc = Find(model, "RL_WheelScreen"); screen = sc != null ? sc.GetComponent<Renderer>() : null;
+            RLFlaps.Build(gameObject); // (2026: the wings move)
             if (GetComponent<Rigidbody>() != null) CarShape.Build(gameObject, era);  // (solid in the shape of that year's car; not on the menu's turntable)
             if (applyPerformance && car != null) Performance(GameData.Era(era));
         }

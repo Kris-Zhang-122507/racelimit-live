@@ -80,13 +80,15 @@ namespace RaceLimit
                 // the new picture in it, closer in as it has no second layer)
                 bool lamps = night && mn.StartsWith("rl_ground"); if (lamps && s.own) continue; if (lamps) s.tile = Mathf.Min(s.tile, 9f);
                 Material m;
-                if (!made.TryGetValue(mn, out m))
+                // (two-sided only where the model says so: a roof that was given two faces, drawn from both sides, flickers)
+                bool both = r.sharedMaterial.doubleSidedGI; string id = both ? mn + "|2" : mn;
+                if (!made.TryGetValue(id, out m))
                 {
                     var a = Resources.Load<Texture2D>("RL_HD/" + s.tex + "_a"); if (a == null) continue;
                     if (lamps) { m = new Material(r.sharedMaterial) { name = mn }; Put(m, a, "baseColorTexture", "_BaseMap"); float lift = s.tex == "asphalt" ? 1.2f : s.tex == "paving" ? 0.7f : 1f; foreach (var p in new[] { "baseColorFactor", "_BaseColor" }) if (lift != 1f && m.HasProperty(p)) { Color bc = m.GetColor(p) * lift; bc.a = 1; m.SetColor(p, bc); break; } } // (as bright under the lamps as the picture it replaces)
                     else
                     {
-                        m = new Material(lit) { name = mn }; m.SetTexture("_BaseMap", a); m.SetColor("_BaseColor", s.own ? Own(r.sharedMaterial, s.tex) : s.tint); if (s.own) m.SetFloat("_Cull", 0);
+                        m = new Material(lit) { name = mn }; m.SetTexture("_BaseMap", a); m.SetColor("_BaseColor", s.own ? Own(r.sharedMaterial, s.tex) : s.tint); if (both && s.wall) { m.SetFloat("_Cull", 0); m.doubleSidedGI = true; }
                         var d = Resources.Load<Texture2D>("RL_HD/" + s.det + "_d"); var dn = Resources.Load<Texture2D>("RL_HD/" + s.det + "_dn");
                         if (d != null && dn != null)
                         {
@@ -97,7 +99,7 @@ namespace RaceLimit
                         // (how smooth from place to place: worn, sealed and cracked asphalt catch a low sun differently)
                         var sm = s.metal > 0 ? null : Resources.Load<Texture2D>("RL_HD/" + s.tex + "_s"); if (sm != null) { m.SetTexture("_MetallicGlossMap", sm); m.EnableKeyword("_METALLICSPECGLOSSMAP"); }
                     }
-                    made[mn] = m;
+                    made[id] = m;
                 }
                 var mesh = Object.Instantiate(src); mesh.name = src.name + " (HD)";
                 var v = mesh.vertices; var uv = new Vector2[v.Length]; var tf = r.transform; float k = 1f / s.tile;

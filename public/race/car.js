@@ -2,8 +2,8 @@
 // z forward, y up, metres; origin on the ground at the middle of the wheelbase.
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { loft, wing, sweep, cascade, rollWing, plate, ring, DEF, tex, canvas, decal, liveryMap, tyreMap, helmetMap, carbon, carbonMatte, boxUV, span, tube, sideUV, join } from "./car-kit.js?v=mycj7238";
-import { buildWheel, drawWheelScreen } from "./wheel.js?v=mycj7238";
+import { loft, wing, sweep, cascade, rollWing, plate, ring, DEF, tex, canvas, decal, liveryMap, tyreMap, helmetMap, carbon, carbonMatte, boxUV, span, tube, sideUV, join } from "./car-kit.js?v=mycy0kom";
+import { buildWheel, drawWheelScreen } from "./wheel.js?v=mycy0kom";
 export { drawWheelScreen };
 
 // ---------- eras ----------
@@ -26,10 +26,10 @@ const NOSES = {
   narrow: [[0.0, 0.4, 0.48, 0.15, 0.24], [0.3, 0.28, 0.44, 0.11, 0.15], [0.7, 0.18, 0.35, 0.07, 0.08], [0.92, 0.12, 0.3, 0.045, 0.05], [1, 0.05, 0.29, 0.02, 0.02]],
   low22: [[0.0, 0.44, 0.47, 0.16, 0.25], [0.3, 0.36, 0.41, 0.13, 0.16], [0.65, 0.29, 0.29, 0.085, 0.095], [0.88, 0.24, 0.195, 0.05, 0.055], [0.97, 0.19, 0.16, 0.03, 0.035], [1, 0.12, 0.15, 0.012, 0.018]],
   long26: [[0.0, 0.44, 0.47, 0.16, 0.25], [0.3, 0.33, 0.41, 0.13, 0.16], [0.65, 0.24, 0.3, 0.09, 0.1], [0.9, 0.15, 0.23, 0.05, 0.055], [1, 0.05, 0.2, 0.015, 0.025]],
-  mid26: [[0.0, 0.43, 0.465, 0.165, 0.24], [0.3, 0.355, 0.42, 0.135, 0.165], [0.65, 0.285, 0.325, 0.09, 0.1], [0.88, 0.235, 0.25, 0.055, 0.06], [0.97, 0.19, 0.215, 0.035, 0.04], [1, 0.12, 0.205, 0.015, 0.02]],
+  mid26: [[0.0, 0.43, 0.465, 0.165, 0.24], [0.3, 0.365, 0.42, 0.135, 0.165], [0.6, 0.312, 0.34, 0.098, 0.108], [0.8, 0.28, 0.272, 0.07, 0.072], [0.91, 0.262, 0.237, 0.056, 0.056], [0.96, 0.246, 0.222, 0.047, 0.047], [0.985, 0.216, 0.215, 0.036, 0.036], [0.997, 0.164, 0.212, 0.021, 0.021], [1, 0.09, 0.211, 0.006, 0.006]],
 };
 // how far the nose tip sits behind the front wing leading edge
-const NOSE_BACK = { high98: 0.06, high09: 0.1, low16: 0.04, narrow: 0.1, low22: 0.02, mid26: 0.13, long26: 0.03 };
+const NOSE_BACK = { high98: 0.06, high09: 0.1, low16: 0.04, narrow: 0.1, low22: 0.02, mid26: 0.15, long26: 0.03 };
 
 // the cross-section of a superellipse key at height y: half-width (0 if outside)
 function halfWidthAt(k, y) {
@@ -80,6 +80,20 @@ function mirrorTex(s) {
   }));
   return (_mirror[s] = t);
 }
+
+// turns a flap: 0 closed (corners), 1 open (straights)
+export function setFlap(h, t) { const f = h.userData.flap; h.quaternion.copy(f.rest).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), (-f.open * t * Math.PI) / 180)); }
+// a thin curved plate: f(u, v) gives its middle surface, `th` how thick it is; rounded off at the edges
+function sheet(I, J, f, th) {
+  const P = [], at = (i, j) => P[i * (J + 1) + j]; for (let i = 0; i <= I; i++) for (let j = 0; j <= J; j++) P.push(new THREE.Vector3(...f(i / I, j / J)));
+  const pos = [], idx = [], n = new THREE.Vector3(), M = (I + 1) * (J + 1);
+  for (const sd of [1, -1]) for (let i = 0; i <= I; i++) for (let j = 0; j <= J; j++) { n.copy(at(Math.min(I, i + 1), j)).sub(at(Math.max(0, i - 1), j)).cross(at(i, Math.min(J, j + 1)).clone().sub(at(i, Math.max(0, j - 1)))).normalize(); const e = i === 0 || j === 0 || i === I || j === J ? 0.35 : 1; const p = at(i, j); pos.push(p.x + n.x * sd * th * e / 2, p.y + n.y * sd * th * e / 2, p.z + n.z * sd * th * e / 2); }
+  const q = (a, b, c, d) => idx.push(a, b, c, a, c, d), k = (i, j) => i * (J + 1) + j;
+  for (let i = 0; i < I; i++) for (let j = 0; j < J; j++) { q(k(i, j), k(i + 1, j), k(i + 1, j + 1), k(i, j + 1)); q(M + k(i, j), M + k(i, j + 1), M + k(i + 1, j + 1), M + k(i + 1, j)); }
+  const rim = (a, b) => q(a, M + a, M + b, b); for (let i = 0; i < I; i++) { rim(k(i, 0), k(i + 1, 0)); rim(k(i + 1, J), k(i, J)); } for (let j = 0; j < J; j++) { rim(k(0, j + 1), k(0, j)); rim(k(I, j), k(I, j + 1)); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+const ball = (a, b, c) => { const g = new THREE.SphereGeometry(1, 18, 12); g.scale(a, b, c); g.computeVertexNormals(); return g; };
 
 export function f1car(o = {}) {
   const { era = 2022, body = "#FFA51F", accent = "#16171B", stripe = "#F4F4F4", style = "split", team = "RACELIMIT", compound = "#FFD23F", compoundName = "C4 · SOFT", number = "27", helmet = ["#FFA51F", "#16171B"], tcam = "#111", damage = {}, aero = "corner", drs = false, wheel = true, glow = 0, finish = "gloss", rimColor = null, downforce = "med", podStyle = "downwash", noseStyle = "standard", cooling = null, sponsor = null, exGlow = 0, flame = 0 } = o;
@@ -388,6 +402,9 @@ export function f1car(o = {}) {
     }
   }
 
+  // a flap that turns: its parts hang in a group lying on the hinge line (its x axis, from a to b). userData.flap is how far it opens,
+  // in degrees; the web game and the Unity version turn it between 0 and that.
+  const hinge = (a, b, open, name, parts, parent = g) => { const h = new THREE.Group(); h.position.copy(a); h.quaternion.setFromUnitVectors(V(1, 0, 0), b.clone().sub(a).normalize()); g.add(h); g.updateMatrixWorld(true); if (parent !== g) parent.attach(h); for (const q of parts) h.attach(q); h.userData.flap = { open, name, rest: h.quaternion.clone() }; return h; };
   // ---------- front wing ----------
   const mats4 = [carbon, carbon, paint, dark, carbon];
   const fwEndplate = (W, els, s, tall = 0.04, foot = true) => {
@@ -426,10 +443,45 @@ export function f1car(o = {}) {
   };
   if (damage.frontWing !== false) {
     if (E.fw === "active26") {
-      // a long, shallow main plane and two flaps, the slots between them open to the air; the flaps lie flat on the straights
-      const W = 0.86, open = aero === "straight";
-      frontWing(W, { chords: [0.27, 0.165, 0.135], baseY: 0.075, rise: 0.045, sweepBack: 0.17, angles: [0.045, 0.2, 0.36], out: [0.03, 0.12, 0.2], open: open ? [0, 0.75, 0.8] : [0, 0, 0], from: [0, 0.1, 0.1], gap: 0.016 }, [carbon, dark, paint]);
-      for (const s of [-1, 1]) add(tube([V(s * 0.062, 0.215, tipZ - 0.06), V(s * 0.066, 0.17, tipZ - 0.07), V(s * 0.07, 0.115, tipZ - 0.1)], () => [0.006, 0.05], 8, 10), carbon);
+      // 2026: a main plane that runs low under the nose and sweeps up to each side, a middle element the nose stands on, and a deep
+      // flap each side of the nose that turns flat on the straights. The ends stand inboard of the tips; outside them a footplate
+      // rolls over and out to the full width.
+      const W = 0.7, OUT = 0.944, N = 64, sm = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+      const at = (x) => { const q = Math.abs(x) / W, lift = sm(0.16, 0.62, q), hump = sm(0.16, 0.6, q) * (1 - 0.3 * sm(0.72, 1, q));
+        const y0 = 0.07 + 0.078 * lift - 0.012 * sm(0.7, 1, q), z0 = fwZ - 0.2 * q ** 1.7, c0 = 0.235 - 0.03 * q, a0 = 0.035 + 0.05 * hump, e0 = { x, y: y0, z: z0, c: c0, a: a0, t: 0.085 };
+        const c1 = 0.118, a1 = 0.15 + 0.11 * hump, e1 = { x, y: y0 + c0 * Math.sin(a0) + 0.0125, z: z0 - c0 * Math.cos(a0) + 0.014, c: c1, a: a1, t: 0.085 };
+        const e2 = { x, y: e1.y + c1 * Math.sin(a1) + 0.0125, z: e1.z - c1 * Math.cos(a1) + 0.014, c: 0.1 + 0.115 * hump, a: 0.34 + 0.2 * hump, t: 0.065 }; return [e0, e1, e2]; };
+      const top = (x, k, u) => { const e = at(x)[k]; return V(x, e.y + u * e.c * Math.sin(e.a) + 0.006, e.z - u * e.c * Math.cos(e.a)); };
+      add(wing(span(-W, W, N, (x) => at(x)[0]), { P: 18, camber: 0.075 }), carbon); add(wing(span(-W, W, N, (x) => at(x)[1]), { P: 16, camber: 0.06 }), carbon);
+      const epDecal = decal("QUILLON", { w: 512, h: 160, font: "700 112px BC", color: "#F2F4F7" });
+      for (const s of [-1, 1]) {
+        const xa = s > 0 ? 0.152 : 0.012 - W, xb = s > 0 ? W - 0.012 : -0.152, fl = add(wing(span(xa, xb, 36, (x) => at(x)[2]), { P: 16, camber: 0.07 }), paint), ea = at(xa)[2], eb = at(xb)[2];
+        hinge(V(xa, ea.y, ea.z), V(xb, eb.y, eb.z), 25, s > 0 ? "FL" : "FR", [fl]);
+        // the end: low in front, its edge curving up to a tall back; it toes out and leans a little
+        const end = (u, v) => { const q = u, lo = 0.056, hi = 0.1 + 0.222 * (1 - (1 - Math.min(1, q / 0.74)) ** 2.3) + 0.01 * q, y = lo + (hi - lo) * v; return [s * (W - 0.006 + 0.05 * q ** 1.6 + 0.05 * (y - 0.06)), y, fwZ - 0.17 - 0.475 * q - 0.04 * v * (1 - q)]; };
+        add(sheet(26, 12, end, 0.009), carbon);
+        { // (a sponsor's name on its outside)
+          const I = 10, pos = [], uv = [], idx = []; for (let i = 0; i <= I; i++) for (const j of [0, 1]) { const u = 0.46 + 0.47 * (i / I), h = (q) => (end(u, 1)[1] - 0.056) * q, y = 0.16 + 0.07 * j, p = end(u, (y - 0.056) / h(1)); pos.push(p[0] + s * 0.0065, p[1], p[2]); uv.push(s > 0 ? i / I : 1 - i / I, j); if (i < I) { const a = i * 2; s > 0 ? idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3) : idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+          const dg = new THREE.BufferGeometry(); dg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); dg.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); dg.setIndex(idx); dg.computeVertexNormals(); add(dg, epDecal).castShadow = false;
+        }
+        // the footplate: flat in front; further back it dips, rolls over and ends in a lip turned down
+        add(sheet(26, 22, (u, v) => { const r = 0.25 + 0.75 * sm(0, 0.6, u), y = 0.056 + r * (-0.006 * Math.sin(Math.PI * Math.min(1, v / 0.3)) + 0.082 * sm(0.24, 0.68, v) - 0.052 * Math.max(0, (v - 0.68) / 0.32) ** 1.7) + 0.01 * u, toe = 0.05 * u ** 1.6, edge = OUT - W + 0.01 - toe - 0.02 * (1 - sm(0, 0.35, u)); return [s * (W - 0.01 + toe + edge * v), y, fwZ - 0.185 - 0.07 * v ** 1.6 - (0.455 - 0.05 * v) * u]; }, 0.008), carbon);
+        // on it, an upright vane; near the end's top, a small winglet with a pod on its tip
+        add(sheet(10, 4, (u, v) => [s * (0.868 + 0.022 * u), 0.118 + 0.006 * u + 0.062 * v, fwZ - 0.5 - 0.1 * u], 0.006), carbon);
+        add(wing([0, 1].map((t) => { const k = s > 0 ? t : 1 - t; return { x: s * (W + 0.034 + 0.082 * k), y: 0.268, z: fwZ - 0.47 - 0.012 * k, c: 0.07, a: 0.2, t: 0.08 }; }), { P: 8 }), carbon);
+        add(ball(0.011, 0.011, 0.03), dark, s * (W + 0.119), 0.272, fwZ - 0.5);
+        // under the wing, a strake; between the elements, small links; on the hinge line, a rounded pod
+        { const e = at(s * 0.49)[0]; add(sheet(8, 3, (u, v) => [s * (0.478 + 0.03 * u), e.y + 0.006 - 0.052 * v * (0.35 + 0.65 * sm(0, 0.4, u)), e.z - 0.045 - 0.17 * u], 0.005), carbon); }
+        for (const x of [0.24, 0.57]) { const a = top(s * x, 0, 0.8), b = top(s * x, 1, 0.34); add(plate([[a.z, a.y - 0.008], [b.z, b.y - 0.006], [b.z - 0.014, b.y + 0.004], [a.z + 0.01, a.y + 0.006]], 0.002), carbon, s * x, 0, 0); }
+        { const x = 0.375, e = at(s * x)[2], f = at(s * x)[0], m = add(loft([{ z: 0.052, w: 0.008, yc: 0, ht: 0.004, hb: 0.004, n: 2 }, { z: 0.04, w: 0.03, yc: 0, ht: 0.019, hb: 0.018, n: 2 }, { z: 0.01, w: 0.042, yc: 0.002, ht: 0.03, hb: 0.024, n: 2.1 }, { z: -0.04, w: 0.03, yc: 0.006, ht: 0.021, hb: 0.016, n: 2 }, { z: -0.085, w: 0.005, yc: 0.01, ht: 0.003, hb: 0.003, n: 2 }], { R: 28, per: 6 }), carbon, s * x, e.y + 0.014, e.z + 0.008); m.rotation.x = 0.22;
+          add(plate([[f.z - 0.13, f.y + 0.012], [f.z - 0.19, f.y + 0.014], [e.z - 0.012, e.y + 0.012], [e.z + 0.03, e.y + 0.01]], 0.007), carbon, s * x, 0, 0); } // (with a leg down to the main plane)
+        // the nose stands on the middle element on two blades
+        const nz = at(0.07)[1], ny = nz.y + 0.01, pg = wing([0, 0.3, 0.65, 1].map((t) => ({ x: ny + (0.205 - ny) * t, y: 0, z: nz.z + 0.005 - 0.025 * t, c: 0.105 + 0.05 * t, a: 0, t: 0.13 })), { P: 12, camber: 0 }); pg.rotateZ(Math.PI / 2); add(pg, carbon, s * 0.068, 0, 0);
+        // the actuator's arm out to the flap
+        add(tube([V(s * 0.03, at(0)[2].y + 0.022, at(0)[2].z - 0.03), V(s * 0.1, ea.y + 0.02, ea.z - 0.032), V(s * 0.166, at(0.166)[2].y + 0.014, at(0.166)[2].z - 0.03)], () => [0.006, 0.006], 10, 8), dark);
+      }
+      // the actuator that turns the flaps, in its housing under the nose
+      { const e = at(0); add(loft([{ z: e[1].z + 0.01, w: 0.03, yc: e[1].y + 0.018, ht: 0.008, hb: 0.012 }, { z: e[1].z - 0.05, w: 0.078, yc: e[1].y + 0.032, ht: 0.022, hb: 0.024, n: 2.8 }, { z: e[2].z - 0.06, w: 0.086, yc: e[2].y + 0.026, ht: 0.024, hb: 0.026, n: 2.8 }, { z: e[2].z - 0.15, w: 0.05, yc: e[2].y + 0.04, ht: 0.014, hb: 0.014, n: 2.4 }], { R: 32, per: 5 }), dark); }
     } else if (E.fw === "swept22") {
       // four elements running the full width, curling up into a rolled endplate
       frontWing(0.96, { chords: [0.27, 0.145, 0.125, 0.105], baseY: 0.08, rise: 0.05, sweepBack: 0.3, angles: [0.05, 0.19, 0.34, 0.5], out: [0.04, 0.13, 0.2, 0.26], from: [0, 0.1, 0.11, 0.12], gap: 0.014 }, [carbon, carbon, dark, paint]);
@@ -468,10 +520,12 @@ export function f1car(o = {}) {
     // middle and rising to its tips; ends that run all the way down, turning inwards below the wing towards the diffuser; two
     // thin pillars leaning back either side of the exhaust; and a bar joining the feet of the ends to the crash structure.
     // (Heights in the rules are measured from the car's reference plane, which rides about 7 cm above the road: UP.)
-    const UP = 0.07, X = (r) => zr - r, W = 0.552, open = aero === "straight", DF = { low: { c: 0.84, a: 0.45 }, med: { c: 1, a: 1 }, high: { c: 1.06, a: 1.12 } }[downforce] || { c: 1, a: 1 };
+    const UP = 0.07, X = (r) => zr - r, W = 0.552, DF = { low: { c: 0.84, a: 0.45 }, med: { c: 1, a: 1 }, high: { c: 1.06, a: 1.12 } }[downforce] || { c: 1, a: 1 };
     const rise = (x) => { const q = Math.min(1, Math.max(0, (Math.abs(x) - 0.06) / 0.44)); return 0.036 * q * q * (3 - 2 * q); };
-    let r = 0.245, y = 0.712 + UP; const el = []; for (const [c0, a0, aO, t] of [[0.215, 0.06, 0.06, 0.1], [0.14, 0.32, 0.05, 0.085], [0.105, 0.6, 0.08, 0.085]]) { const c = c0 * (el.length ? DF.c : 1), a = open ? aO : el.length ? a0 * (0.35 + 0.65 * DF.a) : a0; el.push({ y, r, c, a, t }); r += c * Math.cos(a) - 0.016; y += c * Math.sin(a) + 0.017; }
-    el.forEach((e, k) => add(wing(span(-W, W, 36, (x) => ({ y: e.y + rise(x), z: X(e.r), c: k === 2 && Math.abs(x) < 0.05 ? e.c * (0.8 + 0.2 * (Math.abs(x) / 0.05)) : e.c, a: e.a, t: e.t })), { P: 18, camber: k ? 0.055 : 0.085 }), k === 2 ? paint : k ? dark : carbon));
+    let r = 0.245, y = 0.712 + UP; const el = []; for (const [c0, a0, aO, t] of [[0.215, 0.06, 0.06, 0.1], [0.14, 0.32, 0.05, 0.085], [0.105, 0.6, 0.08, 0.085]]) { const c = c0 * (el.length ? DF.c : 1), a = el.length ? a0 * (0.35 + 0.65 * DF.a) : a0; el.push({ y, r, c, a, t, to: aO }); r += c * Math.cos(a) - 0.016; y += c * Math.sin(a) + 0.017; }
+    const rwEls = el.map((e, k) => add(wing(span(-W, W, 36, (x) => ({ y: e.y + rise(x), z: X(e.r), c: k === 2 && Math.abs(x) < 0.05 ? e.c * (0.8 + 0.2 * (Math.abs(x) / 0.05)) : e.c, a: e.a, t: e.t })), { P: 18, camber: k ? 0.055 : 0.085 }), k === 2 ? paint : k ? dark : carbon));
+    // (on the straights the middle flap turns flat about its front edge and takes the top one with it, which turns on top of that)
+    let rwHinge; { const q = (k) => [V(-W, el[k].y + rise(W), X(el[k].r)), V(W, el[k].y + rise(W), X(el[k].r))], DEG = 180 / Math.PI, t1 = (el[1].a - el[1].to) * DEG, h1 = hinge(...q(1), t1, "R1", [rwEls[1]]); rwHinge = h1; hinge(...q(2), (el[2].a - el[2].to) * DEG - t1, "R2", [rwEls[2]], h1); }
     // the ends
     const out = rounded([[0.305, 0.885], [0.75, 0.885], [0.75, 0.69], [0.655, 0.36], [0.62, 0.262], [0.405, 0.262], [0.222, 0.69], [0.24, 0.81]].map(([a, h]) => [a, h > 0.5 ? h + UP : h + UP * 0.5]), 0.045), across = (yy0) => { const yy = yy0 - UP; const q = Math.min(1, Math.max(0, (yy - 0.36) / 0.34)); return 0.366 + 0.196 * q * q * (3 - 2 * q) + 0.004 * Math.max(0, (yy - 0.82) / 0.06); };
     const row = (yy) => { let a = 9, b = -9; for (let i = 0; i < out.length; i++) { const p = out[i], q = out[(i + 1) % out.length]; if ((p[1] - yy) * (q[1] - yy) <= 0 && Math.abs(p[1] - q[1]) > 1e-9) { const u = p[0] + (q[0] - p[0]) * (yy - p[1]) / (q[1] - p[1]); a = Math.min(a, u); b = Math.max(b, u); } } return [a, b]; };
@@ -493,8 +547,9 @@ export function f1car(o = {}) {
     // the crash structure, with the rain light on its end
     add(loft([{ z: X(0.71), w: 0.105, yc: 0.292, ht: 0.05, hb: 0.05, n: 4 }, { z: X(0.5), w: 0.13, yc: 0.29, ht: 0.06, hb: 0.065, n: 4 }, { z: X(0.25), w: 0.18, yc: 0.29, ht: 0.075, hb: 0.085, n: 3.6 }, { z: X(0), w: 0.25, yc: 0.3, ht: 0.1, hb: 0.12, n: 3.2 }], { R: 44, per: 6 }), carbon);
     add(new RoundedBoxGeometry(0.066, 0.062, 0.014, 2, 0.006), rl, 0, 0.292, X(0.712));
-    // the flaps' actuator: a thin upright fin in the middle, from the main plane back to the top flap
-    add(plate(rounded([[X(0.285), 0.734], [X(0.36), 0.772], [X(0.47), 0.825], [X(0.57), 0.862], [X(0.575), 0.83], [X(0.47), 0.765], [X(0.43), 0.725]].map(([a, h]) => [a, h + UP]), 0.02), 0.02), carbon);
+    // the flaps' actuator: a low fin in the middle of the main plane, and on the flaps the plate it pulls, which turns with them
+    const finP = (pts, w) => add(plate(rounded(pts.map(([a, h]) => [X(a), h + UP]), 0.012), w), carbon);
+    finP([[0.285, 0.734], [0.36, 0.762], [0.455, 0.778], [0.492, 0.772], [0.488, 0.752], [0.43, 0.725]], 0.02); g.updateMatrixWorld(true); rwHinge.attach(finP([[0.458, 0.772], [0.52, 0.826], [0.57, 0.858], [0.576, 0.832], [0.5, 0.768], [0.47, 0.752]], 0.012));
     rwDecalX = 0.565; rwDecalY = 0.8 + UP;
   } else if (E.rw === "spoon") {
     const W = 0.52;
@@ -593,6 +648,7 @@ export function f1car(o = {}) {
     }
   }
   if (modern) g.traverse((m) => { const u = m.userData; if (u.extTub || u.lid || (u.inner && u.inner !== "pad")) u.extTub = u.lid = u.inner = undefined; }); // (stays in view from the cockpit)
+  if (aero === "straight") g.traverse((o) => o.userData.flap && setFlap(o, 1));
   return g;
 }
 

@@ -24,7 +24,7 @@ namespace RaceLimit
             new Dim { year = 2014, axle = 1.70f, wheelR = 0.33f, half = 0.87f, fwBack = 2.35f, fwFront = 2.88f, fwHalf = 0.84f, tip = 2.81f, rwBack = -2.89f, rwFront = -2.28f, rwHalf = 0.40f, rwTop = 1.12f, podHalf = 0.59f, podBack = -0.95f, podFront = 0.94f },
             new Dim { year = 2017, axle = 1.80f, wheelR = 0.33f, half = 1.00f, fwBack = 2.38f, fwFront = 3.02f, fwHalf = 0.99f, tip = 2.95f, rwBack = -3.11f, rwFront = -2.37f, rwHalf = 0.50f, rwTop = 1.04f, podHalf = 0.60f, podBack = -1.10f, podFront = 1.00f, halo = true },
             new Dim { year = 2022, axle = 1.80f, wheelR = 0.362f, half = 0.99f, fwBack = 2.39f, fwFront = 3.18f, fwHalf = 0.98f, tip = 3.17f, rwBack = -3.02f, rwFront = -2.40f, rwHalf = 0.55f, rwTop = 1.05f, podHalf = 0.66f, podBack = -1.15f, podFront = 0.76f, halo = true },
-            new Dim { year = 2026, axle = 1.70f, wheelR = 0.352f, half = 0.95f, fwBack = 2.40f, fwFront = 3.03f, fwHalf = 0.91f, tip = 2.95f, rwBack = -2.46f, rwFront = -1.93f, rwHalf = 0.57f, rwTop = 0.96f, podHalf = 0.68f, podBack = -1.01f, podFront = 0.95f, halo = true },
+            new Dim { year = 2026, axle = 1.70f, wheelR = 0.352f, half = 0.95f, fwBack = 2.42f, fwFront = 3.03f, fwHalf = 0.945f, tip = 2.93f, rwBack = -2.46f, rwFront = -1.93f, rwHalf = 0.57f, rwTop = 0.96f, podHalf = 0.68f, podBack = -1.01f, podFront = 0.95f, halo = true },
         };
         static Dim For(int year) { var best = dims[dims.Length - 1]; int d = 9999; foreach (var q in dims) if (Mathf.Abs(q.year - year) < d) { d = Mathf.Abs(q.year - year); best = q; } return best; }
         public static float Length(int year) { var d = For(year); return Mathf.Max(d.fwFront, d.tip) - d.rwBack; }

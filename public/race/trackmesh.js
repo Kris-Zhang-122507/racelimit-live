@@ -4,14 +4,14 @@
 // start gantry and brake boards. Everything is generated, nothing is downloaded.
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { addProps } from "./trackprops.js?v=mycj7238";
-import { pitKit, pitBuilding, pitStand, heap } from "./pits.js?v=mycj7238";
-import { TEAMS } from "./car.js?v=mycj7238";
-import { prepareMap, settleWater, buildMap } from "./trackworld.js?v=mycj7238";
-import { pointInPoly as inPoly } from "./trackworld.js?v=mycj7238";
-import { stand, standMaterials, Kit } from "./stands.js?v=mycj7238";
-import { keepFree } from "./landmarks.js?v=mycj7238";
-import { farLand } from "./farland.js?v=mycj7238";
+import { addProps } from "./trackprops.js?v=mycy0kom";
+import { pitKit, pitBuilding, pitStand, heap } from "./pits.js?v=mycy0kom";
+import { TEAMS } from "./car.js?v=mycy0kom";
+import { prepareMap, settleWater, buildMap } from "./trackworld.js?v=mycy0kom";
+import { pointInPoly as inPoly } from "./trackworld.js?v=mycy0kom";
+import { stand, standMaterials, Kit } from "./stands.js?v=mycy0kom";
+import { keepFree } from "./landmarks.js?v=mycy0kom";
+import { farLand } from "./farland.js?v=mycy0kom";
 
 const smoothstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };

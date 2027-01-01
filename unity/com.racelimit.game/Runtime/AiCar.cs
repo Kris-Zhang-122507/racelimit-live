@@ -39,7 +39,7 @@ namespace RaceLimit
                 if (zf < zr) go.transform.localRotation = Quaternion.Euler(0, 180, 0);
                 CarGarage.Paint(go.transform, t); far = go.GetComponentsInChildren<Renderer>(true);
             }
-            FindParts();
+            FindParts(); RLFlaps.Build(gameObject);
             RLLook.Gloss(transform); RLLook.CarDetail(transform, null, this);
             var lod = gameObject.AddComponent<LODGroup>();
             lod.SetLODs(far == null ? new[] { new LOD(0.012f, near) } : new[] { new LOD(0.16f, near), new LOD(0.012f, far) }); lod.RecalculateBounds();

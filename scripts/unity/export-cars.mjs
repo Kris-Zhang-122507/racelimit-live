@@ -27,6 +27,7 @@ for (const era of ERAS) {
     const car = window.__car, sw = window.__sw;
     car.position.set(0, 0, 0); car.quaternion.identity(); car.updateMatrixWorld(true);
     for (const w of car.userData.wheels ?? []) { const pv = w.group.parent, wp = new THREE.Vector3(); w.group.getWorldPosition(wp); const nm = `${wp.z > 0 ? "F" : "R"}${wp.x > 0 ? "L" : "R"}`; pv.name = "RL_Wheel_" + nm; w.group.name = "RL_WheelSpin_" + nm; }
+    car.traverse((o) => { if (o.userData.flap) o.name = `RL_Flap_${o.userData.flap.name}_${o.userData.flap.open.toFixed(1).replace(".", "p")}`; }); // (the wings' flaps, with how many degrees each opens about its own x axis)
     let hn = 0;
     car.traverse((o) => { if (o.userData.helmet || o.userData.lid || o.userData.inner || o.userData.extTub) o.name = "RL_HideInCockpit_" + hn++; else if (o.userData.cockpitOnly) o.name = "RL_CockpitOnly_" + hn++; });
     if (sw) { sw.rotation.z = 0; sw.name = "RL_Steering"; const st = sw.userData.screen?.tex; sw.traverse((o) => { if (o.isMesh && st && o.material?.map === st) o.name = "RL_WheelScreen"; }); }
