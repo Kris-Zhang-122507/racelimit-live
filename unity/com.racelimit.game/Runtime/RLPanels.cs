@@ -5,8 +5,8 @@ namespace RaceLimit
 {
     // The marshals' light panels round the circuit: black boxes of LEDs on a post by the barrier, turned to face the cars coming. They
     // show the flags for the piece of road after them, the safety car and virtual safety car, blue for a car about to be lapped,
-    // and on a wet day raindrops falling where it's raining, or red and yellow stripes where the road is still slippery. The colours are steady;
-    // only the drops move. Where they stand and what each shows: PanelPlan.
+    // and on a wet day raindrops falling where it's raining, or red and yellow stripes where the road is still slippery. They flash
+    // twice a second, as the real ones do, or are steady if that's what you set. Where they stand and what each shows: PanelPlan.
     public class RLPanels : MonoBehaviour
     {
         const float SIZE = 0.97f, DEEP = 0.18f; // (metres, as the real ones)
@@ -56,6 +56,7 @@ namespace RaceLimit
         void Update() { if (Time.time >= next) { next = Time.time + 0.2f; Look(false); } }
         void Look(bool all)
         {
+            face.SetFloat("_Flash", RaceSettings.SafetyCarFlash ? 1 : 0);
             var g = session.race != null ? session.race.logic : null; var w = session.weather; bool wet = w != null && w.on, changed = all;
             for (int k = 0; k < spots.Count; k++)
             {

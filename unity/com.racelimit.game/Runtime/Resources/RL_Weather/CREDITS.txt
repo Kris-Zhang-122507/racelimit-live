@@ -1,0 +1,4 @@
+Rain sounds, from real recordings (edited into loops):
+RL_RainSoft.ogg, RL_RainHard.ogg: "rain" by alex36917, https://freesound.org/people/alex36917/sounds/524605/ (CC BY)
+RL_TyreSpray.ogg: sea wash by Luftrum, https://freesound.org/people/Luftrum/sounds/48412/ (CC BY)
+Found through https://github.com/rafaelmardojai/blanket (SOUNDS_LICENSING.md)

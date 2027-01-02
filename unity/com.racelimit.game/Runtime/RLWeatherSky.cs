@@ -5,30 +5,39 @@ namespace RaceLimit
     // Shows the weather (RLWeather): clouds that form, grow and drift over, the rain hanging under them, the light going as they
     // cover the sun, drops falling, the sound of it, and haze. On a dry day none of this runs and the photographed sky stays (RLSky).
     //
-    // The clouds are real volumes, worked out step by step along every line of sight. That's too much to do for the whole picture
-    // each frame, and clouds are slow, so a round map of the sky is filled a few small squares at a time; each finished one fades in
-    // over the last, moved along with the wind. That costs a laptop hardly anything, so every graphics setting has them.
+    // The clouds are real volumes, worked out step by step along every line of sight (RL_Shaders/RLStorm.hlsl). That's too much to do
+    // for the whole picture each frame, and clouds are slow, so each frame does one in every few points of it and keeps the others from
+    // before, moved with the camera and the wind (RL_CloudView). The lower the graphics setting, the fewer points, and the more frames
+    // they're shared over. Mirrors, puddles and the light only need a small round map of the sky, filled a few squares at a time.
+    // On a dry day the same sky stands over the circuit, without a storm in it, if that's how it's set (Settings > Graphics > Clouds).
     [DefaultExecutionOrder(205)]
     public class RLWeatherSky : MonoBehaviour
     {
         public static RLWeatherSky Current; public static float Open = 1f; // (how much of the sun gets through)
-        RLWeather w; Light sun; float sun0; bool night; Camera cam; Material mapMat, sky, rainMat; readonly RenderTexture[] map = new RenderTexture[3]; Texture2D noise, wet; Color[] wetPx; RLWetRoad road;
+        RLWeather w; Light sun; float sun0; bool night; Camera cam; Material mapMat, sky, rainMat; readonly RenderTexture[] map = new RenderTexture[3]; Texture2D noise, wet; Texture3D shape, detail; Material viewMat; readonly RenderTexture[] kept = new RenderTexture[2]; RenderTexture fresh, freshFar; Color[] wetPx; RLWetRoad road;
         struct Snap { public float t; public Vector2 cam; } readonly Snap[] snap = new Snap[3]; readonly Vector4[] cellA = new Vector4[4], cellB = new Vector4[4];
         const int SIDE = 8; int a, b = 1, c = 2, tile, perFrame = 1, steps = 34; float mix; System.Random rnd = new System.Random(3);
-        Color haze0, zenith0; float fog0, storm = -1, rain, open = 1, envAt, envStorm = -9, wetAt; Vector3 dropAt, camWas, camV; Mesh drops; AudioSource pour, hiss; RaceCar car;
+        Color haze0, zenith0; float fog0, storm = -1, rain, open = 1, envAt, envStorm = -9, wetAt; Vector3 dropAt, camWas, camV; Mesh drops; AudioSource soft, hard, spray; RaceCar car;
 
         // after the circuit's sky and light are set up. False if this project can't (then the photo stays, and it still rains)
         public static bool Build(RLWeather w, TrackInfo track, RaceCar car, string slug, bool night)
         {
-            Current = null; Open = 1f; if (w == null || !w.on) return false;
-            Shader m = Resources.Load<Shader>("RL_Shaders/RL_CloudMap"), s = Resources.Load<Shader>("RL_Shaders/RL_WeatherSky"); if (m == null || s == null || !m.isSupported || !s.isSupported || !SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf)) return false;
-            var go = new GameObject("RL_Weather"); var me = go.AddComponent<RLWeatherSky>(); me.w = w; me.night = night; me.car = car; me.Setup(track, m, s, slug); Current = me; return true;
+            Current = null; Open = 1f; if (w == null || !w.on && (night || !RaceSettings.MovingClouds)) return false;
+            Shader m = Resources.Load<Shader>("RL_Shaders/RL_CloudMap"), s = Resources.Load<Shader>("RL_Shaders/RL_WeatherSky"); if (m == null || s == null || !SystemInfo.supports3DTextures || !m.isSupported || !s.isSupported || !SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf)) return false;
+            var go = new GameObject("RL_Weather"); var me = go.AddComponent<RLWeatherSky>(); me.w = w; me.night = night; me.car = car; if (!me.Setup(track, m, s, slug)) { Destroy(go); return false; } Current = me; return true;
         }
 
-        void Setup(TrackInfo track, Shader m, Shader s, string slug)
+        static Texture3D Noise3(string name, int n, int ch)
         {
+            var b = Resources.Load<TextAsset>("RL_Weather/" + name); if (b == null || b.bytes.Length != n * n * n * ch) return null;
+            var t = new Texture3D(n, n, n, ch == 2 ? TextureFormat.RG16 : TextureFormat.R8, false) { name = name, wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear }; t.SetPixelData(b.bytes, 0); t.Apply(false, true); Resources.UnloadAsset(b); return t;
+        }
+        bool Setup(TrackInfo track, Shader m, Shader s, string slug)
+        {
+            shape = Noise3("RL_CloudShape", 96, 2); detail = Noise3("RL_CloudDetail", 32, 1); if (shape == null || detail == null) return false; Shader.SetGlobalTexture("rlShapeMap", shape); Shader.SetGlobalTexture("rlDetailMap", detail);
+            if (!w.on) w.clear = Random.Range(0.1f, 0.42f);
             var stars = GameObject.Find("RL_Stars"); if (stars != null) Destroy(stars); // (none to see through cloud)
-            int g = Mathf.Clamp(RaceSettings.Graphics, 0, 3), size = g == 0 ? 768 : g == 1 ? 1024 : g == 2 ? 1408 : 1920; steps = g == 0 ? 26 : g == 1 ? 34 : g == 2 ? 46 : 64; perFrame = g >= 2 ? 2 : 1;
+            int g = Mathf.Clamp(RaceSettings.Graphics, 0, 3), size = g == 0 ? 384 : g == 1 ? 512 : g == 2 ? 640 : 768; steps = g == 0 ? 44 : g == 1 ? 60 : g == 2 ? 80 : 112; perFrame = 1;
             sun = RenderSettings.sun; var photo = RLSky.For(slug, night); sun0 = night || sun == null ? 0 : Mathf.Max(1.65f, sun.intensity);
             float[] hz = photo != null ? photo.haze : null; haze0 = night ? new Color(0.045f, 0.05f, 0.062f) : hz != null && hz.Length > 2 ? Color.Lerp(new Color(hz[0], hz[1], hz[2]), new Color(0.5f, 0.57f, 0.66f), 0.6f) : new Color(0.5f, 0.57f, 0.66f);
             zenith0 = night ? new Color(0.006f, 0.009f, 0.02f) : new Color(0.12f, 0.235f, 0.49f); fog0 = night ? 0.00042f : 0.00027f;
@@ -43,7 +52,8 @@ namespace RaceLimit
             cam = Camera.main; if (cam != null) camWas = cam.transform.position; Light(1f, true); Wetness();
             foreach (int i in new[] { a, b }) { c = i; Begin(); Squares(SIDE * SIDE); } c = 2; Begin();
             RenderSettings.skybox = sky; foreach (var k in Camera.allCameras) if (k.CompareTag("MainCamera")) k.clearFlags = CameraClearFlags.Skybox; Show(); DynamicGI.UpdateEnvironment(); envAt = Time.unscaledTime + 6f; envStorm = storm;
-            road = gameObject.AddComponent<RLWetRoad>(); road.Setup(track, w); Drops(g); Sounds();
+            var vs = Resources.Load<Shader>("RL_Shaders/RL_CloudView"); if (vs != null && vs.isSupported && SystemInfo.supportedRenderTargetCount > 1) viewMat = new Material(vs) { name = "RL_CloudView" }; Shader.SetGlobalVector("rlViewZ", Vector4.zero);
+            if (w.on) { road = gameObject.AddComponent<RLWetRoad>(); road.Setup(track, w); Drops(g); Sounds(); } return true;
         }
 
         // ---- the map of the sky ----
@@ -51,14 +61,43 @@ namespace RaceLimit
         void Begin()
         {
             tile = 0; var k = new Snap { t = w.t, cam = CamKm() }; snap[c] = k;
-            for (int i = 0; i < 4; i++)
-            {
-                if (i >= w.cells.Length) { cellA[i] = cellB[i] = Vector4.zero; continue; } var q = w.cells[i]; Vector2 at = (new Vector2(q.x, q.z) + w.wind * w.t - w.mid) * 0.001f - k.cam;
-                cellA[i] = new Vector4(at.x, at.y, q.r * 0.001f, RLWeather.Grown(q, w.t)); cellB[i] = new Vector4(q.peak, q.seed, 0, 0);
-            }
-            mapMat.SetVectorArray("rlCellA", cellA); mapMat.SetVectorArray("rlCellB", cellB); mapMat.SetVector("rlSky0", new Vector4(w.clear, steps, w.t, night ? 1 : 0)); mapMat.SetVector("rlWind", w.wind.normalized * 0.9f); mapMat.SetFloat("rlTurn", (float)rnd.NextDouble());
+            Cells(k.cam); mapMat.SetVectorArray("rlCellA", cellA); mapMat.SetVectorArray("rlCellB", cellB); mapMat.SetVector("rlField", Field(k.cam)); mapMat.SetVector("rlSky0", new Vector4(w.clear, Mathf.Min(steps, 48), w.t, night ? 1 : 0)); mapMat.SetVector("rlWind", Blown()); mapMat.SetFloat("rlTurn", (float)rnd.NextDouble());
             Tell(mapMat);
         }
+        float high; Vector2 Blown() { return w.wind.sqrMagnitude > 0.01f ? w.wind.normalized * 0.9f : new Vector2(0.9f, 0); }
+        // where the rain clouds are from the camera, and how far the air and everything in it has moved (it also boils slowly: the third number)
+        Vector4 Field(Vector2 at) { return new Vector4(at.x - w.wind.x * w.t * 0.001f + 60f, at.y - w.wind.y * w.t * 0.001f + 60f, w.t * 0.00028f, high); }
+        void Cells(Vector2 from)
+        {
+            high = 3.9f; for (int i = 0; i < 4; i++)
+            {
+                if (i >= w.cells.Length) { cellA[i] = cellB[i] = Vector4.zero; continue; } var q = w.cells[i]; Vector2 at = (new Vector2(q.x, q.z) + w.wind * w.t - w.mid) * 0.001f - from;
+                cellA[i] = new Vector4(at.x, at.y, q.r * 0.001f, RLWeather.Grown(q, w.t)); if (cellA[i].w > 0.05f) high = 7.4f; cellB[i] = new Vector4(q.peak, q.seed, 0, 0);
+            }
+        }
+
+        // ---- what the camera sees, a few points at a time ----
+        int block, frame, old_; Vector4 wasX, wasY, wasZ; Vector2 wasAt; float wasT = -1; bool first = true;
+        static void Off(ref RenderTexture t) { if (t != null) { t.Release(); Destroy(t); } t = null; }
+        static RenderTexture Pic(string n, int x, int y, RenderTextureFormat f) { var t = new RenderTexture(x, y, 0, f, RenderTextureReadWrite.Linear) { name = n, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, useMipMap = false }; t.Create(); return t; }
+        void View()
+        {
+            if (viewMat == null || cam == null) return; int g = Mathf.Clamp(RaceSettings.Graphics, 0, 3), most = g == 0 ? 640 : g == 1 ? 960 : g == 2 ? 1280 : 1920, W = Mathf.Max(64, Mathf.Min(most, cam.pixelWidth)), H = Mathf.Max(36, Mathf.RoundToInt(W * (float)cam.pixelHeight / Mathf.Max(1, cam.pixelWidth))); int bl = g == 0 ? 4 : g == 1 ? 3 : 2;
+            if (kept[0] == null || kept[0].width != W || kept[0].height != H || bl != block || !kept[0].IsCreated() || !fresh.IsCreated())
+            {
+                for (int i = 0; i < 2; i++) { Off(ref kept[i]); kept[i] = Pic("RL_CloudView " + i, W, H, RenderTextureFormat.ARGBHalf); } Off(ref fresh); Off(ref freshFar); int x = (W + bl - 1) / bl, y = (H + bl - 1) / bl;
+                fresh = Pic("RL_CloudView new", x, y, RenderTextureFormat.ARGBHalf); freshFar = Pic("RL_CloudView far", x, y, SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.RHalf) ? RenderTextureFormat.RHalf : RenderTextureFormat.ARGBHalf); block = bl; first = true;
+            }
+            // (a little wider than the camera sees, so its edges are there when it turns)
+            var m = cam.projectionMatrix; var q = cam.transform; Vector4 X = q.right, Y = q.up, Z = q.forward; X.w = 1.06f / Mathf.Max(0.01f, m.m00); Y.w = 1.06f / Mathf.Max(0.01f, Mathf.Abs(m.m11)); Z.w = 1; Vector2 at = CamKm(); if ((at - wasAt).sqrMagnitude > 0.01f || Vector3.Dot(Z, wasZ) < 0.8f) first = true;
+            frame++; int n = bl * bl, k = frame % n * (bl == 2 ? 3 : bl == 3 ? 4 : 7) % n; Vector2 moved = at - wasAt - w.wind * ((w.t - wasT) * 0.001f);
+            Cells(at); viewMat.SetVectorArray("rlCellA", cellA); viewMat.SetVectorArray("rlCellB", cellB); viewMat.SetVector("rlField", Field(at)); viewMat.SetVector("rlSky0", new Vector4(w.clear, steps, w.t, night ? 1 : 0)); viewMat.SetVector("rlWind", Blown()); Tell(viewMat);
+            viewMat.SetVector("rlNowX", X); viewMat.SetVector("rlNowY", Y); viewMat.SetVector("rlNowZ", Z); viewMat.SetVector("rlWasX", wasX); viewMat.SetVector("rlWasY", wasY); viewMat.SetVector("rlWasZ", wasZ); viewMat.SetVector("rlGrid", new Vector4(W, H, bl, frame / n * 0.618034f % 1f)); viewMat.SetVector("rlPick", new Vector4(k % bl, k / bl, 0, 0)); viewMat.SetVector("rlMoved", new Vector4(moved.x, 0, moved.y, first ? 1 : 0));
+            var was = RenderTexture.active; Graphics.SetRenderTarget(new[] { fresh.colorBuffer, freshFar.colorBuffer }, fresh.depthBuffer); Whole(0); viewMat.SetTexture("rlNew", fresh); viewMat.SetTexture("rlNewFar", freshFar); viewMat.SetTexture("rlKept", kept[old_]); int to = 1 - old_; Graphics.SetRenderTarget(kept[to]); Whole(1); RenderTexture.active = was;
+            old_ = to; wasX = X; wasY = Y; wasZ = Z; wasAt = at; wasT = w.t; first = false; Shader.SetGlobalTexture("rlViewMap", kept[to]); Shader.SetGlobalVector("rlViewX", X); Shader.SetGlobalVector("rlViewY", Y); Shader.SetGlobalVector("rlViewZ", Z);
+        }
+        void Whole(int pass) { GL.PushMatrix(); GL.LoadOrtho(); viewMat.SetPass(pass); GL.Begin(GL.QUADS); GL.TexCoord2(0, 0); GL.Vertex3(0, 0, 0); GL.TexCoord2(0, 1); GL.Vertex3(0, 1, 0); GL.TexCoord2(1, 1); GL.Vertex3(1, 1, 0); GL.TexCoord2(1, 0); GL.Vertex3(1, 0, 0); GL.End(); GL.PopMatrix(); }
+        void LateUpdate() { if (w != null) View(); }
         void Squares(int n)
         {
             var was = RenderTexture.active; Graphics.SetRenderTarget(map[c]); GL.PushMatrix(); GL.LoadOrtho(); mapMat.SetPass(0); GL.Begin(GL.QUADS); const float S = 1f / SIDE;
@@ -118,19 +157,19 @@ namespace RaceLimit
             Color l = Color.Lerp(haze, shade, 0.3f) * (night ? 6f : 1.5f); rainMat.SetVector("rlDrop", dropAt); rainMat.SetVector("rlDropV", v - camV); rainMat.SetVector("rlDropC", new Vector4(l.r, l.g, l.b, 0.12f + 0.9f * much));
         }
 
-        // ---- the sound: rain drumming, and water off the tyres ----
-        void Sounds()
+        // ---- the sound: real rain, lighter and harder, and water off the tyres (RL_Weather/CREDITS.txt: whose recordings) ----
+        AudioSource Loop(string name) { var c = Resources.Load<AudioClip>("RL_Weather/" + name); if (c == null) return null; var s = gameObject.AddComponent<AudioSource>(); s.clip = c; s.loop = true; s.spatialBlend = 0; s.volume = 0; s.Play(); return s; }
+        void Sounds() { soft = Loop("RL_RainSoft"); hard = Loop("RL_RainHard"); spray = Loop("RL_TyreSpray"); if (hard != null) hard.time = hard.clip.length * 0.4f; }
+        void Hear()
         {
-            int R = 22050, n = R * 3; var d = new float[n]; var q = new System.Random(5); float lo = 0, hi = 0; for (int i = 0; i < n; i++) { float x = (float)q.NextDouble() * 2 - 1; lo += (x - lo) * 0.55f; hi += (lo - hi) * 0.07f; d[i] = (lo - hi) * 0.34f; }
-            for (int k = 0; k < 900; k++) { int at = q.Next(n); float f = 0.1f + 0.35f * (float)q.NextDouble(), amp = 0.05f + 0.18f * (float)q.NextDouble(); for (int i = 0; i < 160; i++) d[(at + i) % n] += amp * Mathf.Exp(-i / 26f) * Mathf.Sin(i * f); } // (single drops in it)
-            for (int i = 0; i < 1500; i++) { float f = i / 1500f; d[i] = d[i] * f + d[n - 1500 + i] * (1f - f); } // (so it joins up)
-            var clip = AudioClip.Create("RL_Rain", n - 1500, 1, R, false); var cut = new float[n - 1500]; System.Array.Copy(d, cut, cut.Length); clip.SetData(cut, 0);
-            pour = gameObject.AddComponent<AudioSource>(); hiss = gameObject.AddComponent<AudioSource>(); foreach (var s in new[] { pour, hiss }) { s.clip = clip; s.loop = true; s.spatialBlend = 0; s.volume = 0; s.Play(); } hiss.pitch = 0.6f;
+            float k = Mathf.Clamp01(rain), dull = 1f - 0.75f * roofed, h = S(0.25f, 0.8f, k); // (under a roof: only from the ends)
+            if (soft != null) { soft.volume = 0.75f * S(0.01f, 0.3f, k) * (1f - 0.6f * h) * dull; soft.pitch = 1f - 0.06f * roofed; } if (hard != null) { hard.volume = 0.85f * h * dull; hard.pitch = 1f - 0.06f * roofed; }
+            if (spray != null) { float u = car != null ? car.kmh / 300f : 0; spray.volume = car != null ? 0.8f * Mathf.Sqrt(Mathf.Clamp01(car.water * 1.6f)) * S(0.04f, 0.75f, u) : 0; spray.pitch = 0.75f + 0.5f * u; }
         }
 
         void Update()
         {
-            if (w == null) return; float dt = Time.deltaTime; if (cam == null || !cam.isActiveAndEnabled) { cam = Camera.main; if (cam == null) return; camWas = cam.transform.position; }
+            if (w == null) return; float dt = Time.deltaTime; if (!w.on) w.t += dt; if (cam == null || !cam.isActiveAndEnabled) { cam = Camera.main; if (cam == null) return; camWas = cam.transform.position; }
             if (dt > 1e-5f) { Vector3 v = (cam.transform.position - camWas) / dt; camV = v.sqrMagnitude > 150f * 150f ? Vector3.zero : Vector3.Lerp(camV, v, 0.3f); } camWas = cam.transform.position;
             Light(dt, false); Shader.SetGlobalFloat("rlClock", Time.time % 1000f); if (Time.time > wetAt) { wetAt = Time.time + 0.25f; Wetness(); }
             // (the maps: one being drawn, the newest fading in over the one before)
@@ -138,11 +177,11 @@ namespace RaceLimit
             Squares(perFrame); mix = tile / (float)(SIDE * SIDE); if (tile >= SIDE * SIDE) { int old = a; a = b; b = c; c = old; mix = 0; Begin(); } Show(); Fall(dt);
             // (what the cars, windows and water reflect: again when the sky has changed)
             if (Time.unscaledTime > envAt) { envAt = Time.unscaledTime + 5f; if (Mathf.Abs(storm - envStorm) > 0.06f) { envStorm = storm; DynamicGI.UpdateEnvironment(); } }
-            if (pour != null) { pour.volume = 0.42f * Mathf.Pow(Mathf.Clamp01(rain), 0.6f) * (1f - 0.75f * roofed); float u = car != null ? car.kmh / 300f : 0; hiss.volume = car != null ? 0.5f * Mathf.Clamp01(car.water * 2f) * Mathf.Clamp01(u * 1.4f) : 0; hiss.pitch = 0.55f + 0.5f * u; }
+            Hear();
         }
         void OnDestroy()
         {
-            if (Current == this) { Current = null; Open = 1f; } foreach (var m in map) if (m != null) { m.Release(); Destroy(m); } foreach (Object o in new Object[] { noise, wet, mapMat, sky, rainMat, drops }) if (o != null) Destroy(o);
+            if (Current == this) { Current = null; Open = 1f; } foreach (var m in map) if (m != null) { m.Release(); Destroy(m); } Off(ref kept[0]); Off(ref kept[1]); Off(ref fresh); Off(ref freshFar); foreach (Object o in new Object[] { noise, wet, shape, detail, viewMat, mapMat, sky, rainMat, drops }) if (o != null) Destroy(o);
         }
         public string Info() { return "cloud " + storm.ToString("0.00") + ", sun " + open.ToString("0.00") + ", rain " + rain.ToString("0.00"); }
     }

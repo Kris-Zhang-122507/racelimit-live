@@ -10,5 +10,5 @@ namespace UnityEngine
 namespace UnityEngine
 {
     public static class GL { public const int QUADS = 7; public static void Begin(int m) { } public static void End() { } public static void LoadOrtho() { } public static void TexCoord2(float x, float y) { } public static void Vertex3(float x, float y, float z) { } public static void PushMatrix() { } public static void PopMatrix() { } public static void LoadPixelMatrix(float l, float r, float b, float t) { } public static void Clear(bool d, bool c, Color col) { } }
-    public static class Random { public static int Range(int a, int b) { return a; } public static float value; }
+    public static class Random { public static float Range(float a, float b) { return a; } public static int Range(int a, int b) { return a; } public static float value; }
 }

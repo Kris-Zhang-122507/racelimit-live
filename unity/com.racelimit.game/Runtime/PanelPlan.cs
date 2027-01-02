@@ -7,7 +7,7 @@ namespace RaceLimit
     // scripts/unity/racelogic can check it. RLPanels builds and lights them.
     public static class PanelPlan
     {
-        public enum Show { Dark, Yellow, DoubleYellow, Green, Blue, SafetyCar, Vsc, Chequered, Slippery, Rain }
+        public enum Show { Dark, Yellow, DoubleYellow, Green, Blue, SafetyCar, Vsc, Chequered, Slippery, Rain, Red, StandingStart, RollingStart }
         public struct Spot { public int i; public int side; public float seen; public float post, up; } // the sample along the lap, 1 left or -1 right, how far off a driver can see it (m), and where it's fixed: its post out from the wall, its middle up from the foot of the wall
 
         // The real ones, as scripts/unity/marshals worked out from the FIA's circuit maps and put in the circuit's file: [sample, side, cm, cm, number x 10] each.
@@ -73,13 +73,13 @@ namespace RaceLimit
         }
 
         // ---- the flags at the marshals' posts ----
-        public enum Flag { None, Yellow, DoubleYellow, Green, Blue, SafetyCar, Vsc, Chequered, Slippery, White }
+        public enum Flag { None, Yellow, DoubleYellow, Green, Blue, SafetyCar, Vsc, Chequered, Slippery, White, Red }
         // What the marshals at a post do: what the panels say, but the chequered flag only at the line (first), and once you've finished every post waves a flag to you
         public static Flag Flags(RaceLogic g, float s, float wet, bool green, bool first, int post)
         {
             if (g != null && first) foreach (var c in g.cars) if (c.finished) return Flag.Chequered;
             if (g != null && g.player != null && g.player.finished) { float to = g.Wrapped(s - g.player.s); if (to > -30f && to < 420f) return post % 4 == 0 ? Flag.Yellow : post % 4 == 1 ? Flag.Blue : post % 4 == 2 ? Flag.Green : Flag.White; }
-            switch (For(g, s, wet, 0, green)) { case Show.Yellow: return Flag.Yellow; case Show.DoubleYellow: return Flag.DoubleYellow; case Show.Green: return Flag.Green; case Show.Blue: return Flag.Blue; case Show.SafetyCar: return Flag.SafetyCar; case Show.Vsc: return Flag.Vsc; case Show.Slippery: return Flag.Slippery; default: return Flag.None; }
+            switch (For(g, s, wet, 0, green)) { case Show.Yellow: return Flag.Yellow; case Show.DoubleYellow: return Flag.DoubleYellow; case Show.Green: return Flag.Green; case Show.Blue: return Flag.Blue; case Show.SafetyCar: return Flag.SafetyCar; case Show.Vsc: return Flag.Vsc; case Show.Slippery: return Flag.Slippery; case Show.Red: return Flag.Red; default: return Flag.None; }
         }
     }
 }

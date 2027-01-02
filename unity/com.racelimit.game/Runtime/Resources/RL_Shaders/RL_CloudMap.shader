@@ -19,7 +19,7 @@ Shader "RaceLimit/Cloud map"
             float4 frag(v2f i) : SV_Target
             {
                 float2 q = (i.uv - 0.5) * 2; if (dot(q, q) > 1.02) return float4(0, 0, 0, 0);
-                return rlStorm(rlFromMap(i.uv), frac(rlH(i.uv * 2311.0) + rlTurn));
+                float off; return rlStorm(rlFromMap(i.uv), frac(rlH(i.uv * 2311.0) + rlTurn), off);
             }
             ENDCG
         }

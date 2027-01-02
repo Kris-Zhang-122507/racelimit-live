@@ -8,7 +8,7 @@ namespace RaceLimit
     // needs Unity running, so scripts/unity/racelogic/MarshalView.cs can draw the same shapes. RLMarshals puts them round the circuit.
     public static class MarshalShape
     {
-        public const int STEEL = 0, ORANGE = 1, DARK = 2, SKIN = 3, WHITE = 4, ROOF = 5, SIGN = 6, KINDS = 7;
+        public const int STEEL = 0, ORANGE = 1, DARK = 2, SKIN = 3, WHITE = 4, ROOF = 5, SIGN = 6, FENCE = 7, KINDS = 8;
         public class Part { public readonly List<Vector3> v = new List<Vector3>(), n = new List<Vector3>(); public readonly List<Vector2> uv = new List<Vector2>(); public readonly List<int> t = new List<int>(); }
         public static Part[] New() { var p = new Part[KINDS]; for (int k = 0; k < KINDS; k++) p[k] = new Part(); return p; }
         // where things are on a tower: the man with the flag, the other one (their feet), and which way they look. cars: 1 if the cars come from +x, or -1
@@ -62,6 +62,15 @@ namespace RaceLimit
             Vector3 f0 = new Vector3(cars * 0.9f, 0, 0.44f).normalized, r0 = Vector3.Cross(Vector3.up, f0), m0 = new Vector3(-cars * hx, deck + 1.3f, hz); Box(st, m0.x, deck + 1.2f, m0.z, 0.045f, 0.5f, 0.045f); Box(P[WHITE], m0 + f0 * 0.05f, r0, Vector3.up, f0, 0.74f, 0.36f, 0.025f);
             Sheet(P[SIGN], m0 + f0 * 0.05f, f0, 0.7f, 0.32f, 0.0145f, sign);
         }
+        // An opening in the circuit's fence, for a post that stands right behind the barrier: the fence goes round behind it instead.
+        // foot: the barrier's foot, up from the ground under the post; zf: where the fence ran. GAP: how far to each side it's open
+        public const float GAP = 3.1f;
+        public static void Screen(Part[] P, bool big, float foot, float zf)
+        {
+            float back = -(big ? 0.85f : 0.42f) - 0.75f, h = foot + 4f; System.Action<Vector3, Vector3> wall = (a, b) => { Vector3 up = Vector3.up * h; float l = (b - a).magnitude / 3f; int o = P[FENCE].v.Count; Quad(P[FENCE], a, b, b + up, a + up, Vector3.Cross(Vector3.up, b - a).normalized, Whole); P[FENCE].uv[o] = new Vector2(0, 0); P[FENCE].uv[o + 1] = new Vector2(0, l); P[FENCE].uv[o + 2] = new Vector2(h / 4f * 1.3f, l); P[FENCE].uv[o + 3] = new Vector2(h / 4f * 1.3f, 0); };
+            Vector3 p0 = new Vector3(-GAP, 0, zf), p1 = new Vector3(-GAP, 0, back), p2 = new Vector3(GAP, 0, back), p3 = new Vector3(GAP, 0, zf); wall(p0, p1); wall(p1, p2); wall(p2, p3);
+            foreach (var q in new[] { p0, p1, p2, p3, new Vector3(0, 0, back) }) Box(P[STEEL], q.x, h / 2 - 0.2f, q.z, 0.11f, h + 0.5f, 0.11f); Box(P[STEEL], 0, h, back, GAP * 2, 0.05f, 0.05f);
+        }
         // a marshal in orange overalls; free: how many of the arms are drawn by Arm instead (the right one, or both)
         public static void Man(Part[] P, Vector3 at, Vector3 front, int free)
         {
@@ -80,7 +89,7 @@ namespace RaceLimit
         public static void Arm(Part[] P) { Limb(P[ORANGE], Vector3.zero, new Vector3(0, 0.27f, 0), 0.062f, 0.052f); Limb(P[ORANGE], new Vector3(0, 0.27f, 0), new Vector3(0, 0.46f, 0), 0.052f, 0.043f); Limb(P[DARK], new Vector3(0, 0.49f, 0), new Vector3(0, 0.55f, 0), 0.043f, 0.038f); }
 
         // ---- a flag ----
-        public const int NS = 12, NT = 7; public const float LONG = 1.12f, TALL = 0.86f, POLE = 1.34f; // (squares along and across the cloth; its size and the pole's length in metres)
+        public const int NS = 12, NT = 7; public const float LONG = 1.42f, TALL = 1.08f, POLE = 1.5f; // (squares along and across the cloth; its size and the pole's length in metres)
         // which way the arm and the pole point `t` seconds into waving (wide: how far to each side, in radians; lean: and how far to his right the middle of it is, so two flags side by side keep apart): from side to side over his head, a little forward, a little lower at each end
         public static Vector3 Wave(float t, Vector3 front, float wide, float lean) { float w = t * Mathf.PI * 2 * 0.85f, a = lean + Mathf.Sin(w) * wide, f = 0.42f + 0.13f * Mathf.Cos(2 * w); Vector3 side = Vector3.Cross(Vector3.up, front).normalized; return (Vector3.up * Mathf.Cos(a) + side * Mathf.Sin(a) + front * f).normalized; }
         // held out still, for a flag that isn't waved

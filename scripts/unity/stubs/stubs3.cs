@@ -1,12 +1,13 @@
 using System;
 namespace UnityEngine
 {
-    public enum RenderTextureFormat { ARGBHalf = 2 } public enum RenderTextureReadWrite { Linear = 1 }
-    public class RenderTexture : Texture { public FilterMode filterMode; public TextureWrapMode wrapMode; public RenderTexture(int w, int h, int d, RenderTextureFormat f, RenderTextureReadWrite r) { } public bool useMipMap; public bool Create() { return true; } public bool IsCreated() { return true; } public int width, height; public static RenderTexture active; public RenderTexture(int w, int h, int d) { } public int antiAliasing; public void Release() { } }
+    public enum RenderTextureFormat { ARGBHalf = 2, RHalf } public enum RenderTextureReadWrite { Linear = 1 }
+    public struct RenderBuffer { } public class Texture3D : Texture { public Texture3D(int w, int h, int d, TextureFormat f, bool m) { } public TextureWrapMode wrapMode; public FilterMode filterMode; public void SetPixelData<T>(T[] d, int mip, int start = 0) { } public void Apply(bool mips, bool gone) { } }
+    public class RenderTexture : Texture { public RenderBuffer colorBuffer, depthBuffer; public FilterMode filterMode; public TextureWrapMode wrapMode; public RenderTexture(int w, int h, int d, RenderTextureFormat f, RenderTextureReadWrite r) { } public bool useMipMap; public bool Create() { return true; } public bool IsCreated() { return true; } public int width, height; public static RenderTexture active; public RenderTexture(int w, int h, int d) { } public int antiAliasing; public void Release() { } }
     public class TerrainData : Object { public int heightmapResolution; public Vector3 size; public void SetHeights(int x, int y, float[,] h) { } public TerrainLayer[] terrainLayers; }
     public class TerrainLayer : Object { public Texture2D diffuseTexture; public Vector2 tileSize; }
     public class Terrain : Behaviour { public static GameObject CreateTerrainGameObject(TerrainData d) { return null; } public Material materialTemplate; public float heightmapPixelError, basemapDistance; }
-    public static class Resources { public static T Load<T>(string p) where T : Object { return null; } public static T[] LoadAll<T>(string p) where T : Object { return null; } }
+    public static class Resources { public static void UnloadAsset(Object o) { } public static T Load<T>(string p) where T : Object { return null; } public static T[] LoadAll<T>(string p) where T : Object { return null; } }
     public enum PrimitiveType { Plane, Cube, Cylinder }
     public enum CameraClearFlags { Skybox, SolidColor }
     public enum Space { World, Self }

@@ -8,6 +8,8 @@ namespace RaceLimit
     // it. One source for everything: what you see coming over the horizon is what wets the road and what the other cars plan for.
     //
     //  - a shower is a cell that forms, grows, crosses and fades: dark cloud, and rain under its middle
+    //  - it takes its time, as real ones do: the cloud stands on the horizon 10 to 20 minutes before, it gets darker for several, and
+    //    the first rain is drizzle. In a short race you may only see it coming
     //  - the road is kept in sections of about 30 m: rain wets them, they drain and dry, sooner on the racing line
     public class RLWeather
     {
@@ -54,14 +56,13 @@ namespace RaceLimit
             var list = new List<Cell>(); secs = Mathf.Clamp(secs, 240f, 7200f);
             System.Action<float, float, float> shower = (from, lasts, peak) =>
             {   // (rain falls under about the middle 0.75 of it)
-                float r = Mathf.Max(900f, lasts * speed / 1.5f); Vector2 c = mid - dir * (speed * from + 0.75f * r) + across * (r * 0.5f * (R() - 0.5f));
-                list.Add(new Cell { x = c.x, z = c.y, r = r, peak = peak, born = from - 330f - 60f * R(), full = from - 25f, fade = from + lasts * 0.8f, gone = from + lasts * 1.5f + 200f, seed = 7f + 50f * R() });
+                float r = Mathf.Max(2600f, lasts * speed / 1.5f); Vector2 c = mid - dir * (speed * from + 0.75f * r) + across * (r * 0.5f * (R() - 0.5f));
+                list.Add(new Cell { x = c.x, z = c.y, r = r, peak = peak, born = from - 1500f - 600f * R(), full = from - 240f, fade = from + lasts * 0.8f, gone = from + lasts * 1.5f + 200f, seed = 7f + 50f * R() });
             };
             if (plan == CHANGEABLE)
             {
-                bool brief = secs < 900f; // (a short race: it comes sooner, harder and stays longer, so that changing tyres is worth a stop)
-                float from = Mathf.Max(50f, secs * (brief ? 0.16f + 0.16f * R() : 0.16f + 0.34f * R())), lasts = Mathf.Clamp(secs * (brief ? 0.5f + 0.35f * R() : 0.28f + 0.3f * R()), 240f, 1500f); shower(from, lasts, brief ? 0.65f + 0.35f * R() : 0.4f + 0.6f * R());
-                if (R() < 0.4f) { from += lasts + Mathf.Max(200f, secs * (0.15f + 0.3f * R())); shower(from, Mathf.Clamp(secs * 0.3f * R(), 120f, 900f), 0.3f + 0.6f * R()); }
+                float from = Mathf.Lerp(240f, Mathf.Max(960f, secs * 0.7f), R()), lasts = Mathf.Lerp(480f, 1700f, R()); shower(from, lasts, 0.4f + 0.6f * R());
+                if (R() < 0.45f) { from += lasts + 500f + 900f * R(); shower(from, Mathf.Lerp(300f, 1000f, R()), 0.3f + 0.6f * R()); }
                 clear = 0.26f + 0.14f * R(); heavy = 0.5f;
             }
             else
@@ -79,6 +80,7 @@ namespace RaceLimit
         static float H(int x, int y) { unchecked { uint h = (uint)(x * 374761393 + y * 668265263); h = (h ^ (h >> 13)) * 1274126177u; return ((h ^ (h >> 16)) & 0xFFFFFF) / 16777215f; } }
         static float Noise(float x, float y) { int i = Mathf.FloorToInt(x), j = Mathf.FloorToInt(y); float a = x - i, b = y - j; a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b); return Mathf.Lerp(Mathf.Lerp(H(i, j), H(i + 1, j), a), Mathf.Lerp(H(i, j + 1), H(i + 1, j + 1), a), b); }
         public static float Grown(Cell c, float at) { return S(c.born, c.full, at) * (1f - S(c.fade, c.gone, at)); }
+        static float Edge(float d) { float q = Mathf.Clamp01((0.95f - d) / 0.62f); return q * q * (2.4f - 1.4f * q); } // (drizzle first, and harder towards the middle)
         // how hard it rains at a place (0 … 1), `at` seconds into the session
         public float Rain(float x, float z, float at)
         {
@@ -86,7 +88,7 @@ namespace RaceLimit
             {
                 float g = Grown(c, at); if (g < 0.02f) continue; float dx = (x - c.x - wind.x * at) / c.r, dz = (z - c.z - wind.y * at) / c.r, d2 = dx * dx + dz * dz; if (d2 > 1.3f) continue;
                 float d = Mathf.Sqrt(d2) + 0.26f * (Noise(dx * 2.3f + c.seed, dz * 2.3f + 9f) - 0.5f); float k = c.r / 1400f; float patchy = 0.55f + 0.9f * Noise(dx * k * 2f + c.seed, dz * k * 2f);
-                dry *= 1f - Mathf.Clamp01(c.peak * S(0.25f, 0.9f, g) * S(0.92f, 0.5f, d) * patchy);
+                dry *= 1f - Mathf.Clamp01(c.peak * S(0.25f, 0.9f, g) * Edge(d) * patchy);
             }
             return 1f - dry;
         }
@@ -111,8 +113,8 @@ namespace RaceLimit
         static void Wet(ref float w, ref float l, float r, float d, float busy)
         {
             float to = Soaked(r), tl = to * (0.92f - 0.12f * busy);
-            if (to > w) w += (to - w) * Mathf.Min(1f, d / 55f); else w = Mathf.Max(to, w - ((w - to) / 260f + 0.0009f) * d);
-            if (tl > l) l += (tl - l) * Mathf.Min(1f, d / 60f); else l = Mathf.Max(tl, l - ((l - tl) / (230f - 90f * busy) + 0.0006f + 0.0005f * busy) * d);
+            if (to > w) w += (to - w) * Mathf.Min(1f, d / 100f); else w = Mathf.Max(to, w - ((w - to) / 260f + 0.0009f) * d);
+            if (tl > l) l += (tl - l) * Mathf.Min(1f, d / 120f); else l = Mathf.Max(tl, l - ((l - tl) / (230f - 90f * busy) + 0.0006f + 0.0005f * busy) * d);
         }
         void Means() { float a = 0, b = 0, c = 0; for (int i = 0; i < M; i++) { a += water[i]; b += lineWater[i]; c += rain[i]; } meanWater = a / M; meanLine = b / M; meanRain = c / M; }
         // what's coming: how hard it will rain on the circuit, and what that leaves on the road

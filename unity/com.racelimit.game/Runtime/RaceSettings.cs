@@ -67,6 +67,7 @@ namespace RaceLimit
         static readonly float[] RenderScales = { 0f, 0.7f, 0.85f, 1f, 1.25f };
         public static int RenderScale { get { return Mathf.Clamp(I("renderScale", 0), 0, 4); } set { I_("renderScale", value); } }
         public static float RenderScaleFor(int graphics) { int r = RenderScale; return r > 0 ? RenderScales[r] : graphics == 0 ? 0.7f : graphics == 1 ? 0.85f : 1f; }
+        public static bool MovingClouds { get { return I("movingClouds", 1) == 1; } set { I_("movingClouds", value ? 1 : 0); } } // (on dry days: a day with rain always has them)
         public static bool MotionBlur { get { return I("motionBlur", 0) == 1; } set { I_("motionBlur", value ? 1 : 0); } } // (High and Ultra)
         public static int MusicVolume { get { return I("music", 7); } set { I_("music", Mathf.Clamp(value, 0, 10)); } } // 0–10
         public static int SoundVolume { get { return I("sound", 8); } set { I_("sound", Mathf.Clamp(value, 0, 10)); } } // 0–10

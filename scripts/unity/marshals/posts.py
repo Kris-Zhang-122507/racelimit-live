@@ -6,7 +6,7 @@ again only if a circuit's layout changes.)
 
 Writes in each .track.json:
   panels: for each, [sample, side (1 left, -1 right), cm from the wall out to its post, cm up to its middle from the foot of the wall, its number x 10]
-  posts:  for each, [sample, side, cm from the middle of the road to the middle of its deck, cm up to the ground under it and to its deck (from y = 0), its number x 10, 1 for a proper tower or 0 for a narrow one]; the first is the one at the finish line
+  posts:  for each, [sample, side, cm from the middle of the road to the middle of its deck, cm up to the ground under it and to its deck (from y = 0), its number x 10, 1 for a proper tower or 0 for a narrow one, + 2 for one right behind the barrier, in an opening of the fence]; the first is the one at the finish line
 `realpanels` and `realposts` are where the FIA's map has them (fiamap.py), and `lights` where MultiViewer's has the panels (lights.py; no side in there).
 Kuala Lumpur has neither (F1 left before these maps) and Madrid's map has no posts: a panel about every 300 m, and a post by each panel, at each corner
 that has none near, and in any long gap. Each goes to the nearest place with room for it: nothing
@@ -30,7 +30,9 @@ def place(slug):
     W = {1: np.array(d["wallL"], float), -1: np.array(d["wallR"], float)}; WY = {1: np.array(d["wallYL"], float), -1: np.array(d["wallYR"], float)}; pit = np.c_[d["pitX"], d["pitZ"]].astype(float) if d.get("hasPit") else np.zeros((0, 2)); trees = np.array(d.get("trees") or [], float).reshape(-1, 8)
     g, parts = load(slug); ground, solid, fence, walls = [], [], [], []
     for me, mi, name, tri in parts:
-        tri = tri[np.isfinite(tri).all((1, 2))]; (ground if name.startswith(("rl_ground", "rl_far_ground")) else fence if name.startswith("rl_fence") else walls if name in ("rl_concrete", "rl_concrete_wall", "rl_armco") else solid).append(tri) if not name.startswith(("rl_rubber", "rl_far_hills")) else None
+        tri = tri[np.isfinite(tri).all((1, 2))]
+        if not name.startswith("rl_"): h = np.ptp(tri[:, :, 1], axis=1); tri = tri[~((h > 3.5) & (h < 4.8) & (np.ptp(tri[:, :, 0], axis=1) < .25) & (np.ptp(tri[:, :, 2], axis=1) < .25))] # (the fence's own steel posts)
+        (ground if name.startswith(("rl_ground", "rl_far_ground")) else fence if name.startswith("rl_fence") else walls if name in ("rl_concrete", "rl_concrete_wall", "rl_armco") else solid).append(tri) if not name.startswith(("rl_rubber", "rl_far_hills")) else None
     G, S, F, B = (np.concatenate(q) if q else np.zeros((0, 3, 3)) for q in (ground, solid, fence, walls)); box = {}
     for nm, t in (("G", G), ("S", S), ("F", F), ("B", B)): box[nm] = (t, t[:, :, [0, 2]].min(1), t[:, :, [0, 2]].max(1))
     def near(nm, x, z, r): t, lo, hi = box[nm]; return t[(lo[:, 0] < x + r) & (hi[:, 0] > x - r) & (lo[:, 1] < z + r) & (hi[:, 1] > z - r)]
@@ -56,6 +58,19 @@ def place(slug):
         p = min(w + 2.6, fn - .12) if len(fp) else w + .93; c = p - .83; up = 2.45 if c > w - .35 else 3.05; q = sp[(sp[:, 0] > c - .55) & (sp[:, 0] < p + .05) & (abs(sp[:, 1]) < .45) & (sp[:, 2] > wy + 1.5) & (sp[:, 2] < wy + up + .6)] if len(sp) else sp
         x, z = P(c)
         if not len(q) and not (len(pit) and np.hypot(pit[:, 0] - x, pit[:, 1] - z).min() < 9): r["panel"] = (p - w, up)
+        # the stand, right behind the barrier, where the fence opens for it
+        wo = float(np.clip(wp[:, 0].max() if len(wp) else 0, w + .3, w + 1.3))
+        for big in (1, 0):
+            hd, hw = (.95, 1.15) if big else (.5, .62); m = wo + hd + .18; x, z = P(m); gy = floor(x, z); gy = wy if gy is None else gy
+            if gy > wy + .9 or gy < wy - 5: continue
+            deck = max(wy + .55, gy + .25); q = sp[(sp[:, 0] > wo + .1) & (sp[:, 0] < m + hd + .7) & (abs(sp[:, 1]) < hw) & (sp[:, 2] > deck - .3) & (sp[:, 2] < deck + (3.6 if big else 2.6))] if len(sp) else sp
+            if len(q) or len(pit) and np.hypot(pit[:, 0] - x, pit[:, 1] - z).min() < 16: continue
+            if len(trees) and ((np.hypot(trees[:, 1] - x, trees[:, 3] - z) < hw + .3 + trees[:, 5] * (.38 if big else .25))).any(): continue
+            k = np.flatnonzero(np.hypot(X - x, Z - z) < 30); k = k[np.minimum((k - i) % n, (i - k) % n) > 50]
+            if len(k):
+                la = (x - X[k]) * TZ[k] - (z - Z[k]) * TX[k]; al = abs((x - X[k]) * TX[k] + (z - Z[k]) * TZ[k])
+                if ((al < 3) & (la < W[1][k] + 2) & (-la < W[-1][k] + 2)).any(): continue
+            r["post"] = (m, gy, deck, big + 2); return r
         # the tower, behind the fence (a narrow one where there's no room for a proper one)
         for big in (1, 0):
             hd, hw = (.95, 1.15) if big else (.5, .62); m = ff + hd + .2; x, z = P(m); gy = floor(x, z); gy = wy if gy is None else gy
@@ -74,11 +89,11 @@ def place(slug):
         for o in range(0, slack + 1, step):
             for o2 in ((o, -o) if o else (0,)):
                 i = (want + o2) % n
-                if any(min((i - c) % n, (c - i) % n) * ds < 4.5 for c in clear): continue
+                if any(min((i - c) % n, (c - i) % n) * ds < 6.5 for c in clear): continue
                 for side in sides:
                     s = spot(i, side)[kind]
                     if s is None: continue
-                    v = min(200, seen(X, Z, TX, TZ, W[1], W[-1], n, ds, i, side * (W[side][i] + .1))) * far - o * ds * 2.2 - max(0, W[side][i] - 12) * 2 - (0 if kind == "panel" or s[3] else 25)
+                    v = min(200, seen(X, Z, TX, TZ, W[1], W[-1], n, ds, i, side * (W[side][i] + .1))) * far - o * ds * 2.2 - max(0, W[side][i] - 12) * 2 - (0 if kind == "panel" or s[3] & 1 else 25) + (40 if kind == "post" and s[3] >= 2 else 0)
                     if v > top: top, r = v, (i, side, s)
         return r
     K = known(slug, n); L = K.get("lights") or []; L = [L[k] for k in range(0, len(L), 2)]; RP = K.get("realpanels") or []; RP = [(RP[k], RP[k + 1]) for k in range(0, len(RP), 3)]; real = bool(L or RP)
@@ -119,6 +134,6 @@ def place(slug):
         m, gy, deck, big = q[2]; out += [int(q[0]), int(q[1]), round(m * 100), round(gy * 100), round(deck * 100), int(num), int(big)]
     d["panels"] = [v for p in panels for v in (int(p[0]), int(p[1]), round(p[2][0] * 100), round(p[2][1] * 100), p[3] * 10)]; d["posts"] = out; open(f, "w").write(json.dumps(d, separators=(",", ":")))
     o = sorted(q[0] for q in posts); gp = [(b - a) * ds for a, b in zip(o, o[1:] + [o[0] + n])]; pg = [(b - a) * ds for a, b in zip(pos, pos[1:] + [pos[0] + n])]; moved = [min((p[0] - s) % n, (s - p[0]) % n) * ds for p, (s, *_) in zip(panels, want)] if len(panels) == len(want) else []
-    print(f"{slug:20s} {'real ' if real else 'made '} panels {len(panels):2d} of {len(want):2d}, {min(pg):3.0f}-{max(pg):3.0f} m apart, moved {max(moved or [-1]):3.0f} m at most, {sum(p[2][1] > 2.5 for p in panels):2d} over a street wall; posts {len(posts):2d} ({sum(not q[2][3] for q in posts)} narrow), {min(gp):3.0f}-{max(gp):3.0f} m apart, finish {'yes at ' + str(round(fin[0] * ds)) if fin else 'NO'}", flush=True)
+    print(f"{slug:20s} {'real ' if real else 'made '} panels {len(panels):2d} of {len(want):2d}, {min(pg):3.0f}-{max(pg):3.0f} m apart, moved {max(moved or [-1]):3.0f} m at most, {sum(p[2][1] > 2.5 for p in panels):2d} over a street wall; posts {len(posts):2d} ({sum(not q[2][3] & 1 for q in posts)} narrow, {sum(q[2][3] >= 2 for q in posts)} at the barrier), {min(gp):3.0f}-{max(gp):3.0f} m apart, finish {'yes at ' + str(round(fin[0] * ds)) if fin else 'NO'}", flush=True)
 if __name__ == "__main__":
     for s in sys.argv[1:] or sorted(os.listdir(T)): place(s)
