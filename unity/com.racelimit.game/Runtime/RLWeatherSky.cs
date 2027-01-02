@@ -42,7 +42,7 @@ namespace RaceLimit
             float[] hz = photo != null ? photo.haze : null; haze0 = night ? new Color(0.045f, 0.05f, 0.062f) : hz != null && hz.Length > 2 ? Color.Lerp(new Color(hz[0], hz[1], hz[2]), new Color(0.5f, 0.57f, 0.66f), 0.6f) : new Color(0.5f, 0.57f, 0.66f);
             zenith0 = night ? new Color(0.006f, 0.009f, 0.02f) : new Color(0.12f, 0.235f, 0.49f); fog0 = night ? 0.00042f : 0.00027f;
             // the noise the clouds are made of: one channel, and the same again moved along (RLStorm.hlsl: rlN)
-            const int N = 256; var r = new float[N * N]; var q = new System.Random(11); for (int i = 0; i < r.Length; i++) r[i] = (float)q.NextDouble(); var px = new Color[N * N];
+            const int N = 256; var r = grain = new float[N * N]; var q = new System.Random(11); for (int i = 0; i < r.Length; i++) r[i] = (float)q.NextDouble(); var px = new Color[N * N];
             for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) px[y * N + x] = new Color(r[y * N + x], r[(y - 17 + N) % N * N + (x - 37 + N) % N], 0, 1);
             noise = new Texture2D(N, N, TextureFormat.RGBAHalf, false, true) { name = "RL_CloudNoise", wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear }; noise.SetPixels(px); noise.Apply(false);
             wet = new Texture2D(w.M, 1, TextureFormat.RGBAHalf, false, true) { name = "RL_WetMap", wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear }; wetPx = new Color[w.M];
@@ -53,6 +53,8 @@ namespace RaceLimit
             foreach (int i in new[] { a, b }) { c = i; Begin(); Squares(SIDE * SIDE); } c = 2; Begin();
             RenderSettings.skybox = sky; foreach (var k in Camera.allCameras) if (k.CompareTag("MainCamera")) k.clearFlags = CameraClearFlags.Skybox; Show(); DynamicGI.UpdateEnvironment(); envAt = Time.unscaledTime + 6f; envStorm = storm;
             var vs = Resources.Load<Shader>("RL_Shaders/RL_CloudView"); if (vs != null && vs.isSupported && SystemInfo.supportedRenderTargetCount > 1) viewMat = new Material(vs) { name = "RL_CloudView" }; Shader.SetGlobalVector("rlViewZ", Vector4.zero);
+            // (how much of a hollow each bit of road lies in: level there, and lower than what's either side of it)
+            low = new float[w.M]; for (int i = 0; i < w.M; i++) { System.Func<float, float> Y = by => track.centre[track.Wrap(Mathf.RoundToInt((i / (float)w.M * track.length + by) * track.N / track.length))].y; float y = Y(0), dip = (Y(-70f) + Y(70f)) / 2f - y, slope = Mathf.Abs(Y(35f) - Y(-35f)) / 70f; low[i] = Mathf.Clamp01(0.45f + dip * 0.5f - Mathf.Max(0, slope - 0.008f) * 14f); }
             if (w.on) { road = gameObject.AddComponent<RLWetRoad>(); road.Setup(track, w); Drops(g); Sounds(); } return true;
         }
 
@@ -97,7 +99,7 @@ namespace RaceLimit
             old_ = to; wasX = X; wasY = Y; wasZ = Z; wasAt = at; wasT = w.t; first = false; Shader.SetGlobalTexture("rlViewMap", kept[to]); Shader.SetGlobalVector("rlViewX", X); Shader.SetGlobalVector("rlViewY", Y); Shader.SetGlobalVector("rlViewZ", Z);
         }
         void Whole(int pass) { GL.PushMatrix(); GL.LoadOrtho(); viewMat.SetPass(pass); GL.Begin(GL.QUADS); GL.TexCoord2(0, 0); GL.Vertex3(0, 0, 0); GL.TexCoord2(0, 1); GL.Vertex3(0, 1, 0); GL.TexCoord2(1, 1); GL.Vertex3(1, 1, 0); GL.TexCoord2(1, 0); GL.Vertex3(1, 0, 0); GL.End(); GL.PopMatrix(); }
-        void LateUpdate() { if (w != null) View(); }
+        void LateUpdate() { if (w != null) { View(); Mirrored(); } }
         void Squares(int n)
         {
             var was = RenderTexture.active; Graphics.SetRenderTarget(map[c]); GL.PushMatrix(); GL.LoadOrtho(); mapMat.SetPass(0); GL.Begin(GL.QUADS); const float S = 1f / SIDE;
@@ -139,7 +141,28 @@ namespace RaceLimit
         }
 
         // ---- how wet each bit of road is, for RLWetRoad's shader ----
-        void Wetness() { for (int i = 0; i < w.M; i++) wetPx[i] = new Color(w.water[i], w.lineWater[i], w.rain[i], 1); wet.SetPixels(wetPx); wet.Apply(false); Shader.SetGlobalFloat("rlRain", rain); }
+        void Wetness() { for (int i = 0; i < w.M; i++) wetPx[i] = new Color(w.water[i], w.lineWater[i], w.rain[i], low[i]); wet.SetPixels(wetPx); wet.Apply(false); Shader.SetGlobalFloat("rlRain", rain); }
+
+        // standing water under a place on the road, 0 to 1 (RLWetFilm.hlsl: rlPool, the same sum)
+        float[] grain, low;
+        float V(float x, float y) { int i = Mathf.FloorToInt(x), j = Mathf.FloorToInt(y); float a = x - i, b = y - j; a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b); i &= 255; j &= 255; int k = (i + 1) & 255, l = ((j + 1) & 255) * 256; j *= 256; return Mathf.Lerp(Mathf.Lerp(grain[j + i], grain[j + k], a), Mathf.Lerp(grain[l + i], grain[l + k], a), b); }
+        public float Pool(Vector3 p, float along, float water)
+        {
+            if (!w.on || water < 0.12f || grain == null) return 0; int m = Mathf.Clamp((int)(along * w.M), 0, w.M - 1); float n = V(p.x * 0.085f, p.z * 0.085f) * 0.5f + V(p.x * 0.31f + 7f, p.z * 0.31f + 7f) * 0.36f + V(p.x * 1.3f + 3f, p.z * 1.3f + 3f) * 0.14f, edge = 0.97f - 0.42f * water - 0.2f * low[m]; return S(edge, edge + 0.11f, n) * S(0.12f, 0.45f, water);
+        }
+
+        // ---- what the wet road mirrors: it needs the picture drawn so far, and how far off everything in it is ----
+        bool asks; void Mirrored()
+        {
+            int g = Mathf.Clamp(RaceSettings.Graphics, 0, 3), n = g == 0 || cam == null ? 0 : g == 1 ? 14 : g == 2 ? 22 : 34; bool want = n > 0 && w.on && Mathf.Max(w.meanWater, w.meanLine) > 0.01f;
+#if RL_URP
+            if (want != asks || want && camAsked != cam) { var d = cam != null ? UnityEngine.Rendering.Universal.CameraExtensions.GetUniversalAdditionalCameraData(cam) : null; if (d != null) { d.requiresColorOption = d.requiresDepthOption = want ? UnityEngine.Rendering.Universal.CameraOverrideOption.On : UnityEngine.Rendering.Universal.CameraOverrideOption.UsePipelineSettings; asks = want; camAsked = cam; } }
+#else
+            want = false;
+#endif
+            Vector4 f = cam != null ? cam.transform.forward : Vector3.forward; f.w = want ? n : 0; Shader.SetGlobalVector("rlSeeFrom", f);
+        }
+        Camera camAsked;
 
         // ---- the drops ----
         void Drops(int g)

@@ -12,14 +12,24 @@ float2 rlRings(float2 p, float time, float rain)
     }
     return sum;
 }
-// at: where (m), water: 0 dry … 1, eye: from the road to the eye, dist: how far off. Light in rgb, how much it hides in a
-float4 rlFilm(float2 at, float water, float rain, float3 eye, float dist, float time)
+// where water stands: in the dips of the road, more of them and wider the more there is. low: 0 the road drains … 1 it lies in a hollow.
+// RLWeatherSky.Pool is the same sum, for the car
+float rlPool(float2 at, float water, float low)
 {
-    float n = rlV(at * 0.27) * 0.56 + rlV(at * 1.1 + 7.0) * 0.32 + rlV(at * 3.7) * 0.12, damp = saturate(water * 5.0 - 0.35 + n * 0.5), pool = smoothstep(0.84 - 0.6 * water, 1.16 - 0.6 * water, n + 0.12 * water) * smoothstep(0.1, 0.4, water);
-    float near_ = saturate(1.0 - dist / 38.0); float2 r = near_ > 0.0 && rain > 0.02 ? rlRings(at, time, rain) * near_ * (0.1 + 0.25 * pool) : float2(0.0, 0.0);
-    float2 grit = (float2(rlV(at * 71.0), rlV(at * 71.0 + 31.0)) - 0.5) * 0.12 * (1.0 - pool) * near_; float3 N = normalize(float3(r.x + grit.x, 1.0, r.y + grit.y)), R = reflect(-eye, N); R.y = max(R.y, 0.004);
-    float c = saturate(dot(eye, N)), F = 0.02 + 0.98 * pow(1.0 - c, 5.0); F *= lerp(0.62, 1.0, pool) * damp;
-    float3 soft = normalize(R + float3(0.0, (1.0 - pool) * 0.16, 0.0)), sky = rlWholeSky(soft) * lerp(lerp(0.5, 0.26, pool), 1.0, smoothstep(0.015, 0.3, R.y)); // (down near the horizon it's trees and walls it mirrors, not sky)
-    float open = 1.0 - rlClouds2(normalize(rlSunDir.xyz)).a, g = saturate(dot(R, rlSunDir.xyz)); sky = min(sky, 3.0) + rlSunCol.rgb * open * (pow(g, 60.0) * 0.5 * (1.0 - pool) + pow(g, 900.0) * 9.0 * pool);
-    float dark = damp * (0.34 + 0.14 * pool); return float4(sky * F, 1.0 - (1.0 - dark) * (1.0 - F));
+    float n = rlV(at * 0.085) * 0.5 + rlV(at * 0.31 + 7.0) * 0.36 + rlV(at * 1.3 + 3.0) * 0.14, edge = 0.97 - 0.42 * water - 0.2 * low; return smoothstep(edge, edge + 0.11, n) * smoothstep(0.12, 0.45, water);
+}
+// at: where (m), water: 0 dry … 1, eye: from the road to the eye, dist: how far off. Light in rgb, how much it hides in a
+float4 rlFilm(float3 at3, float water, float rain, float low, float3 eye, float dist, float time)
+{
+    float2 at = at3.xz; float n = rlV(at * 0.27) * 0.56 + rlV(at * 1.1 + 7.0) * 0.32 + rlV(at * 3.7) * 0.12, damp = saturate(water * 6.0 - 0.3 + n * 0.5), pool = rlPool(at, water, low);
+    float near_ = saturate(1.0 - dist / 38.0), fine = saturate(1.0 - dist / 90.0); float2 r = near_ > 0.0 && rain > 0.02 ? rlRings(at, time, rain) * near_ * near_ * (0.035 + 0.25 * pool) : float2(0.0, 0.0);
+    // (rain and wind stir the pools; the road's own grain shows through the thinner film)
+    float2 stir = (float2(rlV(at * 3.1 + time * 0.9), rlV(at * 3.1 + 19.0 - time * 0.8)) - 0.5) * (0.012 + 0.05 * rain) * fine * pool, grit = (float2(rlV(at * 47.0), rlV(at * 47.0 + 31.0)) - 0.5) * 0.07 * (1.0 - pool) * saturate(1.0 - dist / 13.0);
+    float3 N = normalize(float3(r.x + grit.x + stir.x, 1.0, r.y + grit.y + stir.y)), R = reflect(-eye, N); R.y = max(R.y, 0.004);
+    float c = saturate(dot(eye, N)), F = 0.02 + 0.98 * pow(1.0 - c, 5.0); F *= lerp(0.5 + 0.28 * saturate(water * 1.6), 1.0, pool) * damp;
+    float lost; float4 seen = rlMirror(at3 + float3(0.0, 0.03, 0.0), R, 0.35 + 0.3 * rlH(floor(at * 40.0)), 1.0 - 0.85 * pool, lost);
+    float3 soft = normalize(R + float3(0.0, (1.0 - pool) * 0.13, 0.0)), sky = min(rlWholeSky(soft), float3(3.0, 3.0, 3.0)) * lerp(lerp(lerp(0.5, 0.3, pool), 1.0, smoothstep(0.015, 0.3, R.y)), 1.0, lost); // (down near the horizon it's trees and walls it mirrors, not sky, unless it's been seen to be)
+    float open = 1.0 - rlClouds2(normalize(rlSunDir.xyz)).a, g = saturate(dot(R, rlSunDir.xyz)); sky += rlSunCol.rgb * open * (pow(g, 60.0) * 0.5 * (1.0 - pool) + pow(g, 900.0) * 9.0 * pool);
+    sky = lerp(sky, seen.rgb, seen.a);
+    float dark = damp * (0.4 + 0.22 * saturate(water * 2.0) + 0.16 * pool); return float4(sky * F, 1.0 - (1.0 - dark) * (1.0 - F)); // (wet stone is about half as bright as dry)
 }

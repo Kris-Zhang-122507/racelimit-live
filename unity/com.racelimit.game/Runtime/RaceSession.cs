@@ -38,7 +38,7 @@ namespace RaceLimit
         void FixedUpdate()
         {
             if (weather == null || !weather.on || car == null || paused) return; weather.Step(Time.fixedDeltaTime, race != null ? RaceSettings.GridSize == 0 ? 10 : 20 : 4);
-            var l = track.data.line; float off = track.Lateral(car.transform.position, idx); car.water = onPit ? weather.WaterAt(track.dist[idx], 9f) : weather.WaterAt(track.dist[idx], off - (l != null && l.Length == track.N ? l[idx] : 0));
+            var l = track.data.line; float off = track.Lateral(car.transform.position, idx); car.water = onPit ? weather.WaterAt(track.dist[idx], 9f) : weather.WaterAt(track.dist[idx], off - (l != null && l.Length == track.N ? l[idx] : 0)); if (!onPit && RLWeatherSky.Current != null) { car.standing = RLWeatherSky.Current.Pool(car.transform.position, track.dist[idx] / track.length, car.water); } else car.standing = 0;
         }
         string BestKey { get { return RaceSettings.BestKey(track && track.data != null ? track.data.slug : "track", era, timeTrial); } }
         bool moved; // (the grid music plays until the car first moves off)

@@ -55,13 +55,13 @@ namespace RaceLimit
         }
 
         // the spray behind a car, where the road is wet
-        void Wet(int key, Transform car, Vector3 vel, float water, float fdt) { if (water > 0.04f && Near(car.position, 230f)) puffs.Spray(5000000 + key, car.position - car.forward * 1.9f, -car.forward, car.right, vel, water, fdt); }
+        void Wet(int key, Transform car, Vector3 vel, float water, float fdt, float deep = 0) { if (water > 0.04f && Near(car.position, 230f)) puffs.Spray(5000000 + key, car.position - car.forward * 1.9f, -car.forward, car.right, vel, water, fdt, deep); }
 
         void FixedUpdate()
         {
             var wx = session != null ? session.weather : null; if (wx != null && wx.on)
             {
-                float fdt = Time.fixedDeltaTime; var pl = session.car; puffs.wind = new Vector3(wx.wind.x, 0, wx.wind.y) * 0.35f; if (pl != null && pl.body != null && pl.wheelsDown > 1) Wet(0, pl.transform, pl.body.linearVelocity, pl.water, fdt); int n = 1; var g = session.race != null ? session.race.logic : null;
+                float fdt = Time.fixedDeltaTime; var pl = session.car; puffs.wind = new Vector3(wx.wind.x, 0, wx.wind.y) * 0.35f; if (pl != null && pl.body != null && pl.wheelsDown > 1) Wet(0, pl.transform, pl.body.linearVelocity, pl.water, fdt, pl.standing); int n = 1; var g = session.race != null ? session.race.logic : null;
                 foreach (var ai in AiCar.All) { n++; var c = ai != null ? ai.rc : null; if (c != null && c.v > 9f) Wet(n, ai.transform, ai.transform.forward * c.v, g != null ? g.WaterUnder(c) : 0, fdt); }
             }
             // the others: sparks on the fast bits, and bits off the ones that crash

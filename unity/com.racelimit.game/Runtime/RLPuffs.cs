@@ -51,14 +51,28 @@ namespace RaceLimit
                 Add(new P { k = Kind.Bit, p = Vector3.Lerp(a, b, R()) + new Vector3(o.x * 0.15f, 0.05f, o.z * 0.15f), v = vel * R(0.25f, 0.75f) + new Vector3(o.x * 2.6f, up, o.z * 2.6f), axis = Ball(), life = R(0.7f, 1.6f), size = blade ? R(0.03f, 0.07f) : stones ? R(0.012f, 0.034f) : R(0.012f, 0.045f), grow = blade ? 0.25f : R(0.6f, 1f), alpha = 1, rot = R(0, 6.28f), spin = R(-14f, 14f), drag = blade ? 1.6f : 0.25f, ground = b.y, c = blade ? Grass * R(0.7f, 1.25f) : stones ? ground * R(0.6f, 1.15f) : Earth * R(0.6f, 1.1f) });
             }
         }
-        // Water thrown up behind a car on a wet road: off its rear tyres and out from under it, hanging in the air for whoever follows
-        public void Spray(int key, Vector3 at, Vector3 back, Vector3 right, Vector3 vel, float water, float dt)
+        // Water thrown up behind a car on a wet road. Three things: sheets off the tyres, low and quick; the tall plume the wing and the
+        // diffuser pull up behind it (at speed, higher than the car and many lengths long); and a fine mist that hangs over the road
+        // after it's gone. water: 0 to 1, deep: how much it's going through a pool of standing water
+        static readonly Color SprayC = new Color(0.8f, 0.83f, 0.87f);
+        public void Spray(int key, Vector3 at, Vector3 back, Vector3 right, Vector3 vel, float water, float dt, float deep = 0)
         {
-            float sp = vel.magnitude, how = Mathf.Clamp01((sp - 9f) / 55f); if (how <= 0 || water < 0.04f) return; float much = Mathf.Sqrt(Mathf.Clamp01(water * 1.3f)); int k = Due(key, dt * (16f + 52f * how) * much);
+            float sp = vel.magnitude, how = Mathf.Clamp01((sp - 9f) / 58f); if (how <= 0 || water < 0.04f) return; float much = Mathf.Sqrt(Mathf.Clamp01(water * 1.25f + deep * 0.5f)); int k = Due(key, dt * (22f + 46f * how) * much * (1f + deep));
             for (int i = 0; i < k; i++)
             {
-                float side = R() < 0.3f ? 0 : R() < 0.5f ? -0.76f : 0.76f, s = R(0.5f, 0.95f); Vector3 o = Ball();
-                Add(new P { k = Kind.Spray, p = at + right * (side + o.x * 0.2f) + back * R(0f, 1.6f) + Vector3.up * (side == 0 ? 0.45f : 0.3f), v = vel * R(0.18f, 0.5f) + Vector3.up * R(1.4f, 4.6f) * (0.35f + 0.65f * how) + o * (0.9f + how), life = R(0.9f, 2.3f) * (0.5f + 0.5f * how), size = s, grow = R(2f, 3.6f) * (0.45f + 0.55f * how), alpha = (0.12f + 0.24f * how) * much, rot = R(0, 6.28f), spin = R(-0.7f, 0.7f), drag = 1.7f, ground = at.y, pic = rnd.Next(4), c = new Color(0.8f, 0.83f, 0.87f) });
+                float u = R(); Vector3 o = Ball();
+                if (u < 0.34f)
+                {   // off a tyre: out to the side and back
+                    float side = R() < 0.5f ? -0.8f : 0.8f; Add(new P { k = Kind.Spray, p = at + right * (side + o.x * 0.12f) + back * R(-0.3f, 0.8f) + Vector3.up * 0.22f, v = vel * R(0.25f, 0.55f) + right * (Mathf.Sign(side) * R(0.4f, 2.6f) * (0.5f + deep)) + Vector3.up * R(0.8f, 3.2f) * (0.4f + 0.6f * how) + o * 0.5f, life = R(0.5f, 1.1f), size = R(0.35f, 0.6f), grow = R(1.5f, 2.6f) * (0.5f + 0.5f * how), alpha = (0.2f + 0.2f * how) * much, rot = R(0, 6.28f), spin = R(-0.7f, 0.7f), drag = 1.9f, ground = at.y, pic = rnd.Next(4), c = SprayC });
+                }
+                else if (u < 0.82f || how < 0.25f)
+                {   // the plume
+                    Add(new P { k = Kind.Spray, p = at + right * (o.x * 0.55f) + back * R(0.1f, 2.2f) + Vector3.up * R(0.35f, 0.9f), v = vel * R(0.24f, 0.58f) + Vector3.up * R(2.4f, 8.6f) * (0.25f + 0.75f * how) + o * (0.8f + how), life = R(1.3f, 2.9f) * (0.45f + 0.55f * how), size = R(0.6f, 1.1f), grow = R(3.3f, 5.6f) * (0.35f + 0.65f * how), alpha = (0.14f + 0.3f * how) * much, rot = R(0, 6.28f), spin = R(-0.6f, 0.6f), drag = 1.35f, ground = at.y, pic = rnd.Next(4), c = SprayC });
+                }
+                else
+                {   // the mist left hanging
+                    Add(new P { k = Kind.Spray, p = at + right * (o.x * 1.1f) + back * R(0.5f, 3f) + Vector3.up * R(0.6f, 1.6f), v = vel * R(0.08f, 0.2f) + Vector3.up * R(0.5f, 1.6f) + o * 0.7f, life = R(2.6f, 4.6f) * (0.5f + 0.5f * how), size = R(1.4f, 2.2f), grow = R(3.2f, 5f) * (0.4f + 0.6f * how), alpha = (0.06f + 0.11f * how) * much, rot = R(0, 6.28f), spin = R(-0.25f, 0.25f), drag = 1.1f, ground = at.y, pic = rnd.Next(4), c = SprayC });
+                }
             }
         }
         // Skid blocks on the road, metal along a barrier: n of them, sent off along `dir`

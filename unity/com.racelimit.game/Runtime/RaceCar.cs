@@ -35,6 +35,7 @@ namespace RaceLimit
         public int compound = 1;
         [System.NonSerialized] public float wear;
         public static readonly string[] CompoundNames = { "Soft", "Medium", "Hard", "Intermediate", "Wet" };
+        [System.NonSerialized] public float standing; // (how deep in standing water it is, 0 to 1: the tyres float on it at speed)
         [System.NonSerialized] public float water; // (how wet the road is under it, 0 to 1: RLWeather, from RaceSession)
         static readonly float[] CompGrip = { 1.035f, 1f, 0.97f, 1f, 1f }, CompWearPerKm = { 0.013f, 0.0085f, 0.006f, 0.0075f, 0.0065f };
         public float TyreGrip { get { return CompGrip[Mathf.Clamp(compound, 0, 4)] * (1f - 0.11f * wear * wear) * RLWeather.Grip(compound, water); } }
@@ -271,6 +272,7 @@ namespace RaceLimit
             body.AddForceAtPosition(-up * q * cl * aeroFront * (1f - 0.55f * Mathf.Clamp01(wingDamage)), frontAxle);
             body.AddForceAtPosition(-up * q * cl * (1 - aeroFront), rearAxle);
             downforce = q * cl; dragForce = 0.5f * RHO * body.linearVelocity.sqrMagnitude * cd;
+            if (standing > 0) body.AddForce(-body.linearVelocity * (body.linearVelocity.magnitude * 0.38f * standing)); // (ploughing through it)
             if (body.linearVelocity.sqrMagnitude > 0.01f) body.AddForceAtPosition(-body.linearVelocity.normalized * 0.5f * RHO * body.linearVelocity.sqrMagnitude * cd, transform.TransformPoint(body.centerOfMass + Vector3.up * 0.15f));
 
             // ---- power unit (2026: the electric motor fades from 290 km/h and is gone at 355) ----
@@ -293,7 +295,7 @@ namespace RaceLimit
 
             // ---- wheels: first where each one touches and how hard it's pressed down ----
             absActive = tcActive = lockFront = lockRear = wheelspin = false; offTrack = true;
-            float dFront = 0, dRear = 0, rearLoad = 0;
+            float dFront = 0, dRear = 0, rearLoad = 0, floats = RLWeather.Floats(compound, standing, body.linearVelocity.magnitude);
             for (int k = 0; k < wheels.Length; k++)
             {
                 var w = wheels[k];
@@ -329,7 +331,7 @@ namespace RaceLimit
                 w.surface = surf ? surf.kind : SurfaceKind.Track; wheelSurface[k] = w.surface;
                 if (!RLSurface.OffTrack(w.surface)) offTrack = false;
                 float sens = Mathf.Clamp(1 - loadSensitivity * (fz / Mathf.Max(1, w.staticLoad) - 1), 0.8f, 1.05f), sg = sens * RLSurface.Grip(w.surface) * fz;
-                sg *= TyreGrip; if (water > 0) sg *= RLSurface.WhenWet(w.surface, water);
+                sg *= TyreGrip * floats; if (water > 0) sg *= RLSurface.WhenWet(w.surface, water);
                 w.grip = (w.front ? muFront : muRearSide) * sg;   // the most sideways force this tyre can make
                 w.gripX = (w.front ? muFront : muRearDrive) * sg; // ...and along the car
                 if (w.front) dFront += w.gripX; else { dRear += w.gripX; rearLoad += fz; }

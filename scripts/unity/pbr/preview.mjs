@@ -33,6 +33,8 @@ await p.route("http://x/**", (r) => { const u = decodeURIComponent(new URL(r.req
   if (u === "/lines") return file(process.env.LINES, "application/json");
   if (u === "/wx") return file(process.env.WX, "application/json");
   if (u.startsWith("/wxn/")) return file(`${RT}/Resources/RL_Weather/${u.slice(5)}`, "application/octet-stream");
+  if (u === "/mirror.hlsl") return file(`${RT}/Resources/RL_Shaders/RLMirror.hlsl`, "text/plain");
+  if (u === "/view.hlsl") return file(`${RT}/Resources/RL_Shaders/RLCloudView.hlsl`, "text/plain");
   if (u === "/weather.js") return file(ROOT + "scripts/unity/pbr/preview-weather.js", f);
   if (u === "/storm.hlsl") return file(`${RT}/Resources/RL_Shaders/RLStorm.hlsl`, "text/plain");
   if (u === "/film.hlsl") return file(`${RT}/Resources/RL_Shaders/RLWetFilm.hlsl`, "text/plain");

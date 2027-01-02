@@ -40,6 +40,8 @@ namespace RaceLimit
             if (w <= 0 && tyre < INTER) return 1f; var a = Left[tyre < INTER ? 0 : tyre == INTER ? 1 : 2]; w = Mathf.Clamp01(w);
             int i = 0; while (i < AtW.Length - 2 && AtW[i + 1] < w) i++; float f = Mathf.Clamp01((w - AtW[i]) / (AtW[i + 1] - AtW[i])); return a[i] + (a[i + 1] - a[i]) * f;
         }
+        // standing water lifts a tyre off the road at speed (aquaplaning): what's left of its grip, v in m/s, standing 0 to 1. Deep grooves clear it, slicks can't
+        public static float Floats(int tyre, float standing, float v) { return standing <= 0 ? 1f : 1f - Mathf.Clamp01(standing) * S(18f, 72f, v) * (tyre < INTER ? 0.6f : tyre == INTER ? 0.3f : 0.12f); }
         // wet tyres on a dry road overheat and wear out in a few laps
         public static float Wear(int tyre, float w) { return tyre < INTER ? 1f - 0.5f * Mathf.Clamp01(w * 3f) : 1f + (tyre == INTER ? 4f : 7f) * Mathf.Clamp01(1f - w / (tyre == INTER ? 0.13f : 0.3f)); }
         public static int Best(float w) { float g = Mathf.Max(Grip(0, w), 0); int b = 0; for (int k = INTER; k <= FULLWET; k++) if (Grip(k, w) > g) { g = Grip(k, w); b = k; } return b; }
