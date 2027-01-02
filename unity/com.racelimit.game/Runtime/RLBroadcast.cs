@@ -9,7 +9,7 @@ namespace RaceLimit
     {
         static RLBroadcast me; public static bool On { get { return me != null && me.tv; } } public static bool Here { get { return me != null; } }
         class Man { public Transform t; public MeshFilter f; public float s, lat, turn, phase; public bool pushing; }
-        readonly List<Man> men = new List<Man>(); readonly Mesh[] mesh = new Mesh[MarshalShape.SWEEP]; readonly List<Object> mine = new List<Object>(); TrackInfo track; bool tv = true; float t;
+        readonly List<Man> men = new List<Man>(); readonly Mesh[] mesh = new Mesh[MarshalShape.SWEEP]; readonly List<Object> mine = new List<Object>(); TrackInfo track; bool tv = true, leaving; float t, gone;
 
         public static void Begin(TrackInfo track) { End(); var b = new GameObject("RL_Broadcast").AddComponent<RLBroadcast>(); b.track = track; b.Make(); me = b; }
         public static void End() { if (me != null) { var g = me.gameObject; me = null; Destroy(g); } }
@@ -37,16 +37,16 @@ namespace RaceLimit
         {
             t += dt; foreach (var m in men)
             {
-                float round = t / 3f + m.phase, u = Mathf.Repeat(round, 1f); m.f.sharedMesh = mesh[Mathf.FloorToInt(u * mesh.Length) % mesh.Length];
-                Vector3 ahead = track.forward[track.Wrap(Mathf.RoundToInt(m.s / track.length * track.N))], go = Quaternion.AngleAxis(-m.turn, Vector3.up) * ahead, p = At(m.s + MarshalShape.WALK * t / 3f, m.lat, 0); m.t.SetPositionAndRotation(p, Quaternion.LookRotation(go, Vector3.up));
+                float round = t / MarshalShape.ROUND + m.phase, u = Mathf.Repeat(round, 1f); m.f.sharedMesh = mesh[Mathf.FloorToInt(u * mesh.Length) % mesh.Length];
+                Vector3 ahead = track.forward[track.Wrap(Mathf.RoundToInt(m.s / track.length * track.N))], go = Quaternion.AngleAxis(-m.turn, Vector3.up) * ahead, p = At(m.s + MarshalShape.WALK * t / MarshalShape.ROUND, m.lat, 0); m.t.SetPositionAndRotation(p, Quaternion.LookRotation(go, Vector3.up));
                 Vector2 b = MarshalShape.Broom(u); if (b.y < 0.005f && Mathf.Repeat(u * 2f, 1f) > 0.06f && dt > 0) RLFx.Splash(p + go * b.x, go, Vector3.Cross(Vector3.up, go), MarshalShape.BROOM, 1f, p.y);
             }
         }
-        void Update() { Move(Time.deltaTime); }
+        void Update() { Move(Time.deltaTime); var d = RaceDirector.Active; leaving = d != null && d.logic != null && d.logic.clearing >= 0; if (leaving) gone += Time.deltaTime; } // (while the grid is cleared: from the crane)
         // the camera's place for this moment (ChaseCamera)
         public static void Film(Camera cam)
         {
-            Vector3 eye, look; float fov; DelayShots.At(me.t, me.track.data.half, me.At, out eye, out look, out fov); float j = me.t; // (held by someone: never quite still)
+            Vector3 eye, look; float fov; DelayShots.At(me.leaving ? DelayShots.EACH * 3f + Mathf.Min(DelayShots.EACH - 0.01f, me.gone) : me.t, me.track.data.half, me.At, out eye, out look, out fov); float j = me.t; // (held by someone: never quite still)
             look += new Vector3(Mathf.PerlinNoise(j * 0.5f, 1f) - 0.5f, Mathf.PerlinNoise(j * 0.6f, 5f) - 0.5f, Mathf.PerlinNoise(j * 0.5f, 9f) - 0.5f) * 0.14f;
             cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(look - eye, Vector3.up)); cam.fieldOfView = fov; cam.nearClipPlane = 0.1f;
         }

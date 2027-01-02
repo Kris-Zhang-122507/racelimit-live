@@ -24,7 +24,7 @@ static class DelayView
                 var V = new Dictionary<int, StringBuilder[]>(); var count = new int[names.Length]; for (int k = 0; k < names.Length; k++) V[k] = new[] { new StringBuilder(), new StringBuilder(), new StringBuilder() };
                 foreach (var m in men)
                 {
-                    float u = Mathf.Repeat(t / 3f + m.w, 1f); Vector3 p, f, l; At(m.x + MarshalShape.WALK * t / 3f, m.y, out p, out f, out l); float tn = m.z * Mathf.Deg2Rad; Vector3 go = f * Mathf.Cos(tn) + l * Mathf.Sin(tn), rt = new Vector3(-go.z, 0, go.x); Vector2 b = MarshalShape.Broom(u);
+                    float u = Mathf.Repeat(t / MarshalShape.ROUND + m.w, 1f); Vector3 p, f, l; At(m.x + MarshalShape.WALK * t / MarshalShape.ROUND, m.y, out p, out f, out l); float tn = m.z * Mathf.Deg2Rad; Vector3 go = f * Mathf.Cos(tn) + l * Mathf.Sin(tn), rt = new Vector3(-go.z, 0, go.x); Vector2 b = MarshalShape.Broom(u);
                     if (b.y < 0.005f && Mathf.Repeat(u * 2f, 1f) > 0.06f && R.NextDouble() < dt * 34f) F.Splash(p + go * b.x, go, rt, MarshalShape.BROOM, 1f, p.y);
                     if (shot) { var M = pose[Mathf.FloorToInt(u * pose.Length) % pose.Length]; for (int k = 0; k < M.Length; k++) { foreach (var v in M[k].v) { var w = p + rt * v.x + Vector3.up * v.y + go * v.z; V[k][0].Append(G(w.x) + "," + G(w.y) + "," + G(w.z) + ","); } foreach (var v in M[k].n) { var w = rt * v.x + Vector3.up * v.y + go * v.z; V[k][1].Append(G(w.x) + "," + G(w.y) + "," + G(w.z) + ","); } for (int q = 0; q < M[k].t.Count; q += 3) V[k][2].Append((count[k] + M[k].t[q]) + "," + (count[k] + M[k].t[q + 2]) + "," + (count[k] + M[k].t[q + 1]) + ","); count[k] += M[k].v.Count; } }
                 }

@@ -765,13 +765,13 @@ namespace RaceLimit
         // ======================================================================================== a delayed start
         // Pouring at the start: it waits (the weather runs fast), marshals sweep the water off the grid, and when the worst is over they go
         // round behind the safety car instead of a formation lap. Those laps count; then a standing or a rolling start, as after a red flag.
-        public bool delayed, rolledOff; bool delayDone; public float delayT; public System.Action onDelayed = () => { }, onRolledOff = () => { }; public const float POURING = 0.7f;
+        public bool delayed, rolledOff; bool delayDone; public float clearing = -1; public const float CLEAR = 10f; /* (s until they go, once it's settled: the crews pack up and leave the grid) */ public float delayT; public System.Action onDelayed = () => { }, onRolledOff = () => { }; public const float POURING = 0.7f;
         bool TooWet { get { return safetyCars && hasPit && laps > 2 && wx != null && wx.on && wx.meanRain > POURING; } }
         void Delay(float dt, float now)
         {
-            delayT += dt; wx.Ease(dt * 13f, 0.5f); if (delayT < 24f || wx.meanRain > 0.6f && delayT < 75f) return; BehindTheSafetyCar(now);
+            delayT += dt; wx.Ease(dt * 13f, 0.5f); if (clearing < 0) { if (delayT < 24f || wx.meanRain > 0.6f && delayT < 75f) return; clearing = CLEAR; rc("Grid will clear now", Rc.Info); } clearing -= dt; if (clearing <= 0) BehindTheSafetyCar(now);
         }
-        public void SkipDelay() { if (!delayed) return; wx.Ease(900f, 0.5f); BehindTheSafetyCar(tNow); }
+        public void SkipDelay() { if (!delayed) return; if (clearing >= 0) { if (clearing < CLEAR - 1f) clearing = 0; return; } wx.Ease(900f, 0.5f); clearing = CLEAR; } // (once: they clear the grid; again: straight off)
         void BehindTheSafetyCar(float now)
         {
             delayed = false; rolledOff = true; phase = Phase.Racing; phaseT = 0; raceT = 0; goAt = 0; goS = 0; line_.Clear(); line_.AddRange(cars); float lead = -1e9f; int k = 0;

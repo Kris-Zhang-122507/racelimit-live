@@ -64,12 +64,13 @@ the message ("Safety car in this lap", "Standing start", "5 second penalty for Y
 there; the rest go after a few seconds. The light panels show only flags, the safety car, the virtual safety car and rain.
 
 **Delayed start:** when it pours at the start (**Weather: Thunderstorm** always brings that), the start is delayed. Marshals sweep the
-water off the grid, and you see it in television pictures (**C** changes to your own car and back). After half a minute or so, or when
-you press **Enter**, you go off behind the safety car in place of a formation lap, then a standing or a rolling start. Races of 3 laps or more.
+water off the grid, and you see it in television pictures (**C** changes to your own car and back). Every car has a gazebo in its team's
+colours over it, with a trolley and generator, the next tyres in their blankets, cooling fans and a laptop round it. After half a minute or so, or when
+you press **Enter**, the grid clears (ten seconds; **Enter** again skips it) and you go off behind the safety car in place of a formation lap, then a standing or a rolling start. Races of 3 laps or more.
 
 **Red flag:** when the road is blocked, a barrier is broken or there's too much water, the race is stopped. Slow down, don't
 overtake, and drive into the pit lane. Everyone lines up at its exit in the order they were in ("Stop behind KES, 40 m"). Then the
-wait: a clock from 10 minutes, with the real signals at 10, 5, 3 and 1 minutes and 15 seconds, that runs about ten times as fast as a
+wait: (in the rain under the teams' gazebos) a clock from 10 minutes, with the real signals at 10, 5, 3 and 1 minutes and 15 seconds, that runs about ten times as fast as a
 real one (the weather runs along with it). Choose new tyres with **1 to 5**; the crew mend the car too. **Enter** (A on a controller)
 skips to 1 minute. Lapped cars get their lap back. The exit opens, you follow the safety car round, and race control says what
 comes next: a **standing start** from the grid as a rule, or a **rolling start** at the line if it's too wet for that. The laps behind the
@@ -103,7 +104,7 @@ stands on the horizon 10 to 20 minutes before its rain arrives, the light goes s
 race you may only see it coming. The road darkens and mirrors what's round it, water stands in its dips (at speed the tyres
 float on it, slicks most of all), and every car throws up spray. On **Low** the road mirrors only the sky.
 You hear the rain from where the camera is: drops on your helmet in the cockpit, drumming on the car from the cameras on it, open rain from
-outside. It comes and goes with the gusts. Only a thunderstorm has lightning, with the thunder as long after it as it's far away. **Settings >
+outside, canvas under a gazebo, and a deep roar on top when it pours. It comes and goes with the gusts. Only a thunderstorm has lightning, with the thunder as long after it as it's far away. **Settings >
 Graphics > Clouds on dry days** chooses between the same moving clouds and a photographed sky, for a dry day.
 
 Not here yet: AI cars running the full physics.

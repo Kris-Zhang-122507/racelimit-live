@@ -48,7 +48,7 @@ namespace RaceLimit
             g.say = (t, secs) => session.Say(t, secs);
             g.rc = Message; g.onDelayed = () => { player.holdForLaunch = true; RLBroadcast.Begin(track); RLCore.Get().Music(MusicMood.None); }; g.onRolledOff = RolledOff;
             g.onGridReady = GridReady; g.onLightsOut = LightsOut; g.onPlayerFinished = PlayerFinished; g.onSuspended = Suspended; g.onResumed = Resumed; g.onPlayerUnlapped = n => { session.Say(n == 1 ? "You get your lap back" : "You get your laps back", 3f); };
-            if (g.hasPit) RLPitLine.Build(transform, g, pd => { Vector3 p, f; PitPose(pd, out p, out f); return new Pose(p, Quaternion.LookRotation(f, Vector3.up)); });
+            RLPitLine.Build(transform, g, pd => { Vector3 p, f; PitPose(pd, out p, out f); return new Pose(p, Quaternion.LookRotation(f, Vector3.up)); }, c => { var at = SlotPose(c); at.position -= Vector3.up * 0.45f; return at; });
 
             // the field: two cars for each team (the player has one of their own team's), quicker teams towards the front, with some luck
             int want = RaceSettings.GridSize == 0 ? 10 : 20;
@@ -429,7 +429,7 @@ namespace RaceLimit
         // which keys do what while the start is delayed
         void Keys(IHudPainter p, float W, float H)
         {
-            string a = RLKeys.Names(RLAction.Camera), b = RLBroadcast.On ? "your car" : "television", c = "Enter", d = "start now"; float y = H - 64, x = W / 2, wa = p.Width(a, HudFont.B700, 15) + 20, wb = p.Width(b, HudFont.B600, 15), wc = p.Width(c, HudFont.B700, 15) + 20, wd = p.Width(d, HudFont.B600, 15), all = wa + wb + wc + wd + 66; x -= all / 2;
+            string a = RLKeys.Names(RLAction.Camera), b = RLBroadcast.On ? "your car" : "television", c = "Enter", d = logic.clearing >= 0 ? "go now" : "start"; float y = H - 64, x = W / 2, wa = p.Width(a, HudFont.B700, 15) + 20, wb = p.Width(b, HudFont.B600, 15), wc = p.Width(c, HudFont.B700, 15) + 20, wd = p.Width(d, HudFont.B600, 15), all = wa + wb + wc + wd + 66; x -= all / 2;
             p.Fill(new Rect(x, y, all, 40), HudLayout.Strip, 0); p.Fill(new Rect(x + 10, y + 8, wa, 24), HudLayout.Text, 0); p.Text(new Rect(x + 10, y + 8, wa, 24), a, HudFont.B700, 15, Dark, TextAnchor.MiddleCenter); p.Text(new Rect(x + 20 + wa, y, wb + 8, 40), b, HudFont.B600, 15, HudLayout.Text, TextAnchor.MiddleLeft);
             x += 20 + wa + wb + 24; p.Fill(new Rect(x, y + 8, wc, 24), HudLayout.Text, 0); p.Text(new Rect(x, y + 8, wc, 24), c, HudFont.B700, 15, Dark, TextAnchor.MiddleCenter); p.Text(new Rect(x + wc + 10, y, wd + 8, 40), d, HudFont.B600, 15, HudLayout.Text, TextAnchor.MiddleLeft);
         }
