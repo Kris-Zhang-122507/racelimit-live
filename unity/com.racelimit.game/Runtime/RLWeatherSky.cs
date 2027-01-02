@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace RaceLimit
@@ -17,7 +18,7 @@ namespace RaceLimit
         RLWeather w; Light sun; float sun0; bool night; Camera cam; Material mapMat, sky, rainMat; readonly RenderTexture[] map = new RenderTexture[3]; Texture2D noise, wet; Texture3D shape, detail; Material viewMat; readonly RenderTexture[] kept = new RenderTexture[2]; RenderTexture fresh, freshFar; Color[] wetPx; RLWetRoad road;
         struct Snap { public float t; public Vector2 cam; } readonly Snap[] snap = new Snap[3]; readonly Vector4[] cellA = new Vector4[4], cellB = new Vector4[4];
         const int SIDE = 8; int a, b = 1, c = 2, tile, perFrame = 1, steps = 34; float mix; System.Random rnd = new System.Random(3);
-        Color haze0, zenith0; float fog0, storm = -1, rain, open = 1, envAt, envStorm = -9, wetAt; Vector3 dropAt, camWas, camV; Mesh drops; AudioSource soft, hard, spray; RaceCar car;
+        Color haze0, zenith0; float fog0, storm = -1, rain, open = 1, envAt, envStorm = -9, wetAt; Vector3 dropAt, camWas, camV; Mesh drops; RaceCar car;
 
         // after the circuit's sky and light are set up. False if this project can't (then the photo stays, and it still rains)
         public static bool Build(RLWeather w, TrackInfo track, RaceCar car, string slug, bool night)
@@ -34,7 +35,7 @@ namespace RaceLimit
         }
         bool Setup(TrackInfo track, Shader m, Shader s, string slug)
         {
-            shape = Noise3("RL_CloudShape", 96, 2); detail = Noise3("RL_CloudDetail", 32, 1); if (shape == null || detail == null) return false; Shader.SetGlobalTexture("rlShapeMap", shape); Shader.SetGlobalTexture("rlDetailMap", detail);
+            shape = Noise3("RL_CloudShape", 96, 2); detail = Noise3("RL_CloudDetail", 64, 1); if (shape == null || detail == null) return false; Shader.SetGlobalTexture("rlShapeMap", shape); Shader.SetGlobalTexture("rlDetailMap", detail);
             if (!w.on) w.clear = Random.Range(0.1f, 0.42f);
             var stars = GameObject.Find("RL_Stars"); if (stars != null) Destroy(stars); // (none to see through cloud)
             int g = Mathf.Clamp(RaceSettings.Graphics, 0, 3), size = g == 0 ? 384 : g == 1 ? 512 : g == 2 ? 640 : 768; steps = g == 0 ? 44 : g == 1 ? 60 : g == 2 ? 80 : 112; perFrame = 1;
@@ -71,10 +72,10 @@ namespace RaceLimit
         Vector4 Field(Vector2 at) { return new Vector4(at.x - w.wind.x * w.t * 0.001f + 60f, at.y - w.wind.y * w.t * 0.001f + 60f, w.t * 0.00028f, high); }
         void Cells(Vector2 from)
         {
-            high = 3.9f; for (int i = 0; i < 4; i++)
+            high = 4.9f; for (int i = 0; i < 4; i++)
             {
                 if (i >= w.cells.Length) { cellA[i] = cellB[i] = Vector4.zero; continue; } var q = w.cells[i]; Vector2 at = (new Vector2(q.x, q.z) + w.wind * w.t - w.mid) * 0.001f - from;
-                cellA[i] = new Vector4(at.x, at.y, q.r * 0.001f, RLWeather.Grown(q, w.t)); if (cellA[i].w > 0.05f) high = 7.4f; cellB[i] = new Vector4(q.peak, q.seed, 0, 0);
+                cellA[i] = new Vector4(at.x, at.y, q.r * 0.001f, RLWeather.Grown(q, w.t)); if (cellA[i].w > 0.05f) high = 9.5f; cellB[i] = new Vector4(q.peak, q.seed, 0, 0);
             }
         }
 
@@ -123,7 +124,7 @@ namespace RaceLimit
             float over = w.Cover(at.x, at.z, w.t), there = w.Cover(at.x + to.x / up * 1400f, at.z + to.z / up * 1400f, w.t); float k = now ? 1f : 1f - Mathf.Exp(-dt / 3f);
             storm = Mathf.Lerp(Mathf.Max(0, storm), S(w.clear + 0.12f, 0.98f, over), k); open = Mathf.Lerp(open, 1f - S(0.45f, 0.86f, there), k); rain = Mathf.Lerp(rain, w.Rain(at.x, at.z, w.t), now ? 1f : 1f - Mathf.Exp(-dt / 2f)); Open = open;
             // (the darker it gets, the more the eye and the camera open up: all of it is lifted, or a wet race would be a black one)
-            float lift = night ? 1f : 1f + 1.05f * storm * (1f - 0.7f * open); haze = Color.Lerp(haze0, night ? haze0 * 0.9f : new Color(0.3f, 0.325f, 0.35f), storm); zenith = Color.Lerp(zenith0, night ? zenith0 : new Color(0.17f, 0.19f, 0.22f), storm);
+            float lift = (night ? 1f : 1f + 1.05f * storm * (1f - 0.7f * open)) * (1f + 0.3f * flash); haze = Color.Lerp(haze0, night ? haze0 * 0.9f : new Color(0.3f, 0.325f, 0.35f), storm); zenith = Color.Lerp(zenith0, night ? zenith0 : new Color(0.17f, 0.19f, 0.22f), storm);
             shade = night ? new Color(0.05f, 0.053f, 0.062f) : Color.Lerp(new Color(0.42f, 0.5f, 0.62f), new Color(0.3f, 0.325f, 0.36f), storm);
             haze *= lift; zenith *= lift; shade *= lift; Color c0 = sun != null ? sun.color.linear : Color.white; sunDir = new Vector4(to.x, to.y, to.z, 0); sunCol = new Vector4(c0.r, c0.g, c0.b, 0) * sun0 * (0.3f + 0.7f * open) * lift; // (the clouds' own sides stay lit: only their light on the ground goes)
             Tell(null); Shader.SetGlobalVector("rlSky0", new Vector4(w.clear, steps, w.t, night ? 1 : 0));
@@ -180,15 +181,61 @@ namespace RaceLimit
             Color l = Color.Lerp(haze, shade, 0.3f) * (night ? 6f : 1.5f); rainMat.SetVector("rlDrop", dropAt); rainMat.SetVector("rlDropV", v - camV); rainMat.SetVector("rlDropC", new Vector4(l.r, l.g, l.b, 0.12f + 0.9f * much));
         }
 
-        // ---- the sound: real rain, lighter and harder, and water off the tyres (RL_Weather/CREDITS.txt: whose recordings) ----
-        AudioSource Loop(string name) { var c = Resources.Load<AudioClip>("RL_Weather/" + name); if (c == null) return null; var s = gameObject.AddComponent<AudioSource>(); s.clip = c; s.loop = true; s.spatialBlend = 0; s.volume = 0; s.Play(); return s; }
-        void Sounds() { soft = Loop("RL_RainSoft"); hard = Loop("RL_RainHard"); spray = Loop("RL_TyreSpray"); if (hard != null) hard.time = hard.clip.length * 0.4f; }
-        void Hear()
+        // ---- the sound: real rain, as you'd hear it from where the camera is (RL_Weather/CREDITS.txt: whose recordings) ----
+        // open: rain falling all round; drops: single ones on grass and puddles; body: drumming on the car; helmet: on the driver's head, close up.
+        // Each has its own length and comes and goes by itself, as gusts do, so together they never repeat.
+        class Layer { public AudioSource s; public AudioLowPassFilter f; public float vol, seed; }
+        Layer open_, drop_, body_, helmet_, spray_; readonly AudioClip[] claps = new AudioClip[3]; ChaseCamera eye;
+        Layer Loop(string name, float seed)
         {
-            float k = Mathf.Clamp01(rain), dull = 1f - 0.75f * roofed, h = S(0.25f, 0.8f, k); // (under a roof: only from the ends)
-            if (soft != null) { soft.volume = 0.75f * S(0.01f, 0.3f, k) * (1f - 0.6f * h) * dull; soft.pitch = 1f - 0.06f * roofed; } if (hard != null) { hard.volume = 0.85f * h * dull; hard.pitch = 1f - 0.06f * roofed; }
-            if (spray != null) { float u = car != null ? car.kmh / 300f : 0; spray.volume = car != null ? 0.8f * Mathf.Sqrt(Mathf.Clamp01(car.water * 1.6f)) * S(0.04f, 0.75f, u) : 0; spray.pitch = 0.75f + 0.5f * u; }
+            var c = Resources.Load<AudioClip>("RL_Weather/" + name); if (c == null) return null; var go = new GameObject(name); go.transform.SetParent(transform, false); var s = go.AddComponent<AudioSource>(); s.clip = c; s.loop = true; s.spatialBlend = 0; s.volume = 0; s.Play(); s.time = c.length * Mathf.Repeat(seed * 0.37f, 0.95f);
+            return new Layer { s = s, f = go.AddComponent<AudioLowPassFilter>(), seed = seed };
         }
+        void Sounds() { open_ = Loop("RL_RainOpen", 1.3f); drop_ = Loop("RL_RainDrops", 2.7f); body_ = Loop("RL_RainBody", 4.1f); helmet_ = Loop("RL_RainHelmet", 5.9f); spray_ = Loop("RL_TyreSpray", 7.7f); for (int i = 0; i < 3; i++) claps[i] = Resources.Load<AudioClip>("RL_Weather/RL_Thunder" + (i + 1)); }
+        void Play(Layer l, float vol, float pitch, float cut, float gust, float dt)
+        {
+            if (l == null) return; float g = 1f + gust * (Mathf.PerlinNoise(Time.time * 0.13f, l.seed) * 1.6f - 0.8f + (Mathf.PerlinNoise(Time.time * 0.71f, l.seed + 9f) - 0.5f) * 0.7f); l.vol = Mathf.Lerp(l.vol, vol * Mathf.Clamp(g, 0.25f, 1.6f), 1f - Mathf.Exp(-dt * 7f));
+            l.s.volume = Mathf.Clamp01(l.vol); l.s.pitch = pitch * (1f + 0.03f * (Mathf.PerlinNoise(l.seed, Time.time * 0.05f) - 0.5f)); l.f.cutoffFrequency = cut;
+        }
+        void Hear(float dt)
+        {
+            if (open_ == null && drop_ == null) return; if (eye == null && cam != null) eye = cam.GetComponent<ChaseCamera>(); var v = eye != null ? eye.view : ChaseCamera.View.Chase; bool tv = RLBroadcast.On, inside = !tv && v == ChaseCamera.View.Cockpit, board = !tv && v >= ChaseCamera.View.TCam && v <= ChaseCamera.View.RearWing && !inside;
+            float k = Mathf.Clamp01(rain), some = S(0.01f, 0.25f, k), much = S(0.2f, 0.85f, k), dry = 1f - 0.8f * roofed, u = car != null ? car.kmh / 300f : 0, cut = Mathf.Lerp(roofed > 0.5f ? 2600f : 20000f, 1500f, inside ? 1f : 0f);
+            Play(open_, dry * (inside ? 0.28f : board ? 0.3f : 0.72f) * (0.12f * some + 0.88f * much), 1f, inside ? cut : board ? 7000f : roofed > 0.5f ? 2600f : 20000f, 0.3f, dt);
+            Play(drop_, dry * (inside ? 0.05f : board ? 0.12f : 0.95f) * some * (1f - 0.35f * much), 1f, 18000f, 0.45f, dt);
+            Play(body_, dry * (inside ? 0.4f : board ? 0.85f : 0.1f) * some * (0.45f + 0.55f * much), 0.95f + 0.12f * u, inside ? 2400f : 14000f, 0.35f, dt);
+            Play(helmet_, dry * (inside ? 1f : 0) * some * (0.5f + 0.5f * much) * (0.65f + 0.45f * u), 0.92f + 0.1f * u, 15000f, 0.4f, dt); // (faster: more of them, and harder)
+            Play(spray_, car != null && !tv ? (inside ? 0.45f : 0.7f) * Mathf.Sqrt(Mathf.Clamp01(car.water * 1.6f)) * S(0.05f, 0.8f, u) : 0, 0.75f + 0.45f * u, inside ? 1800f : 6500f, 0.15f, dt);
+        }
+
+        // ---- thunder, when it's a thunderstorm: the cloud lights up, and the sound comes as long after as it's far away ----
+        class Strike { public float at, heard; public Vector2 km; public float far, big; public bool said; } readonly List<Strike> strikes = new List<Strike>(); float nextStrike = -1;
+        float Flash(Strike s)
+        {
+            float q = Time.time - s.at; if (q < 0 || q > 1.6f) return 0; if (!RaceSettings.SafetyCarFlash) return 0.35f * s.big * Mathf.Sin(Mathf.Clamp01(q / 1.6f) * Mathf.PI); // (steady lights only: a slow glow)
+            return s.big * (Mathf.Exp(-q * 9f) + (q > 0.38f ? 0.7f * Mathf.Exp(-(q - 0.38f) * 5f) : 0));
+        }
+        void Thunder()
+        {
+            float near = cam == null ? 0 : w.Thunder(cam.transform.position.x, cam.transform.position.z); if (near > 0.08f && nextStrike < 0) nextStrike = Time.time + 3f + 9f * Random.value;
+            if (nextStrike > 0 && Time.time > nextStrike)
+            {
+                nextStrike = near > 0.08f ? Time.time + Mathf.Lerp(42f, 11f, near) * (0.5f + 1.1f * Random.value) : -1; float far = Mathf.Lerp(9f, 1.2f, near * (0.35f + 0.65f * Random.value)), a = Random.value * 6.2832f; Vector2 me = CamKm();
+                if (near < 0.6f) { Vector2 to = Vector2.zero; foreach (var c in w.cells) if (c.thunder) to = (new Vector2(c.x, c.z) + w.wind * w.t - w.mid) * 0.001f - me; if (to.sqrMagnitude > 0.1f) a = Mathf.Atan2(to.y, to.x) + (Random.value - 0.5f) * 0.9f; }
+                strikes.Add(new Strike { at = Time.time, heard = Time.time + far / 0.34f, km = me + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * far, far = far, big = 0.55f + 0.45f * Random.value });
+            }
+            Vector4 bolt = Vector4.zero; for (int i = strikes.Count - 1; i >= 0; i--)
+            {
+                var s = strikes[i]; float f = Flash(s); if (f > bolt.w) { Vector2 r = s.km - CamKm(); bolt = new Vector4(r.x, r.y, s.far, f); }
+                if (!s.said && Time.time > s.heard)
+                {
+                    s.said = true; var c = claps[Random.Range(0, 3)]; if (c != null) { var go = new GameObject("Thunder"); go.transform.SetParent(transform, false); var q = go.AddComponent<AudioSource>(); q.clip = c; q.spatialBlend = 0; q.panStereo = Random.Range(-0.5f, 0.5f); q.pitch = Random.Range(0.78f, 1.05f); q.volume = Mathf.Lerp(0.95f, 0.3f, Mathf.Clamp01(s.far / 9f)); go.AddComponent<AudioLowPassFilter>().cutoffFrequency = Mathf.Lerp(9000f, 380f, Mathf.Pow(Mathf.Clamp01(s.far / 8f), 0.6f)); q.Play(); Destroy(go, c.length / q.pitch + 0.5f); }
+                }
+                if (s.said && Time.time > s.at + 2f) strikes.RemoveAt(i);
+            }
+            Shader.SetGlobalVector("rlBolt", bolt); flash = bolt.w * Mathf.Lerp(1f, 0.25f, Mathf.Clamp01(bolt.z / 9f));
+        }
+        float flash;
 
         void Update()
         {
@@ -200,7 +247,7 @@ namespace RaceLimit
             Squares(perFrame); mix = tile / (float)(SIDE * SIDE); if (tile >= SIDE * SIDE) { int old = a; a = b; b = c; c = old; mix = 0; Begin(); } Show(); Fall(dt);
             // (what the cars, windows and water reflect: again when the sky has changed)
             if (Time.unscaledTime > envAt) { envAt = Time.unscaledTime + 5f; if (Mathf.Abs(storm - envStorm) > 0.06f) { envStorm = storm; DynamicGI.UpdateEnvironment(); } }
-            Hear();
+            Hear(dt); if (w.on) Thunder();
         }
         void OnDestroy()
         {

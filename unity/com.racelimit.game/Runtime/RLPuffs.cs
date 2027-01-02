@@ -75,6 +75,11 @@ namespace RaceLimit
                 }
             }
         }
+        // water pushed along by a broom: a low wash in front of it, with drops flying off
+        public void Splash(Vector3 at, Vector3 along, Vector3 right, float wide, float hard, float ground)
+        {
+            for (int i = 0; i < 2; i++) { Vector3 o = Ball(); Add(new P { k = Kind.Spray, p = at + right * (R(-0.5f, 0.5f) * wide) + along * R(0.02f, 0.2f) + Vector3.up * 0.03f, v = along * (R(0.7f, 1.7f) * hard) + Vector3.up * (R(0.3f, 1.1f) * hard) + o * 0.25f, life = R(0.25f, 0.55f), size = R(0.08f, 0.17f), grow = R(0.35f, 0.8f), alpha = R(0.35f, 0.6f) * hard, rot = R(0, 6.28f), spin = R(-1f, 1f), drag = 1.6f, ground = ground, pic = rnd.Next(4), c = new Color(0.8f, 0.84f, 0.88f) }); }
+        }
         // Skid blocks on the road, metal along a barrier: n of them, sent off along `dir`
         public void Sparks(Vector3 at, Vector3 vel, Vector3 dir, float wide, int count, float ground)
         {

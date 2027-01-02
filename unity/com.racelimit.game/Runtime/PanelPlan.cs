@@ -7,7 +7,7 @@ namespace RaceLimit
     // scripts/unity/racelogic can check it. RLPanels builds and lights them.
     public static class PanelPlan
     {
-        public enum Show { Dark, Yellow, DoubleYellow, Green, Blue, SafetyCar, Vsc, Chequered, Slippery, Rain, Red, StandingStart, RollingStart }
+        public enum Show { Dark, Yellow, DoubleYellow, Green, Blue, SafetyCar, Vsc, Chequered, Slippery, Rain, Red }
         public struct Spot { public int i; public int side; public float seen; public float post, up; } // the sample along the lap, 1 left or -1 right, how far off a driver can see it (m), and where it's fixed: its post out from the wall, its middle up from the foot of the wall
 
         // The real ones, as scripts/unity/marshals worked out from the FIA's circuit maps and put in the circuit's file: [sample, side, cm, cm, number x 10] each.
@@ -59,7 +59,7 @@ namespace RaceLimit
         {
             if (g != null && (g.phase == RaceLogic.Phase.Racing || g.phase == RaceLogic.Phase.Finished))
             {
-                if (g.control == RaceLogic.Control.Red || g.control == RaceLogic.Control.Waiting) return Show.Red; if (g.resuming && g.announced) return g.standing ? Show.StandingStart : Show.RollingStart;
+                if (g.control == RaceLogic.Control.Red || g.control == RaceLogic.Control.Waiting) return Show.Red;
                 if (g.control == RaceLogic.Control.SafetyCar || g.control == RaceLogic.Control.ScIn) return Show.SafetyCar; if (g.control == RaceLogic.Control.Vsc || g.control == RaceLogic.Control.VscEnding) return Show.Vsc;
                 int y = g.YellowAt(s + 1f); if (y == 2) return Show.DoubleYellow; if (y == 1) return Show.Yellow; if (green || g.control == RaceLogic.Control.Restart) return Show.Green;
                 foreach (var c in g.cars) if (c.finished) return Show.Chequered;
@@ -69,7 +69,7 @@ namespace RaceLimit
                     foreach (var o in g.cars) { if (o == c || o.inPit || o.retired || o.s - c.s < g.L * 0.5f) continue; float gap = g.Wrapped(o.s - c.s); if (gap < 0 && gap > -60f) return Show.Blue; }
                 }
             }
-            else if (g != null && g.restarting && g.phase == RaceLogic.Phase.Formation) return Show.StandingStart;
+            else if (g != null && g.restarting && g.phase == RaceLogic.Phase.Formation) return Show.SafetyCar; // (how they'll start is on the screen and the gantry, not on these)
             else if (g != null && g.phase == RaceLogic.Phase.Formation && g.phaseT < 12f) return Show.Green;
             return rain > 0.03f ? Show.Rain : wet > 0.1f ? Show.Slippery : Show.Dark;
         }
@@ -81,7 +81,7 @@ namespace RaceLimit
         {
             if (g != null && first) foreach (var c in g.cars) if (c.finished) return Flag.Chequered;
             if (g != null && g.player != null && g.player.finished) { float to = g.Wrapped(s - g.player.s); if (to > -30f && to < 420f) return post % 4 == 0 ? Flag.Yellow : post % 4 == 1 ? Flag.Blue : post % 4 == 2 ? Flag.Green : Flag.White; }
-            switch (For(g, s, wet, 0, green)) { case Show.Yellow: return Flag.Yellow; case Show.DoubleYellow: return Flag.DoubleYellow; case Show.Green: return Flag.Green; case Show.Blue: return Flag.Blue; case Show.SafetyCar: return Flag.SafetyCar; case Show.Vsc: return Flag.Vsc; case Show.Slippery: return Flag.Slippery; case Show.Red: return Flag.Red; case Show.StandingStart: case Show.RollingStart: return g.control == RaceLogic.Control.ScIn && g.phase == RaceLogic.Phase.Racing ? Flag.SafetyCar : Flag.None; default: return Flag.None; }
+            switch (For(g, s, wet, 0, green)) { case Show.Yellow: return Flag.Yellow; case Show.DoubleYellow: return Flag.DoubleYellow; case Show.Green: return Flag.Green; case Show.Blue: return Flag.Blue; case Show.SafetyCar: return Flag.SafetyCar; case Show.Vsc: return Flag.Vsc; case Show.Slippery: return Flag.Slippery; case Show.Red: return Flag.Red; default: return Flag.None; }
         }
     }
 }

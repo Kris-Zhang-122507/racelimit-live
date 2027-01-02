@@ -30,8 +30,6 @@ float3 rlPanelLed(float2 uv, int show, float time)
     if (show == 7) return frac((floor(uv.x * 6.0) + floor(uv.y * 6.0)) * 0.5) < 0.25 ? WHT : OFF;
     if (show == 8) return frac(floor(uv.x * 7.0) * 0.5) < 0.25 ? YEL : RED;
     if (show == 10) return RED;
-    if (show == 11) return rlWord(uv, 2, 0, 0, 0) > 0.5 ? WHT : OFF; // (SS: a standing start follows)
-    if (show == 12) return rlWord(uv, 2, 3, 0, 0) > 0.5 ? WHT : OFF; // (RS: a rolling one)
     if (show == 9) { float d = rlDrops(uv, time); return d < -0.022 ? float3(0.06, 0.78, 1.0) : d < 0.006 ? float3(0.01, 0.1, 1.0) : OFF; }
     return OFF;
 }

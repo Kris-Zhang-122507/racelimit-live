@@ -54,7 +54,7 @@ namespace RaceLimit
             {
                 switch (g.phase)
                 {
-                    case RaceLogic.Phase.Grid: if (g.formation) Say("FORMATION LAP", "IN " + Mathf.Max(1, Mathf.CeilToInt(3.5f - g.phaseT)), StartBoard.Amber, StartBoard.White); else Say("RACE", g.laps + (g.laps == 1 ? " LAP" : " LAPS"), StartBoard.Amber, StartBoard.White); break;
+                    case RaceLogic.Phase.Grid: if (g.delayed) { warn = true; Say("DELAYED", "START", StartBoard.Amber, StartBoard.White); } else if (g.formation) Say("FORMATION LAP", "IN " + Mathf.Max(1, Mathf.CeilToInt(3.5f - g.phaseT)), StartBoard.Amber, StartBoard.White); else Say("RACE", g.laps + (g.laps == 1 ? " LAP" : " LAPS"), StartBoard.Amber, StartBoard.White); break;
                     case RaceLogic.Phase.Formation: go = g.phaseT < 12f; bool ready = g.gridReady; Say(ready ? "GRID" : g.restarting ? "STANDING" : "FORMATION", ready ? "READY" : g.restarting ? "START" : "LAP", ready ? StartBoard.White : StartBoard.Amber, ready ? StartBoard.White : StartBoard.Amber); break;
                     case RaceLogic.Phase.Lights: reds = g.lightsOn; Say("RACE", g.laps + (g.laps == 1 ? " LAP" : " LAPS"), StartBoard.Amber, StartBoard.White); break;
                     case RaceLogic.Phase.Finished: Say("FINISH", "", StartBoard.White, StartBoard.White); break;

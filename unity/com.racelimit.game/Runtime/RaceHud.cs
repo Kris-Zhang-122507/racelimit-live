@@ -157,7 +157,7 @@ namespace RaceLimit
 
         void OnGUI()
         {
-            if (!Ready()) return;
+            if (!Ready()) return; if (RLBroadcast.On && !session.paused) { st.topInset = TopInset = 0; return; } // (television pictures: no dials)
             float scale = hudSize * MenuUi.ScreenScale(); painter.scale = scale;
             float W = Screen.width / scale, H = Screen.height / scale;
             if (Event.current.type == EventType.Repaint)

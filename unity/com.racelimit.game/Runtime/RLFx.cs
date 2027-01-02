@@ -54,6 +54,9 @@ namespace RaceLimit
             if (metal && scrape > 8f) { int k = Mathf.Min(hard > 2f ? 80 : 9, Mathf.FloorToInt(scrape * (hard > 2f ? 1.4f : 0.12f) + Random.value)); if (k > 0) me.puffs.Sparks(at, along, normal, 0.08f, k, ground); }
         }
 
+        // water off a marshal's broom
+        public static void Splash(Vector3 at, Vector3 along, Vector3 right, float wide, float hard, float ground) { if (me != null && me.Near(at, 60f) && Random.value < Time.deltaTime * 34f) me.puffs.Splash(at, along, right, wide, hard, ground); }
+
         // the spray behind a car, where the road is wet
         void Wet(int key, Transform car, Vector3 vel, float water, float fdt, float deep = 0) { if (water > 0.04f && Near(car.position, 230f)) puffs.Spray(5000000 + key, car.position - car.forward * 1.9f, -car.forward, car.right, vel, water, fdt, deep); }
 

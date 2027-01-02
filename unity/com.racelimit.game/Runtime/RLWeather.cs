@@ -13,10 +13,10 @@ namespace RaceLimit
     //  - the road is kept in sections of about 30 m: rain wets them, they drain and dry, sooner on the racing line
     public class RLWeather
     {
-        public const int DRY = 0, CHANGEABLE = 1, WET = 2, RANDOM = 3, INTER = 3, FULLWET = 4; // (the last two: tyres)
-        public static readonly string[] PlanNames = { "Dry", "Changeable", "Wet", "Random" };
+        public const int DRY = 0, CHANGEABLE = 1, WET = 2, RANDOM = 3, STORM = 4, INTER = 3, FULLWET = 4; // (the last two: tyres)
+        public static readonly string[] PlanNames = { "Dry", "Changeable", "Wet", "Random", "Thunderstorm" };
 
-        public struct Cell { public float x, z, r, peak, born, full, fade, gone, seed; } // where its middle is at the start (m), how big, how hard it rains, and when (s)
+        public struct Cell { public float x, z, r, peak, born, full, fade, gone, seed; public bool thunder; } // where its middle is at the start (m), how big, how hard it rains, and when (s)
         public Cell[] cells = new Cell[0]; public Vector2 wind; public float clear = 0.3f, heavy = 0.5f; // (how much of the sky the other clouds cover: away from rain, and round it)
         public float t; public int plan; public bool on { get { return plan != DRY; } }
 
@@ -59,7 +59,7 @@ namespace RaceLimit
             System.Action<float, float, float> shower = (from, lasts, peak) =>
             {   // (rain falls under about the middle 0.75 of it)
                 float r = Mathf.Max(2600f, lasts * speed / 1.5f); Vector2 c = mid - dir * (speed * from + 0.75f * r) + across * (r * 0.5f * (R() - 0.5f));
-                list.Add(new Cell { x = c.x, z = c.y, r = r, peak = peak, born = from - 1500f - 600f * R(), full = from - 240f, fade = from + lasts * 0.8f, gone = from + lasts * 1.5f + 200f, seed = 7f + 50f * R() });
+                list.Add(new Cell { x = c.x, z = c.y, r = r, peak = peak, born = from - 1500f - 600f * R(), full = from - 240f, fade = from + lasts * 0.8f, gone = from + lasts * 1.5f + 200f, seed = 7f + 50f * R(), thunder = peak > 0.78f && R() < 0.5f });
             };
             if (plan == CHANGEABLE)
             {
@@ -70,11 +70,11 @@ namespace RaceLimit
             else
             {
                 float r = 16000f + speed * secs; bool eases = R() < 0.4f; Vector2 c = mid - dir * (r * 0.35f); float end = eases ? secs * (0.45f + 0.3f * R()) : 99999f;
-                list.Add(new Cell { x = c.x, z = c.y, r = r, peak = 0.5f + 0.4f * R(), born = -2000f, full = -1500f, fade = end, gone = end + 260f, seed = 7f + 50f * R() }); clear = 0.55f; heavy = 0.85f;
+                float hard = plan == STORM ? 0.95f : 0.5f + 0.4f * R(); list.Add(new Cell { thunder = plan == STORM || hard > 0.78f && R() < 0.5f, x = c.x, z = c.y, r = r, peak = hard, born = -2000f, full = -1500f, fade = end, gone = end + 260f, seed = 7f + 50f * R() }); clear = 0.55f; heavy = 0.85f;
             }
             cells = list.ToArray();
             // (a wet day: it has been raining for a while)
-            if (plan == WET) for (int i = 0; i < M; i++) { rain[i] = Rain(sx[i], sz[i], 0); water[i] = Soaked(rain[i]); lineWater[i] = water[i] * 0.85f; }
+            if (plan == WET || plan == STORM) for (int i = 0; i < M; i++) { rain[i] = Rain(sx[i], sz[i], 0); water[i] = Soaked(rain[i]); lineWater[i] = water[i] * 0.85f; }
             Means(); Plan();
         }
 
@@ -94,6 +94,11 @@ namespace RaceLimit
             }
             return 1f - dry;
         }
+        // how near a thunderstorm is: 0 none … 1 over this place
+        public float Thunder(float x, float z) { float most = 0; foreach (var c in cells) if (c.thunder) { float dx = (x - c.x - wind.x * t) / c.r, dz = (z - c.z - wind.y * t) / c.r; most = Mathf.Max(most, Grown(c, t) * S(1.5f, 0.6f, Mathf.Sqrt(dx * dx + dz * dz))); } return most * S(0.3f, 0.7f, Hardest()); }
+        float Hardest() { float m = 0; foreach (var c in cells) if (c.thunder) m = Mathf.Max(m, c.peak); return m; }
+        // the rain lets up (while a start is delayed, or a race stopped, because of it)
+        public void Ease(float dt, float to) { for (int i = 0; i < cells.Length; i++) cells[i].peak = Mathf.MoveTowards(cells[i].peak, Mathf.Min(cells[i].peak, to), dt * 0.0011f); }
         // how much of the sky is covered there
         public float Cover(float x, float z, float at)
         {

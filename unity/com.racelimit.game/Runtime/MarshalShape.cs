@@ -77,12 +77,50 @@ namespace RaceLimit
         {
             Vector3 up = Vector3.up, side = Vector3.Cross(up, front).normalized; System.Func<float, float, float, Vector3> L = (x, y, z) => at + side * x + up * y + front * z; // (side: his right)
             foreach (int s in new[] { -1, 1 }) { Limb(P[ORANGE], L(s * 0.1f, 0.9f, 0), L(s * 0.12f, 0.5f, 0.015f), 0.095f, 0.075f); Limb(P[ORANGE], L(s * 0.12f, 0.5f, 0.015f), L(s * 0.125f, 0.13f, -0.01f), 0.075f, 0.065f); Limb(P[DARK], L(s * 0.125f, 0.06f, -0.03f), L(s * 0.14f, 0.05f, 0.14f), 0.058f, 0.046f); }
+            Body(P, L, side, up, front);
+            if (free < 2) { Limb(P[ORANGE], L(-0.215f, 1.43f, 0), L(-0.285f, 1.17f, 0.06f), 0.062f, 0.052f); Limb(P[ORANGE], L(-0.285f, 1.17f, 0.06f), L(-0.24f, 1.07f, 0.27f), 0.05f, 0.042f); Limb(P[DARK], L(-0.238f, 1.068f, 0.29f), L(-0.23f, 1.06f, 0.34f), 0.043f, 0.036f); }
+            if (free < 1) { Limb(P[ORANGE], L(0.215f, 1.43f, 0), L(0.265f, 1.15f, 0.0f), 0.062f, 0.052f); Limb(P[ORANGE], L(0.265f, 1.15f, 0.0f), L(0.27f, 0.92f, 0.07f), 0.05f, 0.042f); Limb(P[DARK], L(0.27f, 0.9f, 0.075f), L(0.27f, 0.85f, 0.09f), 0.043f, 0.036f); }
+        }
+        // his body above the legs, his head and his cap
+        static void Body(Part[] P, System.Func<float, float, float, Vector3> L, Vector3 side, Vector3 up, Vector3 front)
+        {
             Tube(P[ORANGE], new[] { L(0, 0.82f, 0), L(0, 0.86f, 0), L(0, 1.0f, 0), L(0, 1.18f, 0.005f), L(0, 1.34f, 0.01f), L(0, 1.45f, 0), L(0, 1.51f, -0.005f), L(0, 1.54f, -0.005f) }, new[] { new Vector2(0.05f, 0.04f), new Vector2(0.17f, 0.125f), new Vector2(0.165f, 0.12f), new Vector2(0.18f, 0.125f), new Vector2(0.205f, 0.13f), new Vector2(0.195f, 0.11f), new Vector2(0.1f, 0.075f), new Vector2(0.055f, 0.055f) }, side, front, 12);
             Tube(P[WHITE], new[] { L(0, 1.075f, 0.002f), L(0, 1.08f, 0.002f), L(0, 1.13f, 0.004f), L(0, 1.135f, 0.004f) }, new[] { new Vector2(0.168f, 0.12f), new Vector2(0.18f, 0.129f), new Vector2(0.184f, 0.131f), new Vector2(0.17f, 0.12f) }, side, front, 12);
             Limb(P[SKIN], L(0, 1.5f, 0), L(0, 1.58f, 0.01f), 0.05f, 0.05f); Tube(P[SKIN], new[] { L(0, 1.545f, 0.02f), L(0, 1.57f, 0.02f), L(0, 1.64f, 0.015f), L(0, 1.71f, 0.01f), L(0, 1.77f, 0) }, new[] { new Vector2(0.02f, 0.025f), new Vector2(0.055f, 0.07f), new Vector2(0.076f, 0.095f), new Vector2(0.078f, 0.1f), new Vector2(0.03f, 0.04f) }, side, front, 10);
             Tube(P[WHITE], new[] { L(0, 1.69f, 0), L(0, 1.7f, 0), L(0, 1.77f, 0), L(0, 1.82f, -0.005f), L(0, 1.835f, -0.005f) }, new[] { new Vector2(0.088f, 0.112f), new Vector2(0.1f, 0.125f), new Vector2(0.09f, 0.113f), new Vector2(0.05f, 0.065f), new Vector2(0.005f, 0.005f) }, side, front, 12); Box(P[WHITE], L(0, 1.7f, 0.135f), side, up, front, 0.13f, 0.012f, 0.07f);
-            if (free < 2) { Limb(P[ORANGE], L(-0.215f, 1.43f, 0), L(-0.285f, 1.17f, 0.06f), 0.062f, 0.052f); Limb(P[ORANGE], L(-0.285f, 1.17f, 0.06f), L(-0.24f, 1.07f, 0.27f), 0.05f, 0.042f); Limb(P[DARK], L(-0.238f, 1.068f, 0.29f), L(-0.23f, 1.06f, 0.34f), 0.043f, 0.036f); }
-            if (free < 1) { Limb(P[ORANGE], L(0.215f, 1.43f, 0), L(0.265f, 1.15f, 0.0f), 0.062f, 0.052f); Limb(P[ORANGE], L(0.265f, 1.15f, 0.0f), L(0.27f, 0.92f, 0.07f), 0.05f, 0.042f); Limb(P[DARK], L(0.27f, 0.9f, 0.075f), L(0.27f, 0.85f, 0.09f), 0.043f, 0.036f); }
+        }
+
+        // ---- sweeping water off the road, both hands on a wide broom ----
+        // u: 0 to 1 once round, two strokes and a step with each foot, while he walks WALK metres. At the origin, looking along +z
+        public const float WALK = 0.66f, BROOM = 0.95f; public const int SWEEP = 32; // (how wide the broom is; pictures in one time round)
+        static float Ease(float a, float b, float x) { float t = Mathf.Clamp01((x - a) / (b - a)); return t * t * (3f - 2f * t); }
+        // where the broom is (ahead of him, m), and how far off the ground
+        public static Vector2 Broom(float u) { float q = Mathf.Repeat(u * 2f, 1f); return q < 0.55f ? new Vector2(Mathf.Lerp(0.82f, 1.5f, Ease(0, 0.55f, q)), 0) : new Vector2(Mathf.Lerp(1.5f, 0.82f, Ease(0.55f, 1f, q)), 0.07f * Mathf.Sin((q - 0.55f) / 0.45f * Mathf.PI)); }
+        static Vector3 Knee(Vector3 a, Vector3 b, float l, Vector3 to) { Vector3 d = b - a; float h = Mathf.Sqrt(Mathf.Max(0.0004f, l * l - d.sqrMagnitude / 4f)); to -= d * (Vector3.Dot(to, d) / Mathf.Max(1e-6f, d.sqrMagnitude)); return (a + b) / 2f + to.normalized * h; }
+        public static void Sweep(Part[] P, float u)
+        {
+            Vector2 br = Broom(u); float k = (br.x - 0.82f) / 0.68f, lean = 0.2f + 0.2f * k; Vector3 hip = new Vector3(0, 0.86f - 0.03f * k, 0.03f + 0.05f * k), up = new Vector3(0, Mathf.Cos(lean), Mathf.Sin(lean)), front = new Vector3(0, -Mathf.Sin(lean), Mathf.Cos(lean)), side = Vector3.right;
+            System.Func<float, float, float, Vector3> L = (x, y, z) => hip + side * x + up * (y - 0.9f) + front * z;
+            foreach (int s in new[] { -1, 1 })
+            {
+                float q = Mathf.Repeat(u + (s > 0 ? 0.5f : 0), 1f), z = q < 0.76f ? 0.3f - WALK * q : Mathf.Lerp(0.3f - WALK * 0.76f, 0.3f, Ease(0.76f, 1f, q)), y = q < 0.76f ? 0 : 0.09f * Mathf.Sin((q - 0.76f) / 0.24f * Mathf.PI);
+                Vector3 h = hip + new Vector3(s * 0.1f, 0.02f, 0), a = new Vector3(s * 0.15f, 0.12f + y, z), n = Knee(h, a, 0.405f, Vector3.forward); Limb(P[ORANGE], h, n, 0.095f, 0.075f); Limb(P[ORANGE], n, a, 0.075f, 0.065f); Limb(P[WHITE], Vector3.Lerp(n, a, 0.5f), Vector3.Lerp(n, a, 0.53f), 0.0725f, 0.072f); /* (the bright strips on his wet-weather suit) */ Limb(P[DARK], a + new Vector3(0, -0.06f, -0.03f), a + new Vector3(s * 0.015f, -0.07f, 0.15f), 0.06f, 0.048f);
+            }
+            Body(P, L, side, up, front);
+            // the broom: a long handle from his hands down to a wide rubber blade
+            Vector3 foot = new Vector3(0.02f, 0.07f + br.y, br.x), top = L(0.1f, 1.18f, 0.3f), d = (top - foot).normalized; Bar(P[WHITE], foot, top + d * 0.12f, 0.03f); Box(P[STEEL], foot, side, Vector3.up, Vector3.forward, BROOM, 0.05f, 0.05f); Box(P[DARK], foot + new Vector3(0, -0.045f, 0.012f), side, Vector3.up, Vector3.forward, BROOM, 0.06f, 0.016f);
+            foreach (int s in new[] { -1, 1 }) Bar(P[STEEL], foot + new Vector3(s * 0.28f, 0.01f, 0), foot + d * 0.24f, 0.016f);
+            foreach (int s in new[] { -1, 1 })
+            {   // (the right hand near the top, the left one further down)
+                Vector3 hand = s > 0 ? top - d * 0.02f : top - d * 0.42f, sh = L(0.215f * s, 1.43f, 0.01f), to = hand - sh; if (to.magnitude > 0.6f) hand = sh + to.normalized * 0.6f; Vector3 n = Knee(sh, hand, 0.305f, new Vector3(s * 0.7f, -0.6f, -0.35f));
+                Limb(P[ORANGE], sh, n, 0.062f, 0.052f); Limb(P[WHITE], Vector3.Lerp(sh, n, 0.62f), Vector3.Lerp(sh, n, 0.66f), 0.058f, 0.0575f); Limb(P[ORANGE], n, Vector3.Lerp(n, hand, 0.86f), 0.052f, 0.043f); Limb(P[DARK], Vector3.Lerp(n, hand, 0.9f), hand + (hand - n).normalized * 0.03f, 0.046f, 0.04f);
+            }
+        }
+        // (a row across the road, each pushing the water on to the next one, and a few more further on.) Where they start: how far past the line (m), how far to the left of the middle, which way they look (degrees to the left of along the road), and how far round their stroke they are
+        public static Vector4[] Sweepers(float half)
+        {
+            var l = new List<Vector4>(); int n = Mathf.Clamp(Mathf.RoundToInt(half / 1.25f), 4, 7); for (int k = 0; k < n; k++) l.Add(new Vector4(7f + (n - 1 - k) * 1.3f, Mathf.Lerp(half - 1.3f, -half + 1.5f, k / (n - 1f)), -15f, Mathf.Repeat(k * 0.37f, 1f)));
+            for (int k = 0; k < 3; k++) l.Add(new Vector4(29f + k * 1.6f, half - 1.6f - k * 1.75f, 13f, Mathf.Repeat(0.2f + k * 0.41f, 1f))); return l.ToArray();
         }
         public static Vector3 Shoulder(Vector3 at, Vector3 front, int side) { return at + Vector3.Cross(Vector3.up, front).normalized * (0.215f * side) + Vector3.up * 1.43f; }
         public const float REACH = 0.52f; // from his shoulder to his hand

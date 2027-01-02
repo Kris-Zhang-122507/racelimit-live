@@ -46,6 +46,7 @@ namespace RaceLimit
             Corners(g);
             PitLane(g);
             g.say = (t, secs) => session.Say(t, secs);
+            g.rc = Message; g.onDelayed = () => { player.holdForLaunch = true; RLBroadcast.Begin(track); RLCore.Get().Music(MusicMood.None); }; g.onRolledOff = RolledOff;
             g.onGridReady = GridReady; g.onLightsOut = LightsOut; g.onPlayerFinished = PlayerFinished; g.onSuspended = Suspended; g.onResumed = Resumed; g.onPlayerUnlapped = n => { session.Say(n == 1 ? "You get your lap back" : "You get your laps back", 3f); };
             if (g.hasPit) RLPitLine.Build(transform, g, pd => { Vector3 p, f; PitPose(pd, out p, out f); return new Pose(p, Quaternion.LookRotation(f, Vector3.up)); });
 
@@ -103,7 +104,7 @@ namespace RaceLimit
 
         static float[] Fill(int n, float v) { var a = new float[n]; for (int i = 0; i < n; i++) a[i] = v; return a; }
         Pose SlotPose(RaceLogic.Car c) { float L = track.length; return track.PoseAt(Mathf.RoundToInt(c.slotS / L * track.N), c.slotLat, 0.45f); }
-        void OnDestroy() { if (Active == this) Active = null; }
+        void OnDestroy() { if (Active == this) Active = null; RLBroadcast.End(); }
 
         // the racing line and its speeds: from the circuit's data, or (circuits from the Track Builder) worked out from its bends
         void BuildLine(RaceLogic g)
@@ -257,6 +258,8 @@ namespace RaceLimit
             clutchWas = held;
         }
 
+        // the start was delayed, and they go off behind the safety car: no launch, just drive
+        void RolledOff() { RLBroadcast.End(); session.ResetForRace(); player.holdForLaunch = false; launched = true; jumpChecked = true; }
         void GridReady()
         {
             // the formation lap is over: anyone not in their slot is put there; the race's timing starts again from here
@@ -284,7 +287,8 @@ namespace RaceLimit
         }
         void WaitKeys()
         {
-            var g = logic; if (g == null || session.paused || g.control != RaceLogic.Control.Red && g.control != RaceLogic.Control.Waiting) return; bool waiting = g.control == RaceLogic.Control.Waiting; if (!waiting && !g.PlayerParked && !g.player.retired) return;
+            var g = logic; if (g != null && !session.paused && g.delayed && g.delayT > 1f) { int ax, ay; bool ok, no; RLKeys.Nav(out ax, out ay, out ok, out no); if (ok) g.SkipDelay(); return; }
+            if (g == null || session.paused || g.control != RaceLogic.Control.Red && g.control != RaceLogic.Control.Waiting) return; bool waiting = g.control == RaceLogic.Control.Waiting; if (!waiting && !g.PlayerParked && !g.player.retired) return;
             int dx, dy; bool submit, back; RLKeys.Nav(out dx, out dy, out submit, out back); if (submit) g.SkipWait(); if (!waiting || g.waitClock < 15f) return;
             if (RLKeys.KeyDown(KeyCode.Alpha1)) g.nextPlayerTyre = 0; else if (RLKeys.KeyDown(KeyCode.Alpha2)) g.nextPlayerTyre = 1; else if (RLKeys.KeyDown(KeyCode.Alpha3)) g.nextPlayerTyre = 2; else if (RLKeys.KeyDown(KeyCode.Alpha4)) g.nextPlayerTyre = 3; else if (RLKeys.KeyDown(KeyCode.Alpha5)) g.nextPlayerTyre = 4; else if (dx != 0) g.nextPlayerTyre = Mathf.Clamp(g.nextPlayerTyre + dx, 0, 4);
         }
@@ -375,8 +379,8 @@ namespace RaceLimit
             if (paint)
             {
                 float top = 22 + hud.TopInset;
-                // the flag: a solid strip in its colour; then what you owe, and your delta under the virtual safety car
-                Color bg, fg; string t = FlagText(g.FlagFor(g.player, Time.time), out bg, out fg);
+                // race control's message; the flag for where you are, a solid strip in its colour; then what you owe, and your delta under the virtual safety car
+                Color bg, fg; if (RaceControl(p, W, top)) top += 46; var at = g.FlagFor(g.player, Time.time); string t = FlagText(at, out bg, out fg); if (Said(at) != null) t = null; // (that's in the bar)
                 if (t != null) { float fw = p.Width(t, HudFont.B700, 17) + 44; p.Fill(new Rect(W / 2 - fw / 2, top, fw, 36), bg, 0); p.Text(new Rect(W / 2 - fw / 2, top, fw, 36), t, HudFont.B700, 17, fg, TextAnchor.MiddleCenter); top += 42; }
                 if (g.control == RaceLogic.Control.Vsc || g.control == RaceLogic.Control.VscEnding)
                 {
@@ -390,9 +394,44 @@ namespace RaceLimit
                     float cw = 58, lx = W / 2 - (5 * cw + 4 * 6) / 2, ly = H * 0.17f + 56 + hud.TopInset * 0.5f;
                     for (int k = 0; k < 5; k++) { float x = lx + k * (cw + 6); p.Fill(new Rect(x, ly, cw, 104), HudLayout.Hex(0x111214), 3); for (int q = 0; q < 2; q++) p.Fill(new Rect(x + 9, ly + 8 + q * 48, 40, 40), k < g.lightsOn ? Red : Off, 20); }
                 }
+                if (g.delayed) Keys(p, W, H);
                 Tower(p, H);
             }
             if (finishedAt > 0 && Time.time - finishedAt > 3f) Results(p, W, H);
+        }
+
+        // ---- race control, at the top of the screen as on television: our mark on the flag's colour, and what they say ----
+        // What goes on for a while stays there (Said); anything else is shown for a few seconds, one after another
+        class Note { public string text; public RaceLogic.Rc kind; } readonly List<Note> notes = new List<Note>(); string barText = ""; RaceLogic.Rc barKind; float barSince = -99, noteUntil = -1;
+        void Message(string text, RaceLogic.Rc kind) { if (notes.Count > 0 && notes[notes.Count - 1].text == text) return; if (notes.Count > 4) notes.RemoveAt(1); notes.Add(new Note { text = text, kind = kind }); if (notes.Count == 1) noteUntil = -1; }
+        static string Said(RaceLogic.Flag f)
+        {
+            switch (f)
+            {
+                case RaceLogic.Flag.SafetyCar: return "Safety car"; case RaceLogic.Flag.ScIn: return "Safety car in this lap"; case RaceLogic.Flag.Vsc: return "Virtual safety car"; case RaceLogic.Flag.VscEnding: return "VSC ending";
+                case RaceLogic.Flag.Red: return "Red flag"; case RaceLogic.Flag.Waiting: return "Race suspended"; case RaceLogic.Flag.StandingStart: return "Standing start"; case RaceLogic.Flag.RollingStart: return "Rolling start";
+            }
+            return null;
+        }
+        public static void Bar(IHudPainter p, float mid, float top, string text, RaceLogic.Rc kind, float since)
+        {
+            Color c = kind == RaceLogic.Rc.Amber ? Amber : kind == RaceLogic.Rc.Red ? Red : kind == RaceLogic.Rc.Green ? Green : White, ink = kind == RaceLogic.Rc.Red ? Color.white : Dark; text = text.ToUpperInvariant();
+            float a = p.Width("RACE CONTROL:", HudFont.B700, 16), b = p.Width(text, HudFont.X800, 18), full = 52 + 16 + a + 9 + b + 20, k = Mathf.Clamp01(since / 0.24f); k = 1f - (1f - k) * (1f - k); float w = Mathf.Lerp(52, full, k), x = mid - w / 2;
+            p.Fill(new Rect(x, top, w, 38), HudLayout.Strip, 0); p.Fill(new Rect(x, top, 52, 38), c, 0); p.Text(new Rect(x, top, 52, 38), "RL", HudFont.X800, 24, ink, TextAnchor.MiddleCenter);
+            if (k < 1f) return; p.Text(new Rect(x + 68, top, a + 8, 38), "RACE CONTROL:", HudFont.B700, 16, HudLayout.Soft, TextAnchor.MiddleLeft); p.Text(new Rect(x + 68 + a + 9, top, b + 12, 38), text, HudFont.X800, 18, HudLayout.Text, TextAnchor.MiddleLeft);
+        }
+        bool RaceControl(IHudPainter p, float W, float top)
+        {
+            float now = Time.time; if (notes.Count > 0 && noteUntil < 0) noteUntil = now + (notes.Count > 1 ? 3.2f : 5f); if (notes.Count > 0 && now > noteUntil) { notes.RemoveAt(0); noteUntil = notes.Count > 0 ? now + (notes.Count > 1 ? 3.2f : 5f) : -1; }
+            string t; RaceLogic.Rc k; var f = logic.FlagFor(logic.player, now); if (notes.Count > 0) { t = notes[0].text; k = notes[0].kind; } else { t = logic.delayed ? "Delayed start" : Said(f); k = f == RaceLogic.Flag.Red || f == RaceLogic.Flag.Waiting ? RaceLogic.Rc.Red : RaceLogic.Rc.Amber; }
+            if (t == null) { barText = ""; return false; } if (t != barText) { bool was = barText != ""; barText = t; barSince = was ? now - 0.09f : now; barKind = k; } Bar(p, W / 2, top, t, k, now - barSince); return true;
+        }
+        // which keys do what while the start is delayed
+        void Keys(IHudPainter p, float W, float H)
+        {
+            string a = RLKeys.Names(RLAction.Camera), b = RLBroadcast.On ? "your car" : "television", c = "Enter", d = "start now"; float y = H - 64, x = W / 2, wa = p.Width(a, HudFont.B700, 15) + 20, wb = p.Width(b, HudFont.B600, 15), wc = p.Width(c, HudFont.B700, 15) + 20, wd = p.Width(d, HudFont.B600, 15), all = wa + wb + wc + wd + 66; x -= all / 2;
+            p.Fill(new Rect(x, y, all, 40), HudLayout.Strip, 0); p.Fill(new Rect(x + 10, y + 8, wa, 24), HudLayout.Text, 0); p.Text(new Rect(x + 10, y + 8, wa, 24), a, HudFont.B700, 15, Dark, TextAnchor.MiddleCenter); p.Text(new Rect(x + 20 + wa, y, wb + 8, 40), b, HudFont.B600, 15, HudLayout.Text, TextAnchor.MiddleLeft);
+            x += 20 + wa + wb + 24; p.Fill(new Rect(x, y + 8, wc, 24), HudLayout.Text, 0); p.Text(new Rect(x, y + 8, wc, 24), c, HudFont.B700, 15, Dark, TextAnchor.MiddleCenter); p.Text(new Rect(x + wc + 10, y, wd + 8, 40), d, HudFont.B600, 15, HudLayout.Text, TextAnchor.MiddleLeft);
         }
 
         // top left: your place and the lap, then the running order: place, team colour, driver, tyre, gap to the car ahead

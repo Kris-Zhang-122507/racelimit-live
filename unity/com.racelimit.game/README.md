@@ -59,6 +59,14 @@ warnings, then 5 s each time; ramming the car in front costs 5 s. Marshals wave 
 posts round the circuit, and light panels beside the track show the same. The panels flash twice a second, as the FIA's rules
 for them say, and so do the safety car's and the medical car's lights (**Settings > Graphics > Flashing lights** makes them all steady).
 
+**Race control** says what's going on in the bar at the top of the screen, as on television: our RL mark on the flag's colour, and
+the message ("Safety car in this lap", "Standing start", "5 second penalty for YOU, track limits"). What goes on for a while stays
+there; the rest go after a few seconds. The light panels show only flags, the safety car, the virtual safety car and rain.
+
+**Delayed start:** when it pours at the start (**Weather: Thunderstorm** always brings that), the start is delayed. Marshals sweep the
+water off the grid, and you see it in television pictures (**C** changes to your own car and back). After half a minute or so, or when
+you press **Enter**, you go off behind the safety car in place of a formation lap, then a standing or a rolling start. Races of 3 laps or more.
+
 **Red flag:** when the road is blocked, a barrier is broken or there's too much water, the race is stopped. Slow down, don't
 overtake, and drive into the pit lane. Everyone lines up at its exit in the order they were in ("Stop behind KES, 40 m"). Then the
 wait: a clock from 10 minutes, with the real signals at 10, 5, 3 and 1 minutes and 15 seconds, that runs about ten times as fast as a
@@ -90,10 +98,12 @@ Scraping along something counts as one hit.
 **Sound:** your engine is made as it plays from the revs and the throttle (the web game's physical engine model: the
 2026 V6, older V6s, the V8 and the V10 by era); the other cars' engines come from where they are on the track.
 
-**Weather:** dry, changeable, wet or random (the race menu). The clouds are three-dimensional and move with the wind. A rain cloud
+**Weather:** dry, changeable, wet, random or a thunderstorm (the race menu). The clouds are three-dimensional and move with the wind. A rain cloud
 stands on the horizon 10 to 20 minutes before its rain arrives, the light goes slowly, and it starts as drizzle, so in a short
 race you may only see it coming. The road darkens and mirrors what's round it, water stands in its dips (at speed the tyres
-float on it, slicks most of all), and every car throws up spray. On **Low** the road mirrors only the sky. **Settings >
+float on it, slicks most of all), and every car throws up spray. On **Low** the road mirrors only the sky.
+You hear the rain from where the camera is: drops on your helmet in the cockpit, drumming on the car from the cameras on it, open rain from
+outside. It comes and goes with the gusts. Only a thunderstorm has lightning, with the thunder as long after it as it's far away. **Settings >
 Graphics > Clouds on dry days** chooses between the same moving clouds and a photographed sky, for a dry day.
 
 Not here yet: AI cars running the full physics.
@@ -172,6 +182,6 @@ The tarmac, grass, gravel, sand, concrete, brick, plaster and roofs are photo-sc
 CC0 (free for anything, no credit needed). `scripts/unity/pbr` turns them into `Runtime/Resources/RL_HD`.
 
 ## Where the rain sounds come from
-Real recordings, cut into loops, both CC BY (free to use if their makers are named): rain by **alex36917**
-(https://freesound.org/people/alex36917/sounds/524605/) and sea wash by **Luftrum** (https://freesound.org/people/Luftrum/sounds/48412/),
-which is the water off the tyres.
+Real recordings. Rain and thunder come from **Moodist** (https://github.com/remvze/moodist), whose sounds are under the Pixabay Content
+License or CC0: free in a game, but not to be passed on as sounds by themselves. The water off the tyres is sea wash by **Luftrum**
+(https://freesound.org/people/Luftrum/sounds/48412/), CC BY (free to use if its maker is named).

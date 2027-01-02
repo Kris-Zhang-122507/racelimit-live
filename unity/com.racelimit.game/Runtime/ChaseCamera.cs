@@ -89,15 +89,16 @@ namespace RaceLimit
         {
             if (car == null) return;
             var input = car.input;
-            if (input != null && input.camera) Next();
+            if (input != null && input.camera) { if (RLBroadcast.Here) RLBroadcast.Swap(); else Next(); }
             if (session == null) session = FindAnyObjectByType<RaceSession>();
             if ((input == null || !input.locked) && (session == null || !session.inStop)) for (int i = 0; i < keys.Length; i++) if (RLKeys.KeyDown(keys[i])) Set((View)i);
-            Look(input);
+            bool tv = RLBroadcast.On; if (!tv) Look(input);
             bool back = input != null && input.lookBack;
             Transform t = car.transform;
-            bool inside = view == View.Cockpit;
+            bool inside = view == View.Cockpit && !tv;
             if (hideInCockpit == null || hideInCockpit.Length > 0 && hideInCockpit[0] == null) Parts(); // (the first time, and after the car's model has changed)
             if (!hiddenSet || inside != hidden) { foreach (var r in hideInCockpit) if (r != null) r.enabled = !inside; foreach (var r in cockpitOnly) if (r != null) r.enabled = inside; hidden = inside; hiddenSet = true; }
+            if (tv) { RLBroadcast.Film(cam); init = false; post = -1; return; }
             float wide = RaceSettings.CameraAngle == 0 ? -7f : RaceSettings.CameraAngle == 2 ? 8f : 0f;
 
             if (view >= View.TCam && view <= View.RearWing) { OnBoard(t, back, wide); init = false; return; }

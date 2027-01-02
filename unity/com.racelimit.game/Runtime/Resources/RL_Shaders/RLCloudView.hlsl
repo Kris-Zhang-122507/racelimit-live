@@ -27,7 +27,7 @@ float4 rlAll(float2 uv)
     float3 was = d * off + float3(rlMoved.x, 0.0, rlMoved.z); float2 q = rlInView(was, rlWasX, rlWasY, rlWasZ), e = min(q, 1.0 - q); bool lost = rlMoved.w > 0.5 || min(e.x, e.y) < 0.0, mine = abs(sub.x - rlPick.x) < 0.5 && abs(sub.y - rlPick.y) < 0.5;
     float4 now = RL_TEX(rlNew, mine ? (cell + 0.5) / n : near_);
     // (and not too far from what's round it now, so nothing trails behind)
-    float4 old = rlOld(q), lo = now, hi = now, all_ = now * 4.0; for (int k = 0; k < 4; k++) { float4 t = RL_TEX(rlNew, (cell + 0.5 + float2(k == 0 || k == 2 ? -1.0 : 1.0, k < 2 ? -1.0 : 1.0)) / n); lo = min(lo, t); hi = max(hi, t); all_ += t; } if (lost) return all_ / 8.0; float4 room = (hi - lo) * 0.5 + 0.06; old = clamp(old, lo - room, hi + room);
-    return mine ? lerp(old, all_ / 8.0, 0.2) : old;
+    float4 old = rlOld(q), lo = now, hi = now, all_ = now * 4.0; for (int k = 0; k < 4; k++) { float4 t = RL_TEX(rlNew, (cell + 0.5 + float2(k == 0 || k == 2 ? -1.0 : 1.0, k < 2 ? -1.0 : 1.0)) / n); lo = min(lo, t); hi = max(hi, t); all_ += t; } if (lost) return all_ / 8.0; float4 room = (hi - lo) + 0.12; old = clamp(old, lo - room, hi + room);
+    return mine ? lerp(old, now, 0.3) : old;
 }
 #endif

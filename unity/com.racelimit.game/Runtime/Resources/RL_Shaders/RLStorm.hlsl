@@ -6,48 +6,52 @@
 // Written so that it's valid as both HLSL and, with a few names swapped, GLSL (scripts/unity/pbr/preview-page.js).
 //   rlCellA[i]: where its middle is now (x, z), its size, how far it has grown   rlCellB[i]: how hard it rains, its seed
 //   rlField: how far the air has come past the camera (x, z), how far the clouds have changed, how high the highest reach
+//   rlBolt: lightning: where (x, z), how far off, how bright just now
 //   rlSky0: cover away from rain, steps, seconds, night   rlSunDir, rlSunCol: the sun's light   rlAmb: the sky's   rlHaze: the far distance
 #define RL_CELLS 4
 #ifndef RL_LOOP
 #define RL_LOOP
 #endif
-#define RL_BASE 0.75
-#define RL_TOP 7.4
+#define RL_BASE 1.0
+#define RL_TOP 9.5
 
 float rlH(float2 p) { float3 q = frac(float3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return frac((q.x + q.y) * q.z); }
 // smooth noise in three dimensions out of one small picture (its second colour is its first, moved along: two heights in one look)
 float rlN(float3 x) { float3 p = floor(x), f = frac(x); f = f * f * (3.0 - 2.0 * f); float2 rg = RL_TEX(rlNoiseMap, (p.xy + float2(37.0, 17.0) * p.z + f.xy + 0.5) / 256.0).yx; return lerp(rg.x, rg.y, f.z); }
 
 float rlEdge(float d) { float q = saturate((0.95 - d) / 0.62); return q * q * (2.4 - 1.4 * q); } // (drizzle first, and harder towards the middle)
-// at a place: x how much of a rain cloud there is over it, y how hard it rains under it (RLWeather.Cover and .Rain)
-float2 rlCell(float2 p)
+// at a place: x how much of a rain cloud there is over it, y how hard it rains under it (RLWeather.Cover and .Rain), z how far off the nearest is (km)
+float3 rlCell(float2 p)
 {
-    float most = 0.0, dry = 1.0;
+    float most = 0.0, dry = 1.0, away = 99.0;
     for (int i = 0; i < RL_CELLS; i++)
     {
-        float4 a = rlCellA[i], b = rlCellB[i]; if (a.w < 0.01) continue; float2 q = (p - a.xy) / a.z; float d = length(q); if (d > 2.0) continue;
+        float4 a = rlCellA[i], b = rlCellB[i]; if (a.w < 0.01) continue; float2 q = (p - a.xy) / a.z; float d = length(q); away = min(away, (d - 1.75) * a.z); if (d > 2.0) continue;
         float o = d + 0.75 * (rlN(float3(q * 1.7 + b.y, 1.5)) - 0.5) + 0.4 * (rlN(float3(q * 4.6 + b.y, 5.5)) - 0.5); most = max(most, a.w * smoothstep(1.42, 0.85, o)); // (ragged, not round)
         float e = d + 0.3 * (rlN(float3(q * 2.3 + b.y, 3.5)) - 0.5);
         dry *= 1.0 - saturate(b.x * smoothstep(0.25, 0.9, a.w) * rlEdge(e) * (0.5 + rlN(float3(q * a.z * 1.3 + b.y, 7.5))));
     }
-    return float2(most, 1.0 - dry);
+    return float3(most, 1.0 - dry, away);
 }
-float rlRe(float x, float a, float b) { return saturate((x - a) / (b - a)); }
-// how thick the cloud is at p; storm: how much of a rain cloud it belongs to. lod 0 all its detail, 1 only its shape. h: how far up the cloud
-float rlThick(float3 p, float storm, float lod, out float h)
+// What stands over a place: x how far inside a cloud's outline it is (below 0: outside), y where the cloud's flat underside is, z how
+// tall it can get, w how much of a rain cloud it is. storm: from rlCell. (Over tens of kilometres fields of cloud and gaps between
+// them, in those single heaps, each of them a few round ones grown together; a rain cloud is many towers side by side.)
+float4 rlOver(float2 p, float storm)
 {
-    float3 P = p + float3(rlField.x, 0.0, rlField.y); h = (p.y - RL_BASE) / 2.0; if (p.y <= RL_BASE || p.y >= RL_TOP) return 0.0;
-    // (over tens of kilometres: fields of cloud and gaps between them, some taller than others; a rain cloud is many towers side by side)
-    float2 wide = RL_TEX3(rlShapeMap, float3(P.x, 9.0, P.z) / 31.0).xy, heap = RL_TEX3(rlShapeMap, float3(P.x + p.y * 0.25, 3.0 + rlField.z * 2.0 + p.y * 0.8, P.z) / 13.0).xy; float big = smoothstep(0.12, 0.9, storm);
-    float low = lerp(1.05 + 0.18 * wide.y, RL_BASE + 0.2 * (1.0 - heap.y), big), up = storm * storm * (0.35 + 1.05 * smoothstep(0.25, 0.8, heap.x)), tall = lerp(0.55 + 1.9 * smoothstep(0.35, 0.95, wide.y), (RL_TOP - RL_BASE) * min(1.0, up) * (0.9 + 0.2 * heap.y), big);
-    h = (p.y - low) / max(0.3, tall); if (h <= 0.0 || h >= 1.0) return 0.0;
-    float cover = lerp(saturate(rlSky0.x * 1.15 + (wide.x - 0.58) * 0.75), 1.0, smoothstep(0.0, 0.85, storm));
-    float2 n = RL_TEX3(rlShapeMap, float3(P.x + p.y * 0.35, p.y * 1.15, P.z) / 4.8 + float3(0.0, -rlField.z, 0.0)).xy;
-    float form = smoothstep(0.0, lerp(0.09, 0.02, big), h) * (1.0 - smoothstep(lerp(0.25, 0.3, big), 1.0, h)), d = rlRe((n.x * 0.78 + n.y * 0.22) * form, 1.0 - cover * lerp(0.86, 0.9, big), 1.0) * (1.25 + 2.2 * big); // (flat underneath, rounded on top)
-    if (d <= 0.0 || lod > 0.5) return saturate(d * 0.9);
-    float e = RL_TEX3(rlDetailMap, P * 0.95 + float3(0.0, -rlField.z * 5.0, rlField.z * 2.0)).x * 0.7 + RL_TEX3(rlDetailMap, P * 2.9 + float3(rlField.z * 6.0, 0.0, 0.0)).x * 0.3; e = lerp(e, 1.0 - e, saturate(h * 7.0)); // (wisps hang from the underside; the tops are cauliflowers)
-    return rlRe(d, e * lerp(0.62, 0.9, big), 1.0);
+    float2 P = p + rlField.xy, wide = RL_TEX3(rlShapeMap, float3(P.x, 9.0, P.y) / 47.0).xy, heap = RL_TEX3(rlShapeMap, float3(P.x / 10.5, 0.3 + rlField.z * 0.13, P.y / 10.5)).xy; float big = smoothstep(0.15, 0.9, storm), tower = RL_TEX3(rlShapeMap, float3(P.x / 30.0, 0.6, P.y / 30.0)).x, lump = 0.0; if (big > 0.0) lump = (RL_TEX3(rlShapeMap, float3(P.x / 7.3, 0.8 + rlField.z * 0.4, P.y / 5.9)).x - 0.5) * 0.6 + (RL_TEX3(rlDetailMap, float3(P.x / 3.1, 0.2 + rlField.z, P.y / 2.6)).x - 0.5) * 0.3; // (the underside of a rain cloud hangs in folds)
+    float c = heap.x * 0.5 + heap.y * 0.5 + (wide.x - 0.5) * 0.34 - lerp(0.83, 0.34, saturate(rlSky0.x)); c = lerp(c, 0.2 + (heap.x - 0.5) * 0.3 + (heap.y - 0.5) * 0.3, big) + smoothstep(0.0, 0.5, storm) * 0.1 * (1.0 - big);
+    return float4(c, lerp(1.45 + 0.12 * (wide.y - 0.5), 1.15 - 0.42 * lump, big), lerp(0.5 + 2.6 * saturate(wide.y * 1.5 - 0.45), (3.4 + 4.2 * smoothstep(0.2, 0.9, tower)) * storm, big), big);
 }
+// How far inside the cloud p is, in km (below 0: about how far away it is): a heap with a flat underside, all of it round heads with
+// smaller ones on them. lod 0: all of them, 1: only the big ones. o: rlOver there
+float rlInside(float3 p, float4 o, float lod)
+{
+    float h = (p.y - o.y) / o.z, top = h * h * lerp(0.3, 0.3 * h * h, o.w), f = (o.x - top) * lerp(2.1, 2.6, o.w); if (f < -1.2 - o.w) return f + 0.45 + o.w;
+    float3 P = p + float3(rlField.x, -rlField.z * 2.0, rlField.y); float up = saturate((p.y - o.y) * 3.2), a = RL_TEX3(rlShapeMap, P / 5.4).y; f += (a - 0.56) * lerp(0.35, 0.95, up); if (o.w > 0.05) f += (RL_TEX3(rlShapeMap, P.zyx / 13.0).y - 0.5) * 2.2 * o.w * saturate((p.y - o.y) * 0.9); if (lod > 0.5 || f < -0.3) return f;
+    float b = RL_TEX3(rlDetailMap, P / 1.15 + a * 0.07).x; f += (b - 0.55) * 0.3 * (0.35 + 0.65 * up); if (f < -0.06 || f > 0.35) return f;
+    return f + (RL_TEX3(rlDetailMap, P.zxy / 0.37).x - 0.55) * 0.085;
+}
+float rlDense(float f, float3 p, float4 o) { return smoothstep(0.0, 0.11, f) * saturate((p.y - o.y) / 0.07); }
 float rlHG(float c, float g) { float k = 1.0 + g * g - 2.0 * g * c; return (1.0 - g * g) / (12.566 * k * sqrt(k)); }
 
 // the sky's cloud and rain along `dir` (up from the circuit): light in rgb, how much of what's behind it hides in a; off: how far away it is, on average
@@ -59,39 +63,41 @@ float4 rlStorm(float3 dir, float jit, out float off)
     float ph0 = (rlHG(cs, 0.72) * 0.55 + rlHG(cs, -0.18) * 0.6) * 9.0, ph1 = (rlHG(cs, 0.4) * 0.6 + rlHG(cs, -0.1) * 0.5) * 9.0, ph2 = 0.72;
     if (t0 < far)
     {
-        // (long steps through clear air; where one lands in cloud, back, and on with short ones)
-        float t1 = min(far, rlField.w / dir.y), n = rlSky0.y, k = pow(t1 / t0, 0.95 / n) - 1.0, t = t0 + min(t0 * k, 0.24) * 5.0 * jit, empty = 9.0;
-        RL_LOOP for (int i = 0; i < 128; i++)
+        // (rlInside also says how far off the next cloud is: long steps through clear air, short ones in cloud)
+        float t1 = min(far, rlField.w / dir.y), n = rlSky0.y, fine = 64.0 / n, t = t0, by = 0.0;
+        RL_LOOP for (int i = 0; i < 160; i++)
         {
-            if (float(i) >= n || through < 0.025 || t >= t1) break; bool long_ = empty > 3.5; float ta = t, by = min(t * k, 0.24) * (long_ ? 5.0 : 1.0 + 2.0 * (1.0 - through)), s = long_ ? t : t + by * jit; t += by; float3 p = dir * s; float2 c = rlCell(p.xz); float h; float d = rlThick(p, c.x, long_ ? 1.0 : step(22.0, s), h);
-            if (long_) { if (d > 0.0) { empty = -2.0; t = max(t0, ta - by); } continue; }
-            if (d < 0.003) { empty += 1.0; continue; } empty = min(empty, 0.0);
-            // how much cloud there is between here and the sun, and right overhead
-            float od = 0.0, u = 0.045, hh; for (int j = 0; j < 5; j++) { float3 w = p + rlSunDir.xyz * u; od += rlThick(w, c.x, step(2.5, float(j)), hh) * u * 1.15; u *= 2.15; }
-            float above = rlThick(p + float3(0.0, 0.35, 0.0), c.x, 1.0, hh) * 0.5 + rlThick(p + float3(0.0, 1.1, 0.0), c.x, 1.0, hh) * (0.5 + 1.6 * c.x);
-            float heap = RL_TEX3(rlShapeMap, float3(p.x + rlField.x, 3.0 + rlField.z * 2.0, p.z + rlField.y) / 13.0).x * 0.6 + RL_TEX3(rlShapeMap, float3(p.x + rlField.x, 1.0 + rlField.z * 6.0, p.z + rlField.y) / 4.1).x * 0.4, under = lerp(1.0, lerp(1.9, 0.5, smoothstep(0.38, 0.72, heap)), c.x * (1.0 - smoothstep(0.0, 0.3, h))); // (the underside of a rain cloud: darkest where it's tallest)
-            float sigma = 26.0 * d, a = 1.0 - exp(-sigma * (t - ta)), x = od * 24.0, sugar = lerp(1.0, 1.0 - exp(-d * 9.0 - 0.18), 0.75 * saturate(0.6 - 0.5 * cs));
-            float3 sunlit = rlSunCol.rgb * (exp(-x) * ph0 + 0.5 * exp(-x * 0.32) * ph1 + 0.26 * exp(-x * 0.09) * ph2) * 0.5 * sugar;
-            float3 glow = sunlit + rlAmb.rgb * (0.3 + 0.75 * saturate(h)) * lerp(1.0, 0.3, saturate(above * 1.5) * (0.6 + 0.4 * c.x)) * under + night * float3(0.05, 0.043, 0.036) * (1.0 - h) * 0.9;
-            float away = 1.0 - exp(-max(0.0, s - 2.0) * 0.036); glow = lerp(glow, rlHaze.rgb, away);
+            if (float(i) >= n * 1.4 || through < 0.02 || t >= t1) break; float s = t + by * (jit - 0.5); float3 p = dir * s; float3 c = rlCell(p.xz); float4 o = rlOver(p.xz, c.x); float small = fine * (0.028 + 0.0062 * s), f = rlInside(p, o, step(26.0, s)), d = rlDense(f, p, o);
+            by = f < 0.0 ? clamp(-f * lerp(0.75, 0.42, o.w), small, clamp(c.z, 0.3, 2.5)) : small * (1.0 + 2.5 * (1.0 - through)); t += by; if (p.y > o.y + o.z * 1.6) { t += small; }
+            if (d < 0.01) continue;
+            // how much cloud there is between here and the sun
+            float od = 0.0, u = 0.05; for (int j = 0; j < 5; j++) { float3 w = p + rlSunDir.xyz * u; float4 ow = o; if (j > 2) ow = rlOver(w.xz, c.x); od += rlDense(rlInside(w, ow, step(1.5, float(j))), w, ow) * u * 1.1; u *= 2.3; }
+            float roof = o.y + o.z * sqrt(saturate(o.x / 0.3)), above = max(0.0, roof - p.y), deep = exp(-max(f, 0.0) * 5.0), h = saturate((p.y - o.y) / 1.1);
+            float a = 1.0 - exp(-24.0 * d * by), x = od * 20.0;
+            float3 sunlit = rlSunCol.rgb * (exp(-x) * ph0 + 0.5 * exp(-x * 0.3) * ph1 + 0.26 * exp(-x * 0.075) * ph2) * 0.5;
+            float3 glow = sunlit * lerp(1.0, 0.72 + 0.28 * (1.0 - deep), saturate(0.7 - cs)) + rlAmb.rgb * (0.1 + 0.72 * exp(-above * lerp(1.35, 0.6, o.w))) * (0.45 + 0.55 * deep) + rlHaze.rgb * 0.1 * (1.0 - h) * (1.0 - 0.7 * o.w) + night * float3(0.05, 0.043, 0.036) * (1.0 - h) * 0.9;
+            glow *= lerp(1.0, clamp(1.0 + (o.y - 1.15) * 7.5, 0.32, 2.1), o.w * (1.0 - smoothstep(0.0, 0.5, p.y - o.y)));
+            glow = lerp(glow, rlHaze.rgb, 1.0 - exp(-max(0.0, s - 2.0) * 0.033));
             light += through * a * glow; offs += through * a * s; seen += through * a; through *= 1.0 - a;
         }
     }
     off = seen > 0.01 ? offs / seen : min(far, 1.6 / dir.y);
     // the rain between here and the cloud: grey curtains under it, hanging a little to leeward
     float r1 = min(t0, 26.0), wet = 0.0, step_ = r1 / 16.0;
-    RL_LOOP for (int m = 0; m < 16; m++) { float s = (float(m) + jit) * step_; float3 p = dir * s; float2 c = rlCell(p.xz + rlWind.xy * (RL_BASE - p.y) * 0.5); if (c.y < 0.01) continue; float str = 0.25 + 1.5 * rlN(float3(p.x * 2.6, p.y * 0.3, p.z * 2.6)) * rlN(float3(p.x * 0.9 + 5.0, 2.0, p.z * 0.9)) * 2.0; wet += c.y * str * step_; }
+    RL_LOOP for (int m = 0; m < 16; m++) { float s = (float(m) + jit) * step_; float3 p = dir * s; float3 c = rlCell(p.xz + rlWind.xy * (RL_BASE - p.y) * 0.5); if (c.y < 0.01) continue; float str = 0.25 + 1.5 * rlN(float3(p.x * 2.6, p.y * 0.3, p.z * 2.6)) * rlN(float3(p.x * 0.9 + 5.0, 2.0, p.z * 0.9)) * 2.0; wet += c.y * str * step_ * smoothstep(0.0, 5.0, s); } // (right above you it hardly hides the cloud)
     float veil = 1.0 - exp(-wet * 0.36); float3 grey = lerp(rlAmb.rgb * 0.38, rlHaze.rgb, 0.3) * lerp(1.0, 0.82, veil); light = light * (1.0 - veil) + grey * veil; through *= 1.0 - veil;
     return float4(light, 1.0 - through);
 }
 // thin ice cloud, far above the rest, drawn out by the wind: how much of it there is along dir
-float rlHigh(float3 dir) { float2 q = dir.xz * (9.0 / max(dir.y, 0.05)) + float2(rlField.x, rlField.y) * 1.6; float v = RL_TEX3(rlShapeMap, float3(q.x / 62.0, 4.0 + rlField.z * 0.3, q.y / 19.0)).x * 0.7 + RL_TEX3(rlShapeMap, float3(q.x / 17.0, 11.0, q.y / 5.5)).y * 0.3; return smoothstep(0.52, 0.95, v) * smoothstep(0.03, 0.3, dir.y) * 0.5; }
+float rlHigh(float3 dir) { float2 q = dir.xz * (9.0 / max(dir.y, 0.05)) + float2(rlField.x, rlField.y) * 1.6; float v = RL_TEX3(rlShapeMap, float3(q.x / 62.0, 4.0 + rlField.z * 0.3, q.y / 19.0)).x * 0.7 + RL_TEX3(rlShapeMap, float3(q.x / 17.0, 11.0, q.y / 5.5)).y * 0.3; return smoothstep(0.56, 1.0, v) * smoothstep(0.08, 0.5, dir.y) * 0.34; }
 // the clear sky behind it
 float3 rlClearSky(float3 dir, float open)
 { // (open: how much of it no cloud hides)
     float up = saturate(dir.y), cs = saturate(dot(dir, rlSunDir.xyz)); float3 c = lerp(rlHaze.rgb, rlZenith.rgb, 1.0 - exp(-up * 3.6)); if (open > 0.01) c = lerp(c, rlSunCol.rgb * 0.34 + rlAmb.rgb * 0.55, rlHigh(dir) * (1.0 - rlSky0.w));
     return c + rlSunCol.rgb * (pow(cs, 9.0) * 0.045 + pow(cs, 80.0) * 0.16 + smoothstep(0.99990, 0.99996, cs) * 26.0 * open * open * open * open) * (1.0 - rlSky0.w);
 }
+// lightning: the cloud round it lit from inside (put on after the rest, which takes a few frames to follow)
+float3 rlFlash(float3 dir, float4 k) { if (rlBolt.w < 0.001) return float3(0.0, 0.0, 0.0); float c = saturate(dot(dir, normalize(float3(rlBolt.x, 2.2, rlBolt.y)))), n = rlBolt.z; return rlBolt.w * float3(0.85, 0.9, 1.12) * (k.rgb * k.rgb * 2.4 + 0.1 * k.a) * (3.2 * pow(c, 26.0 + n * 9.0) + 0.5 * pow(c, 3.0) / (1.0 + 0.2 * n)); }
 // where a direction is on the round map, and back: the horizon round its edge, with most of the room
 float2 rlToMap(float3 d) { float e = asin(saturate(d.y)) / 1.5708, r = 1.0 - pow(e, 0.6); float l = max(1e-5, length(d.xz)); return 0.5 + 0.5 * r * 0.985 * d.xz / l; }
 float3 rlFromMap(float2 uv) { float2 q = (uv - 0.5) / (0.5 * 0.985); float r = min(1.0, length(q)), e = pow(1.0 - r, 1.0 / 0.6) * 1.5708; float2 w = q / max(1e-5, length(q)); return float3(w.x * cos(e), sin(e), w.y * cos(e)); }

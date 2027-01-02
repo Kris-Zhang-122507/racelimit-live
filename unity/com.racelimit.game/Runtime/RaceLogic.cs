@@ -66,6 +66,7 @@ namespace RaceLimit
         public bool gridReady { get { return phase == Phase.Formation && linedT > 0; } } // (every other car is back in its slot)
         public readonly List<Car> cars = new List<Car>();    // everyone in the race, the player too
         public Car player; public Car sc, mc;                 // the safety car and the medical car (not in `cars`)
+        public enum Rc { Info, Amber, Red, Green } public System.Action<string, Rc> rc = (t, k) => { }; // (race control's messages, for the bar at the top of the screen)
         public bool raceOver; public float playerPenalty { get { return player.penalty; } }
         public int limitStrikes; public float vscDelta; float vscFast; public bool playerDnf;
         float flagUntil; Flag shortFlag = Flag.None; float formT, linedT, lastBlue = -99, lastContact = -99, lastNoPassMsg = -99;
@@ -110,7 +111,7 @@ namespace RaceLimit
             grid.Clear(); grid.AddRange(cars);
             sc = new Car { code = "SC", team = "Safety car", isSafetyCar = true, active = false, skill = 1f };
             MedicalSetup();
-            phase = Phase.Grid; phaseT = 0;
+            phase = Phase.Grid; phaseT = 0; if (wx != null && wx.on) rc("Risk of rain for this race is " + (wx.plan == RLWeather.CHANGEABLE ? 60 : 100) + "%", Rc.Info);
         }
         int NextCornerAfter(float pos) { for (int k = 0; k < cornerS.Length; k++) if (cornerS[k] > pos) return k; return 0; }
 
@@ -133,6 +134,7 @@ namespace RaceLimit
             tNow = now; phaseT += dt;
             if (phase == Phase.Grid)
             {
+                if (delayed) { Delay(dt, now); return; } if (phaseT > 1.5f && !restarting && !delayDone && TooWet) { delayed = delayDone = true; delayT = 0; rc("Delayed start", Rc.Amber); onDelayed(); return; }
                 if (phaseT > 3.5f)
                 {
                     phaseT = 0;
@@ -638,7 +640,7 @@ namespace RaceLimit
                 if (c.v <= 0.01f && !c.retired)
                 {
                     c.retired = true; c.v = 0;
-                    say(c.code + " has crashed out", 3f);
+                    rc("Incident involving " + c.code + ", " + Place(c.s), Rc.Info);
                     bool block = Mathf.Abs(c.lat) < half + 0.5f; int down = 0; foreach (var o in cars) if (o != c && o.retired && !o.recovered && raceT - o.outT < 40f) down++; c.outT = raceT;
                     if (redCalled == c) { redCalled = null; DeployRed("The barrier is broken"); }
                     if (scCalled == c) { scCalled = null; if (control == Control.Green) DeploySafetyCar(); }
@@ -695,7 +697,7 @@ namespace RaceLimit
                 if (cleared || lastLap)
                 {
                     control = Control.ScIn; controlT = 0; Recover();
-                    ShowFlag(Flag.ScIn, 4f, now); say("Safety car in this lap", 3f);
+                    ShowFlag(Flag.ScIn, 4f, now); rc("Safety car in this lap", Rc.Amber);
                 }
             }
             else if (control == Control.ScIn)
@@ -706,16 +708,16 @@ namespace RaceLimit
             }
             else if (control == Control.Restart)
             {
-                var lead = Leader(); if (lead != null && lead.passedRestart) { control = Control.Green; controlT = 0; ShowFlag(Flag.Green, 3f, now); say("Green flag: racing", 2.5f); }
+                var lead = Leader(); if (lead != null && lead.passedRestart) { control = Control.Green; controlT = 0; ShowFlag(Flag.Green, 3f, now); rc("Track clear", Rc.Green); }
                 if (controlT > 120f) control = Control.Green;
             }
             else if (control == Control.Vsc)
             {
-                if (controlT > scClearAt) { control = Control.VscEnding; controlT = 0; Recover(); ShowFlag(Flag.VscEnding, 4f, now); say("Virtual safety car ending", 3f); }
+                if (controlT > scClearAt) { control = Control.VscEnding; controlT = 0; Recover(); ShowFlag(Flag.VscEnding, 4f, now); rc("VSC ending", Rc.Amber); }
             }
             else if (control == Control.VscEnding)
             {
-                if (controlT > 4f) { control = Control.Green; controlT = 0; ShowFlag(Flag.Green, 3f, now); say("Green flag: racing", 2.5f); }
+                if (controlT > 4f) { control = Control.Green; controlT = 0; ShowFlag(Flag.Green, 3f, now); rc("Track clear", Rc.Green); }
             }
         }
         void Recover() { foreach (var c in cars) if (c.retired && !c.isPlayer) c.recovered = true; }
@@ -739,13 +741,13 @@ namespace RaceLimit
             float at = ls + 260f;
             if (hasPit) { float toExit = Pos(pitExitS - Pos(ls)); if (toExit > 120f && toExit < L * 0.6f) at = ls + toExit; }
             sc.s = at; sc.lat = 0; sc.v = 28f; sc.active = true; sc.lastTrackS = sc.s;
-            MedicalCall(); ShowFlag(Flag.SafetyCar, 5f, 0); say("Safety car: no overtaking, close up behind the car ahead", 4f);
+            MedicalCall(); ShowFlag(Flag.SafetyCar, 5f, 0); rc("Safety car deployed", Rc.Amber); say("No overtaking: close up behind the car ahead", 4f);
         }
         public void DeployVsc()
         {
             if (phase != Phase.Racing || raceT < 4f || raceOver) return;
             control = Control.Vsc; controlT = 0; scClearAt = 22f + R() * 18f; vscDelta = 0.5f; vscFast = 0;
-            say("Virtual safety car: slow down and keep your delta positive", 4f);
+            rc("VSC deployed", Rc.Amber); say("Slow down and keep your delta positive", 4f);
         }
         // (a fast road car driven hard: RoadPace below. It used to do 68% of a Formula 1 car's speed everywhere, and crawled through the slow
         // corners, where a Formula 1 car has hardly any downforce and isn't much quicker)
@@ -760,6 +762,24 @@ namespace RaceLimit
             if ((control == Control.ScIn || control == Control.Red) && hasPit && Pos(pitEntryS - Pos(sc.s)) < 200f) want = pitSide * (half - 1.3f);
             sc.latRate = Mathf.Clamp((want - sc.lat) * 1.5f, -2.5f, 2.5f); sc.lat += sc.latRate * dt; sc.s += sc.v * dt;
         }
+        // ======================================================================================== a delayed start
+        // Pouring at the start: it waits (the weather runs fast), marshals sweep the water off the grid, and when the worst is over they go
+        // round behind the safety car instead of a formation lap. Those laps count; then a standing or a rolling start, as after a red flag.
+        public bool delayed, rolledOff; bool delayDone; public float delayT; public System.Action onDelayed = () => { }, onRolledOff = () => { }; public const float POURING = 0.7f;
+        bool TooWet { get { return safetyCars && hasPit && laps > 2 && wx != null && wx.on && wx.meanRain > POURING; } }
+        void Delay(float dt, float now)
+        {
+            delayT += dt; wx.Ease(dt * 13f, 0.5f); if (delayT < 24f || wx.meanRain > 0.6f && delayT < 75f) return; BehindTheSafetyCar(now);
+        }
+        public void SkipDelay() { if (!delayed) return; wx.Ease(900f, 0.5f); BehindTheSafetyCar(tNow); }
+        void BehindTheSafetyCar(float now)
+        {
+            delayed = false; rolledOff = true; phase = Phase.Racing; phaseT = 0; raceT = 0; goAt = 0; goS = 0; line_.Clear(); line_.AddRange(cars); float lead = -1e9f; int k = 0;
+            foreach (var c in cars) { lead = Mathf.Max(lead, c.s); c.lapStartT = 0; c.lastTrackS = c.s; c.nextCorner = NextCornerAfter(Pos(c.s)); c.prevGapToPlayer = float.NaN; c.passSide = 0; c.passCar = null; c.tryWait = 0; c.launchDelay = 0.8f + 0.45f * k++; if (!c.isPlayer) c.compound = NextTyre(c); }
+            control = Control.SafetyCar; controlT = 0; resuming = true; announced = false; scWaits = false; scLaps = laps > 5 ? 2 : 1; restartWet = Mathf.Max(wx.meanLine, wx.ahead[5]);
+            sc.s = lead + 42f; sc.lat = Mathf.Clamp(LineAt(sc.s) * 0.4f, -(half - 1.5f), half - 1.5f); sc.v = 0; sc.active = true; sc.lastTrackS = sc.s; scFrom = sc.s;
+            ShowFlag(Flag.SafetyCar, 5f, now); rc("Race will start behind the safety car", Rc.Amber); say("Follow the safety car. No overtaking", 4f); onLightsOut(); onRolledOff();
+        }
         // ======================================================================================== the red flag
         // As the FIA's rules have it, with the waiting shortened: the clock on the wall runs fast, and the weather with it.
         //   red flags at every post: slow down, no overtaking, into the pit lane. Its exit is shut; the cars line up there, in the order they were in
@@ -771,7 +791,7 @@ namespace RaceLimit
         float soakedT, redT; bool scWaits; Car redCalled; readonly List<Car> line_ = new List<Car>(); int said;
         public System.Action<int> onPlayerUnlapped = n => { }; public System.Action onSuspended = () => { }, onResumed = () => { };
         // how many times faster than real time the wait goes
-        public float WaitSpeed { get { return control != Control.Waiting ? 1f : waitClock > 60f ? 13.5f : waitClock > 15f ? 3f : 1f; } }
+        public float WaitSpeed { get { return delayed ? 4f : control != Control.Waiting ? 1f : waitClock > 60f ? 13.5f : waitClock > 15f ? 3f : 1f; } }
         bool CanRed() { var lead = Leader(); return hasPit && phase == Phase.Racing && raceT > 4f && !raceOver && (control == Control.Green || control == Control.SafetyCar || control == Control.Vsc) && !resuming && lead != null && lead.lapsDone < laps - 2; }
         public bool CanCallRed() { return CanRed() && redCalled == null && scCalled == null; }
         // from the pause menu, to see it work: someone crashes, hard
@@ -785,7 +805,7 @@ namespace RaceLimit
             if (!CanRed()) return; control = Control.Red; controlT = redT = 0; redWhy = why; resuming = announced = false; giveBackTo = null; held = 0; said = 0; waitClock = SIGNAL;
             line_.Clear(); foreach (var c in cars) if (!c.retired && !c.finished && c.trouble != 3) line_.Add(c); line_.Sort((a, b) => b.s.CompareTo(a.s)); // (the order they're in now is the order they'll start again in)
             foreach (var c in cars) { c.passSide = 0; c.passCar = null; c.lunge = false; c.defend = 0; if (c.inPit && !c.inBox && !c.isPlayer) c.inLine = true; }
-            ShowFlag(Flag.Red, 6f, 0); say("Red flag: " + why.ToLower() + ". Slow down, no overtaking, into the pit lane", 6f);
+            ShowFlag(Flag.Red, 6f, 0); rc("Red flag: " + why.ToLower(), Rc.Red); say("Slow down, no overtaking, into the pit lane", 6f);
         }
         // its place in the line: how far along the pit lane (the first at the exit, 8.4 m from nose to nose)
         public int LineIndex(Car c) { int k = 0; foreach (var o in line_) { if (o == c) return k; if (!o.retired) k++; } return k; }
@@ -823,17 +843,17 @@ namespace RaceLimit
                 if (mc.active && medical != Medical.Parked) { medical = Medical.Parked; mc.inPit = true; mc.pd = medPark; mc.boxBlend = 1; mc.v = 0; medFor = null; mc.pitBase = mc.s; }
                 // (lapped cars have gone round and joined the back of the line: a lap back for each they'd lost)
                 var lead = line_.Find(c => !c.retired); if (lead != null) foreach (var c in line_) { if (c.retired || c == lead) continue; int n = Mathf.RoundToInt((lead.s - c.s) / L); if (n <= 0) continue; c.s += n * L; c.pitBase += n * L; c.lastTrackS += n * L; c.lapsDone += n; if (c.isPlayer) onPlayerUnlapped(n); }
-                foreach (var c in line_) if (!c.retired && (!c.isPlayer || botPlayer)) { c.noseChange = false; c.damage = 0; c.nextCompound = NextTyre(c); } nextPlayerTyre = NextTyre(player); onSuspended(); say("Race suspended. You can change tyres while you wait", 5f); return;
+                foreach (var c in line_) if (!c.retired && (!c.isPlayer || botPlayer)) { c.noseChange = false; c.damage = 0; c.nextCompound = NextTyre(c); } nextPlayerTyre = NextTyre(player); onSuspended(); rc("Race suspended", Rc.Red); return;
             }
             float was = waitClock; if (wx != null && wx.on && waitClock > SIGNAL - 1f && wx.meanRain > 0.74f && held < 50f) { held += dt; return; } // (still pouring: it waits)
             waitClock -= dt * WaitSpeed; System.Func<float, bool> at = t => was > t && waitClock <= t;
             if (at(300f)) foreach (var c in line_) if (!c.retired && (!c.isPlayer || botPlayer)) { c.nextCompound = NextTyre(c); c.compound = c.nextCompound; c.wear = 0; c.lastStopS = c.s; }
-            if (at(570f)) say("10 minutes", 2.5f); if (at(300f)) say("5 minutes: wheels on", 2.5f); if (at(180f)) say("3 minutes", 2.5f); if (at(60f)) say("1 minute: engines on", 2.5f); if (at(15f)) say("15 seconds: crews off the lane", 2.5f);
+            if (at(570f)) rc("Race will resume in 10 minutes", Rc.Info);
             if (waitClock > 0) return;
             // the exit opens. The safety car stands a little way on, and leads them round
             control = Control.SafetyCar; controlT = 0; resuming = true; announced = false; scWaits = true; scLaps = wx != null && wx.on && wx.meanLine > 0.45f ? 2 : 1;
             var first = line_.Find(c => !c.retired); float baseS = first != null ? first.s : 0; sc.s = baseS + Pos(pitExitS - Pos(baseS)) + 380f; sc.lat = Mathf.Clamp(LineAt(sc.s) * 0.4f, -(half - 1.5f), half - 1.5f); sc.v = 0; sc.active = true; sc.lastTrackS = sc.s; scFrom = sc.s; restartWet = wx != null && wx.on ? Mathf.Max(wx.meanLine, wx.ahead[5]) : 0;
-            foreach (var c in line_) { c.served = true; c.wantPit = false; } ShowFlag(Flag.SafetyCar, 5f, now); say("Pit exit open: follow the safety car. No overtaking", 4f); onResumed();
+            foreach (var c in line_) { c.served = true; c.wantPit = false; } ShowFlag(Flag.SafetyCar, 5f, now); rc("Pit exit open", Rc.Green); say("Follow the safety car. No overtaking", 4f); onResumed();
         }
         float waitedFor, scFrom, restartWet; int scLaps = 1;
         int NextTyre(Car c)
@@ -846,7 +866,7 @@ namespace RaceLimit
         {
             if (announced || sc.s - scFrom < L * (scLaps - 1) + L * 0.3f) return; foreach (var c in line_) if (!c.retired && c.inPit) return;
             announced = true; standing = R() > (restartWet > 0.35f ? 0.8f : restartWet > 0.12f ? 0.35f : 0.1f); // (a standing start as a rule; when it's wet mostly a rolling one)
-            control = Control.ScIn; controlT = 0; say(standing ? "Standing start: to your place on the grid when the safety car goes in" : "Rolling start: no overtaking until the line", 5f);
+            control = Control.ScIn; controlT = 0; rc("Safety car in this lap", Rc.Amber); rc(standing ? "Standing start" : "Rolling start", Rc.Amber); say(standing ? "To your place on the grid when the safety car goes in" : "No overtaking until the line", 5f);
         }
         void ToTheGrid(float now)
         {
@@ -1035,7 +1055,7 @@ namespace RaceLimit
                 float g = Wrapped(giveBackTo.s - p.s);
                 if (p.v < giveBackTo.v + 1f || p.v < 0.7f * vline[IndexAt(p.s)] * cf) giveBackUntil += dt * 0.8f; // (you're slowing for them: the clock nearly stops)
                 if (g > 0.5f || giveBackTo.retired || giveBackTo.inPit) { if (g > 0.5f) say("Place given back. Thank you", 2f); giveBackTo = null; }
-                else if (now > giveBackUntil) { p.penalty += 5; say("Overtaking under " + giveBackWhy + ": 5 second penalty", 3.5f); giveBackTo = null; }
+                else if (now > giveBackUntil) { p.penalty += 5; Fine("overtaking under " + giveBackWhy); giveBackTo = null; }
             }
             // the virtual safety car: a minimum time through each part of the lap (the delta must stay positive)
             if (control == Control.Vsc || control == Control.VscEnding && controlT < 4f)
@@ -1043,7 +1063,7 @@ namespace RaceLimit
                 int i = IndexAt(p.s); float vref = Mathf.Max(8f, vline[i] * cf * 0.62f);
                 vscDelta += dt * (1f - Mathf.Max(0, p.v) / vref);
                 vscDelta = Mathf.Min(vscDelta, 6f);
-                if (vscDelta < 0) { vscFast += dt; if (vscFast > 2.5f) { p.penalty += 5; vscFast = 0; vscDelta = 0.5f; say("Too fast under the virtual safety car: 5 second penalty", 3.5f); } }
+                if (vscDelta < 0) { vscFast += dt; if (vscFast > 2.5f) { p.penalty += 5; vscFast = 0; vscDelta = 0.5f; Fine("too fast under the VSC"); } }
             }
             // the blue flag: a car a lap ahead right behind
             if (control == Control.Green && now - lastBlue > 1f)
@@ -1058,11 +1078,13 @@ namespace RaceLimit
             if (phase != Phase.Racing || player.finished) return;
             limitStrikes++;
             if (limitStrikes <= 3) say("Track limits: warning " + limitStrikes + " of 3", 2.4f);
-            else { player.penalty += 5; say("Track limits: 5 second penalty", 3f); }
+            else { player.penalty += 5; Fine("track limits"); }
         }
         // straight through an escape road without slowing down for it (RaceSession)
-        public void CutChicane() { if (phase != Phase.Racing || player.finished || control != Control.Green) return; player.penalty += 5; say("Cutting the chicane: 5 second penalty", 3.5f); }
-        public void JumpStart() { player.penalty += 5; say("Jump start: 5 second penalty", 3.5f); }
+        public void CutChicane() { if (phase != Phase.Racing || player.finished || control != Control.Green) return; player.penalty += 5; Fine("cutting the chicane"); }
+        void Fine(string why) { rc("5 second penalty for " + player.code + ", " + why, Rc.Info); }
+        public string Place(float s) { s = Pos(s); int k = 0; float best = 1e9f; for (int i = 0; i < cornerS.Length; i++) { float d = Mathf.Abs(Wrapped(cornerS[i] - s)); if (d < best) { best = d; k = i; } } return best < 220f ? "turn " + (k + 1) : "sector " + (1 + Mathf.FloorToInt(s / L * sectors)); } // (the nearest corner, or which marshals' sector)
+        public void JumpStart() { player.penalty += 5; Fine("jump start"); }
         // the player's car touched one of the others
         public void Contact(Car ai, float speed, float now)
         {
@@ -1071,7 +1093,7 @@ namespace RaceLimit
             if (damageFull && ai.damage >= 1f && ai.trouble == 0) { ai.trouble = 3; ai.spinRate = 2f; ai.wideSide = ai.lat > player.lat ? 1 : -1; Incident(ai, true); }
             else ai.v *= 0.9f;
             float gap = Wrapped(ai.s - player.s);
-            if (gap > 0 && speed > 7f && now - lastContact > 12f) { lastContact = now; player.penalty += 5; say("Causing a collision: 5 second penalty", 3.5f); }
+            if (gap > 0 && speed > 7f && now - lastContact > 12f) { lastContact = now; player.penalty += 5; Fine("causing a collision"); }
         }
         public void PlayerRetired() { player.retired = true; playerDnf = true; Incident(player, true); if (safetyCars && control == Control.Green && Mathf.Abs(player.lat) < half + 2f) DeploySafetyCar(); }
 

@@ -71,7 +71,7 @@ namespace UnityEngine
     }
     public struct Pose { public Vector3 position; public Quaternion rotation; public Pose(Vector3 p, Quaternion r) { position = p; rotation = r; } }
     public static class Mathf
-    { public static float Floor(float a) { return (float)System.Math.Floor(a); } public static int FloorToInt(float v) { return (int)System.Math.Floor(v); } public static int Min(int a, int b) { return a < b ? a : b; }
+    { public static float Repeat(float t, float l) { return t - Floor(t / l) * l; } public static float SmoothStep(float a, float b, float t) { t = Clamp01(t); return a + (b - a) * t * t * (3f - 2f * t); } public static float Floor(float a) { return (float)System.Math.Floor(a); } public static int FloorToInt(float v) { return (int)System.Math.Floor(v); } public static int Min(int a, int b) { return a < b ? a : b; }
         public const float Rad2Deg = 57.29578f, Deg2Rad = 0.01745329f, PI = 3.14159265f; public static int Max(int a, int b) { return a > b ? a : b; }
         public static float Clamp(float v, float a, float b) { return v < a ? a : v > b ? b : v; } public static int Clamp(int v, int a, int b) { return v < a ? a : v > b ? b : v; } public static float Clamp01(float v) { return Clamp(v, 0, 1); }
         public static float Max(float a, float b) { return a > b ? a : b; } public static float Min(float a, float b) { return a < b ? a : b; } public static float Cos(float a) { return (float)Math.Cos(a); } public static int Abs(int a) { return Math.Abs(a); } public static float Abs(float a) { return Math.Abs(a); } public static float Sign(float a) { return a >= 0 ? 1 : -1; }

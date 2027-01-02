@@ -1,4 +1,3 @@
-Rain sounds, from real recordings (edited into loops):
-RL_RainSoft.ogg, RL_RainHard.ogg: "rain" by alex36917, https://freesound.org/people/alex36917/sounds/524605/ (CC BY)
-RL_TyreSpray.ogg: sea wash by Luftrum, https://freesound.org/people/Luftrum/sounds/48412/ (CC BY)
-Found through https://github.com/rafaelmardojai/blanket (SOUNDS_LICENSING.md)
+Real recordings, cut and made into loops:
+RL_RainOpen, RL_RainDrops, RL_RainHelmet, RL_RainBody, RL_Thunder1 to 3: from Moodist (https://github.com/remvze/moodist), whose sounds are under the Pixabay Content License or CC0. Part of the game; not to be passed on as sounds by themselves.
+RL_TyreSpray: sea wash by Luftrum, https://freesound.org/people/Luftrum/sounds/48412/ (CC BY)

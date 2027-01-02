@@ -4,7 +4,8 @@ namespace UnityEngine
     public class AudioClip : Object { public float length; public static AudioClip Create(string n, int samples, int ch, int rate, bool stream) { return null; } public bool SetData(float[] d, int off) { return true; } }
     public enum AudioRolloffMode { Logarithmic, Linear, Custom }
     public static class AudioSettings { public static int outputSampleRate = 48000; }
-    public class AudioSource : Behaviour { public AudioClip clip; public bool loop, playOnAwake, isPlaying, ignoreListenerPause; public float volume, spatialBlend, pitch, dopplerLevel, minDistance, maxDistance, time; public int priority; public AudioRolloffMode rolloffMode; public void Play() { } public void Stop() { } }
+    public class AudioSource : Behaviour { public AudioClip clip; public bool loop, playOnAwake, isPlaying, ignoreListenerPause; public float volume, panStereo, spatialBlend, pitch, dopplerLevel, minDistance, maxDistance, time; public int priority; public AudioRolloffMode rolloffMode; public void Play() { } public void Stop() { } }
+    public class AudioLowPassFilter : Behaviour { public float cutoffFrequency; }
     public class AsyncOperation { public float progress; public bool allowSceneActivation, isDone; }
 }
 namespace UnityEngine

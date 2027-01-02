@@ -15,7 +15,7 @@ namespace RaceLimit
         public static int Session { get { return I("session", 0); } set { I_("session", value); } }   // 0 practice, 1 hot laps, 2 time trial, 3 race
         public static int RaceLaps { get { return I("raceLaps", 1); } set { I_("raceLaps", value); } }   // 0: 3 laps, 1: 5, 2: 10, 3: a quarter of the real distance, 4: all of it
         public static int AiLevel { get { return I("aiLevel", 1); } set { I_("aiLevel", value); } }     // 0 easy … 3 expert
-        public static int Weather { get { return Mathf.Clamp(I("weather", RLWeather.RANDOM), 0, 3); } set { I_("weather", value); } } // (RLWeather.PlanNames; time trials are always dry)
+        public static int Weather { get { return Mathf.Clamp(I("weather", RLWeather.RANDOM), 0, 4); } set { I_("weather", value); } } // (RLWeather.PlanNames; time trials are always dry)
         public static int GridStart { get { return I("gridStart", 1); } set { I_("gridStart", value); } } // 0 pole, 1 the middle, 2 the back
         public static int GridSize { get { return I("gridSize", 0); } set { I_("gridSize", value); } }   // 0: 10 cars, 1: 20
         // race rules: a formation lap first; yellow flags, the safety car and the virtual safety car; damage from hits; starting with the clutch
