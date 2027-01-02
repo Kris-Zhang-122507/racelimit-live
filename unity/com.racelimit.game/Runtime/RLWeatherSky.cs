@@ -182,16 +182,16 @@ namespace RaceLimit
         }
 
         // ---- the sound: real rain, as you'd hear it from where the camera is (RL_Weather/CREDITS.txt: whose recordings) ----
-        // open: rain falling all round; drops: single ones on grass and puddles; body: drumming on the car; helmet: on the driver's head, close up.
+        // open: rain falling all round; drops: single ones on grass and puddles; car: drumming on the bodywork; helmet: fine rain on the visor; rush: the air past it; canvas: under a gazebo, and nowhere else.
         // heavy: the deep roar there is as well when it pours. Each has its own length and comes and goes by itself, as gusts do, so together they never repeat.
         class Layer { public AudioSource s; public AudioLowPassFilter f; public float vol, seed; }
-        Layer open_, drop_, body_, helmet_, spray_, heavy_; float tent; readonly AudioClip[] claps = new AudioClip[3]; ChaseCamera eye;
+        Layer open_, drop_, car_, canvas_, helmet_, rush_, spray_, heavy_; float tent; readonly AudioClip[] claps = new AudioClip[3]; ChaseCamera eye;
         Layer Loop(string name, float seed)
         {
             var c = Resources.Load<AudioClip>("RL_Weather/" + name); if (c == null) return null; var go = new GameObject(name); go.transform.SetParent(transform, false); var s = go.AddComponent<AudioSource>(); s.clip = c; s.loop = true; s.spatialBlend = 0; s.volume = 0; s.Play(); s.time = c.length * Mathf.Repeat(seed * 0.37f, 0.95f);
             return new Layer { s = s, f = go.AddComponent<AudioLowPassFilter>(), seed = seed };
         }
-        void Sounds() { open_ = Loop("RL_RainOpen", 1.3f); drop_ = Loop("RL_RainDrops", 2.7f); body_ = Loop("RL_RainBody", 4.1f); helmet_ = Loop("RL_RainHelmet", 5.9f); heavy_ = Loop("RL_RainHeavy", 3.3f); spray_ = Loop("RL_TyreSpray", 7.7f); for (int i = 0; i < 3; i++) claps[i] = Resources.Load<AudioClip>("RL_Weather/RL_Thunder" + (i + 1)); }
+        void Sounds() { open_ = Loop("RL_RainOpen", 1.3f); drop_ = Loop("RL_RainDrops", 2.7f); canvas_ = Loop("RL_RainBody", 4.1f); car_ = Loop("RL_RainCar", 6.7f); rush_ = Loop("RL_HelmetWind", 8.3f); helmet_ = Loop("RL_RainHelmet", 5.9f); heavy_ = Loop("RL_RainHeavy", 3.3f); spray_ = Loop("RL_TyreSpray", 7.7f); for (int i = 0; i < 3; i++) claps[i] = Resources.Load<AudioClip>("RL_Weather/RL_Thunder" + (i + 1)); }
         void Play(Layer l, float vol, float pitch, float cut, float gust, float dt)
         {
             if (l == null) return; float g = 1f + gust * (Mathf.PerlinNoise(Time.time * 0.13f, l.seed) * 1.6f - 0.8f + (Mathf.PerlinNoise(Time.time * 0.71f, l.seed + 9f) - 0.5f) * 0.7f); l.vol = Mathf.Lerp(l.vol, vol * Mathf.Clamp(g, 0.25f, 1.6f), 1f - Mathf.Exp(-dt * 7f));
@@ -203,11 +203,13 @@ namespace RaceLimit
             float k = Mathf.Clamp01(rain), some = S(0.01f, 0.25f, k), much = S(0.2f, 0.85f, k), dry = 1f - 0.8f * roofed, u = car != null ? car.kmh / 300f : 0, cut = Mathf.Lerp(roofed > 0.5f ? 2600f : 20000f, 1500f, inside ? 1f : 0f);
             // (under a gazebo it drums on the canvas, and the rest sounds further off)
             tent = Mathf.MoveTowards(tent, cam != null ? RLPitLine.Under(cam.transform.position) : 0, dt * 3f); float pour = S(0.45f, 0.95f, k), off = 1f - 0.45f * tent;
-            Play(open_, dry * off * (inside ? 0.2f : board ? 0.3f : 0.72f) * (0.12f * some + 0.88f * much), 1f, inside ? cut : tent > 0.5f ? 4500f : board ? 7000f : roofed > 0.5f ? 2600f : 20000f, 0.3f, dt);
-            Play(drop_, dry * off * (inside ? 0.03f : board ? 0.12f : 0.95f) * some * (1f - 0.35f * much), 1f, 18000f, 0.45f, dt);
-            Play(heavy_, dry * off * (inside ? 0.5f : board ? 0.65f : 1f) * pour, 1f, inside ? 1900f : 20000f, 0.5f, dt); // (the gusts show most in this one)
-            Play(body_, Mathf.Max(dry * (inside ? 0.16f : board ? 0.85f : 0.1f) * some * (0.45f + 0.55f * much), tent * 0.95f * (0.3f * some + 0.7f * much)), 0.95f + 0.12f * u, inside ? 2000f : 14000f, 0.35f, dt);
-            Play(helmet_, dry * (1f - 0.85f * tent) * (inside ? 1f : 0) * some * (0.55f + 0.45f * much) * (0.7f + 0.4f * u), 0.96f + 0.08f * u, 9000f, 0.4f, dt); // (faster: more of them, and harder)
+            Play(open_, dry * off * (inside ? 0.13f : board ? 0.3f : 0.72f) * (0.12f * some + 0.88f * much), 1f, inside ? 1300f : tent > 0.5f ? 4500f : board ? 7000f : roofed > 0.5f ? 2600f : 20000f, 0.3f, dt);
+            Play(drop_, dry * off * (inside ? 0 : board ? 0.12f : 0.95f) * some * (1f - 0.35f * much), 1f, 18000f, 0.45f, dt);
+            Play(heavy_, dry * off * (inside ? 0.38f : board ? 0.65f : 1f) * pour, 1f, inside ? 1100f : 20000f, 0.5f, dt); // (the gusts show most in this one)
+            Play(car_, dry * (1f - 0.9f * tent) * (inside ? 0.16f : board ? 0.85f : 0.1f) * some * (0.45f + 0.55f * much), 0.95f + 0.12f * u, inside ? 1600f : 14000f, 0.35f, dt);
+            Play(canvas_, tent * (inside ? 0.6f : 0.95f) * (0.3f * some + 0.7f * much), 1f, inside ? 3000f : 14000f, 0.35f, dt); // (only ever under a gazebo)
+            Play(helmet_, dry * (1f - tent) * (inside ? 0.85f : 0) * some * (0.5f + 0.5f * much) * (0.6f + 0.5f * u), 0.94f + 0.14f * u, 8500f, 0.45f, dt); // (fine rain on the visor; faster: more of it, and harder)
+            Play(rush_, inside ? Mathf.Clamp01(k * 3f) * 0.9f * u * u : 0, 0.72f + 0.5f * u, 4500f, 0.25f, dt); // (and the wet air tearing past)
             Play(spray_, car != null && !tv ? (inside ? 0.45f : 0.7f) * Mathf.Sqrt(Mathf.Clamp01(car.water * 1.6f)) * S(0.05f, 0.8f, u) : 0, 0.75f + 0.45f * u, inside ? 1800f : 6500f, 0.15f, dt);
         }
 

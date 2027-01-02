@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace RaceLimit
@@ -22,12 +23,7 @@ namespace RaceLimit
         {
             foreach (float z in new[] { FRONT, REAR }) foreach (int s in new[] { -1, 1 })
             {
-                float w = z > 0 ? 0.35f : 0.44f, r = 0.385f; const int N = 14; Vector3 c = new Vector3(s * OUT, 0.355f, z);
-                for (int k = 0; k < N; k++)
-                {
-                    float a = (k + 0.5f) * Mathf.PI * 2 / N, l = 2 * r * Mathf.Tan(Mathf.PI / N) * 1.03f; Vector3 o = new Vector3(0, Mathf.Sin(a), Mathf.Cos(a)), t = new Vector3(0, Mathf.Cos(a), -Mathf.Sin(a)); if (o.y < -0.8f) continue;
-                    MarshalShape.Box(P[MarshalShape.ORANGE], c + o * r, Vector3.right, t, o, w, l, 0.05f); MarshalShape.Box(P[MarshalShape.DARK], c + o * (r + 0.004f), Vector3.right, t, o, 0.09f, l, 0.05f);
-                }
+                Cover(P, new Vector3(s * (z > 0 ? 0.73f : 0.71f), 0.352f, z > 0 ? 1.7f : -1.7f), Vector3.right, z > 0 ? 0.394f : 0.489f, 0.39f, 0.235f); // (loose enough for a car that stands a little off its spot)
                 // (its control box and lead)
                 MarshalShape.Box(P[MarshalShape.DARK], new Vector3(s * (OUT + 0.38f), 0.07f, z), Vector3.right, Vector3.up, Vector3.forward, 0.2f, 0.14f, 0.26f);
             }
@@ -61,12 +57,22 @@ namespace RaceLimit
                 foreach (float zz in new[] { -z * 0.5f, z * 0.5f }) MarshalShape.Sheet(P[MarshalShape.SIGN], m + Vector3.forward * zz, Vector3.right, 2.0f, 0.25f, 0.009f, whole); MarshalShape.Sheet(P[MarshalShape.SIGN], n, Vector3.forward, 2.0f, 0.25f, 0.009f, whole);
             }
         }
-        static void Tyre(MarshalShape.Part[] P, Vector3 c, Vector3 axis, float w) // (in its blanket, a dark strap round it)
+        // a padded cover round a tyre: soft shoulders, a hem round the hole for the wheel, two seams and a strap. w: how wide the tyre is, R: its radius, hole: how big the hole is
+        static void Cover(MarshalShape.Part[] P, Vector3 c, Vector3 axis, float w, float R, float hole)
         {
-            const float R = 0.375f; Vector3 a = Mathf.Abs(axis.y) > 0.5f ? Vector3.right : Vector3.up, b = Vector3.Cross(axis, a); float h = w / 2;
-            MarshalShape.Tube(P[MarshalShape.ORANGE], new[] { c - axis * h, c - axis * h, c - axis * (h - 0.05f), c + axis * (h - 0.05f), c + axis * h, c + axis * h }, new[] { new Vector2(0.02f, 0.02f), new Vector2(R - 0.05f, R - 0.05f), new Vector2(R, R), new Vector2(R, R), new Vector2(R - 0.05f, R - 0.05f), new Vector2(0.02f, 0.02f) }, a, b, 18);
-            MarshalShape.Tube(P[MarshalShape.DARK], new[] { c - axis * 0.05f, c - axis * 0.05f, c + axis * 0.05f, c + axis * 0.05f }, new[] { new Vector2(R - 0.02f, R - 0.02f), new Vector2(R + 0.008f, R + 0.008f), new Vector2(R + 0.008f, R + 0.008f), new Vector2(R - 0.02f, R - 0.02f) }, a, b, 18);
-            foreach (int s in new[] { -1, 1 }) MarshalShape.Tube(P[MarshalShape.STEEL], new[] { c + axis * (s * (h + 0.004f)), c + axis * (s * (h + 0.004f)), c + axis * (s * (h + 0.012f)) }, new[] { new Vector2(0.01f, 0.01f), new Vector2(0.12f, 0.12f), new Vector2(0.11f, 0.11f) }, a, b, 12);
+            const int N = 26; Vector3 a = Mathf.Abs(axis.y) > 0.5f ? Vector3.right : Vector3.up, b = Vector3.Cross(axis, a); float h = w / 2 + 0.02f, p = 0.05f; var at = new List<Vector3>(); var r = new List<Vector2>();
+            System.Action<float, float> ring = (x, q) => { at.Add(c + axis * x); r.Add(new Vector2(q, q)); };
+            // (from the hole on one side, over the shoulder, across, and down the other)
+            for (int s = -1; s <= 1; s += 2) { var e = new List<Vector2> { new Vector2(h + 0.02f, hole), new Vector2(h + 0.019f, hole + 0.012f), new Vector2(h + 0.016f, hole + 0.05f), new Vector2(h + 0.013f, R - 0.07f) }; for (int k = 1; k <= 3; k++) { float t = k / 3f * Mathf.PI / 2; e.Add(new Vector2(h + 0.012f - p * (1 - Mathf.Cos(t)), R + 0.022f - p + p * Mathf.Sin(t) - 0.02f * (1 - k / 3f))); } e.Add(new Vector2(h * 0.45f, R + 0.03f)); if (s > 0) e.Reverse(); foreach (var q in e) ring(s * q.x, q.y); if (s < 0) ring(0, R + 0.032f); }
+            MarshalShape.Tube(P[MarshalShape.ORANGE], at.ToArray(), r.ToArray(), a, b, N);
+            System.Action<float, float, float, int> band = (x, wide, up, m) => MarshalShape.Tube(P[m], new[] { c + axis * (x - wide), c + axis * (x - wide * 0.8f), c + axis * (x + wide * 0.8f), c + axis * (x + wide) }, new[] { new Vector2(R + 0.02f, R + 0.02f), new Vector2(R + up, R + up), new Vector2(R + up, R + up), new Vector2(R + 0.02f, R + 0.02f) }, a, b, N);
+            band(0, 0.032f, 0.039f, MarshalShape.DARK); foreach (float x in new[] { -0.55f, 0.55f }) band(x * h, 0.006f, 0.034f, MarshalShape.DARK);
+            foreach (int s in new[] { -1, 1 }) MarshalShape.Tube(P[MarshalShape.DARK], new[] { c + axis * (s * (h + 0.027f)), c + axis * (s * (h + 0.026f)), c + axis * (s * (h + 0.016f)) }, new[] { new Vector2(hole - 0.004f, hole - 0.004f), new Vector2(hole + 0.014f, hole + 0.014f), new Vector2(hole + 0.022f, hole + 0.022f) }, a, b, N);
+        }
+        static void Tyre(MarshalShape.Part[] P, Vector3 c, Vector3 axis, float w) // (in its blanket: the wheel shows through the hole)
+        {
+            Cover(P, c, axis, w - 0.04f, 0.345f, 0.17f); Vector3 a = Mathf.Abs(axis.y) > 0.5f ? Vector3.right : Vector3.up, b = Vector3.Cross(axis, a); float h = w / 2;
+            foreach (int s in new[] { -1, 1 }) { MarshalShape.Tube(P[MarshalShape.DARK], new[] { c + axis * (s * (h - 0.05f)), c + axis * (s * (h - 0.05f)) , c + axis * (s * (h - 0.045f)) }, new[] { new Vector2(0.19f, 0.19f), new Vector2(0.06f, 0.06f), new Vector2(0.005f, 0.005f) }, a, b, 24); MarshalShape.Tube(P[MarshalShape.STEEL], new[] { c + axis * (s * (h - 0.05f)), c + axis * (s * (h - 0.02f)), c + axis * (s * (h - 0.015f)) }, new[] { new Vector2(0.05f, 0.05f), new Vector2(0.045f, 0.045f), new Vector2(0.004f, 0.004f) }, a, b, 16); }
         }
         // a box with a round fan in it, blowing along f
         static void Fan(MarshalShape.Part[] P, Vector3 c, Vector3 f, float size)

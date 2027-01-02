@@ -103,7 +103,7 @@ Scraping along something counts as one hit.
 stands on the horizon 10 to 20 minutes before its rain arrives, the light goes slowly, and it starts as drizzle, so in a short
 race you may only see it coming. The road darkens and mirrors what's round it, water stands in its dips (at speed the tyres
 float on it, slicks most of all), and every car throws up spray. On **Low** the road mirrors only the sky.
-You hear the rain from where the camera is: drops on your helmet in the cockpit, drumming on the car from the cameras on it, open rain from
+You hear the rain from where the camera is: fine rain on your visor and the wet air rushing past in the cockpit, drumming on the car from the cameras on it, open rain from
 outside, canvas under a gazebo, and a deep roar on top when it pours. It comes and goes with the gusts. Only a thunderstorm has lightning, with the thunder as long after it as it's far away. **Settings >
 Graphics > Clouds on dry days** chooses between the same moving clouds and a photographed sky, for a dry day.
 
