@@ -67,7 +67,7 @@ float4 rlStorm(float3 dir, float jit, out float off)
         float t1 = min(far, rlField.w / dir.y), n = rlSky0.y, fine = 64.0 / n, t = t0, by = 0.0;
         RL_LOOP for (int i = 0; i < 160; i++)
         {
-            if (float(i) >= n * 1.4 || through < 0.02 || t >= t1) break; float s = t + by * (jit - 0.5); float3 p = dir * s; float3 c = rlCell(p.xz); float4 o = rlOver(p.xz, c.x); float small = fine * (0.028 + 0.0062 * s), f = rlInside(p, o, step(26.0, s)), d = rlDense(f, p, o);
+            if (float(i) >= n * 1.4 || through < 0.02 || t >= t1) break; float s = t + by * (jit - 0.5); float3 p = dir * s; float3 c = rlCell(p.xz); float4 o = rlOver(p.xz, c.x); float small = fine * (0.028 + 0.0062 * s), f = rlInside(p, o, step(20.0, s)), d = rlDense(f, p, o);
             by = f < 0.0 ? clamp(-f * lerp(0.75, 0.42, o.w), small, clamp(c.z, 0.3, 2.5)) : small * (1.0 + 2.5 * (1.0 - through)); t += by; if (p.y > o.y + o.z * 1.6) { t += small; }
             if (d < 0.01) continue;
             // how much cloud there is between here and the sun
@@ -77,7 +77,7 @@ float4 rlStorm(float3 dir, float jit, out float off)
             float3 sunlit = rlSunCol.rgb * (exp(-x) * ph0 + 0.5 * exp(-x * 0.3) * ph1 + 0.26 * exp(-x * 0.075) * ph2) * 0.5;
             float3 glow = sunlit * lerp(1.0, 0.72 + 0.28 * (1.0 - deep), saturate(0.7 - cs)) + rlAmb.rgb * (0.1 + 0.72 * exp(-above * lerp(1.35, 0.6, o.w))) * (0.45 + 0.55 * deep) + rlHaze.rgb * 0.1 * (1.0 - h) * (1.0 - 0.7 * o.w) + night * float3(0.05, 0.043, 0.036) * (1.0 - h) * 0.9;
             glow *= lerp(1.0, clamp(1.0 + (o.y - 1.15) * 7.5, 0.32, 2.1), o.w * (1.0 - smoothstep(0.0, 0.5, p.y - o.y)));
-            glow = lerp(glow, rlHaze.rgb, 1.0 - exp(-max(0.0, s - 2.0) * 0.033));
+            glow = lerp(glow, rlHaze.rgb, 1.0 - exp(-max(0.0, s - 3.0) * (0.036 + 0.05 * smoothstep(0.5, 1.0, rlSky0.x + rlHaze.w))));
             light += through * a * glow; offs += through * a * s; seen += through * a; through *= 1.0 - a;
         }
     }
