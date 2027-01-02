@@ -80,7 +80,7 @@ namespace RaceLimit
                 car.Teleport(track.PoseAt(-350, 0, 0.45f));
                 car.body.linearVelocity = car.transform.forward * (200f / 3.6f); car.gear = 5;
                 Say(timeTrial ? "Time trial — full battery every lap, your best is saved for this car" : "Hot lap — the clock starts at the line", 3.5f);
-                core.Music(MusicMood.None); moved = true;
+                core.Music(MusicMood.None); moved = true; car.tyres.New(94f); // (warm already: it's a flying lap)
             }
             else
             {

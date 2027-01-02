@@ -1,0 +1,361 @@
+0.100 3.581 calm|A joke? Your last lap was a joke. Keep pushing.
+3.821 1.392 calm|A long way.
+5.352 1.034 calm|Ada.
+6.526 1.055 calm|Adam.
+7.721 3.481 angry|Again? Stop hitting people! This is not bumper cars!
+11.342 1.075 calm|Aiden.
+12.557 1.116 calm|Alain.
+13.812 1.035 calm|Alex.
+14.987 1.058 calm|Alice.
+16.186 1.183 calm|Amelia.
+17.509 0.975 calm|Anna.
+18.623 1.162 calm|Astor.
+19.925 1.010 calm|Ava.
+21.075 1.227 calm|Axinov.
+22.442 1.080 calm|Ayrton.
+23.662 2.318 calm|Battery is empty. Manage it better.
+26.120 1.076 calm|Behind you.
+27.336 1.004 calm|Ben.
+28.480 1.726 calm|Better. More of that.
+30.346 3.281 angry|Big lock up! You've flat spotted the tyre! Brake earlier!
+33.767 2.078 calm|Blue flag! Move over!
+35.985 2.995 urgent|Box, box! Box now! Do not miss it!
+39.121 1.069 calm|Brandt.
+40.329 1.280 calm|Car in front.
+41.750 1.157 calm|Carlos.
+43.047 1.134 calm|Charles.
+44.322 1.024 calm|Charlie.
+45.485 2.047 calm|Check your mirrors. Behind,
+47.672 1.089 calm|Checo.
+48.902 1.063 calm|Chloe.
+50.105 1.146 calm|Clean pass.
+51.391 0.932 calm|Close it up.
+52.463 2.738 angry|Come on! You're faster than him. Get past!
+55.341 2.401 angry|Concentrate! Keep it on the track!
+57.883 1.874 calm|Copy. Next set will be
+59.897 0.908 calm|Correct.
+60.945 2.527 calm|Correction. Ignore my last message.
+63.612 1.121 calm|Cyon.
+64.873 1.089 calm|Damon.
+66.101 0.966 calm|Dan.
+67.207 1.087 calm|Daniel.
+68.434 1.108 calm|David.
+69.683 2.312 calm|Don't be sorry. Be better.
+72.134 1.309 calm|Don't relax.
+73.583 1.251 calm|Eight laps.
+74.975 1.312 calm|Eight seconds.
+76.427 1.272 calm|Eight tenths.
+77.839 1.568 calm|Eleven seconds.
+79.547 0.964 calm|Ella.
+80.651 1.006 calm|Ellie.
+81.798 0.966 calm|Emma.
+82.904 1.217 calm|Esteban.
+84.260 1.042 calm|Ethan.
+85.443 0.961 calm|Eva.
+86.543 2.986 calm|Everyone has the same tyres. Manage them.
+89.670 2.305 calm|Eyes up. Look further ahead.
+92.115 2.910 calm|Fastest lap. That's what I want to see.
+95.165 1.103 calm|Felix.
+96.408 1.294 calm|Fernando.
+97.843 1.441 calm|Fifteen laps.
+99.424 1.568 calm|Fifteen seconds.
+101.131 1.402 calm|Fifty laps.
+102.673 0.805 calm|Fine.
+103.618 2.744 calm|Fine. But if I talk, you listen.
+106.503 3.207 calm|Fine. But those tyres have to last. Look after them.
+109.850 1.000 calm|Finn.
+110.990 1.295 calm|Five laps.
+112.425 1.301 calm|Five minutes.
+113.866 1.406 calm|Five seconds.
+115.412 1.326 calm|Five tenths.
+116.878 2.427 calm|Forget him. Get him back on the track.
+119.445 1.370 calm|Forty laps.
+120.955 1.264 calm|Four laps.
+122.360 1.396 calm|Four seconds.
+123.896 1.330 calm|Four tenths.
+125.366 1.177 calm|Franco.
+126.683 2.745 calm|Front wing is broken. Box for a new one.
+129.568 1.294 calm|Full wets.
+131.002 1.206 calm|Gabriel.
+132.348 1.015 calm|Gap ahead.
+133.502 1.185 calm|Gap behind.
+134.828 1.111 calm|George.
+136.078 2.078 calm|Good lap. Now do it again.
+138.297 2.178 calm|Good save. Don't need it again.
+140.615 3.131 calm|Good stop. Now push. No more mistakes.
+143.886 2.648 calm|Good. No mistakes. Keep it that way.
+146.674 2.052 calm|Good. Now finish the job.
+148.866 2.411 calm|Good. That's how you do a start.
+151.416 1.960 calm|Good. That's the place.
+153.516 1.558 calm|Good. Then listen.
+155.215 4.015 calm|Good. Watch your speed in the lane. Eighty, not eighty one.
+159.370 1.094 calm|Grace.
+160.603 1.987 urgent|Green! Go! Push now!
+162.730 1.085 calm|Halden.
+163.955 2.648 calm|Half distance. Don't switch off now.
+166.743 0.996 calm|Hannah.
+167.879 1.104 calm|Hards.
+169.123 1.012 calm|Harry.
+170.275 2.688 calm|He says his tyres are gone. Use that.
+173.103 2.256 calm|He's behind you. Keep him there.
+175.499 2.592 urgent|He's right there! Don't give him the inside!
+178.231 2.986 calm|He's shouting at his engineer. Don't get ideas.
+181.357 1.032 calm|Head down.
+182.529 1.023 calm|Henry.
+183.692 1.052 calm|Hugo.
+184.884 3.208 calm|I don't do jokes. Turn one. Go.
+188.232 2.523 calm|I have no complaints. Enjoy it.
+190.895 3.983 angry|I said box! What are you doing? Next lap, no excuses!
+195.018 2.737 angry|I told you the tyres wouldn't last! Box!
+197.896 1.635 calm|I'll laugh when we've won.
+199.670 1.213 calm|Idara.
+201.024 1.206 calm|If you say so.
+202.370 1.238 calm|Inters.
+203.748 1.090 calm|Isaac.
+204.978 1.018 calm|Isack.
+206.136 1.058 calm|Isla.
+207.334 2.688 calm|It's dry. Concentrate on driving.
+210.161 2.207 urgent|It's inters now! Box this lap!
+212.509 3.522 urgent|It's raining! Brake earlier, and stay off the white lines!
+216.171 1.167 calm|Itani.
+217.478 1.028 calm|Jack.
+218.646 1.119 calm|Jackie.
+219.904 1.204 calm|Jacob.
+221.248 0.985 calm|Jacques.
+222.374 1.145 calm|James.
+223.659 1.090 calm|Jenson.
+224.889 1.058 calm|Jess.
+226.087 0.991 calm|Joe.
+227.218 1.038 calm|Josh.
+228.396 1.020 calm|Juan.
+229.556 0.966 calm|Kai.
+230.662 1.035 calm|Kaine.
+231.837 0.985 calm|Kate.
+232.963 1.056 calm|Kessler.
+234.159 0.999 calm|Kevin.
+235.298 0.966 calm|Kimi.
+236.404 1.039 calm|Lance.
+237.583 1.133 calm|Lando.
+238.856 2.454 urgent|Last lap! Everything you've got!
+241.450 1.043 calm|Leo.
+242.633 2.005 calm|Less talking, more driving.
+244.778 1.083 calm|Lewis.
+246.001 1.065 calm|Liam.
+247.206 1.012 calm|Lily.
+248.357 1.155 calm|Logan.
+249.653 1.155 calm|Lucas.
+250.948 1.101 calm|Lucy.
+252.188 1.086 calm|Marlowe.
+253.414 1.068 calm|Max.
+254.622 1.088 calm|Maya.
+255.851 1.252 calm|Mediums.
+257.242 1.093 calm|Mercer.
+258.475 1.029 calm|Mia.
+259.644 1.140 calm|Michael.
+260.925 1.081 calm|Mika.
+262.146 1.131 calm|Nico.
+263.416 1.185 calm|Nigel.
+264.742 1.021 calm|Niki.
+265.903 1.316 calm|Nine laps.
+267.359 1.487 calm|Nine seconds.
+268.986 1.364 calm|Nine tenths.
+270.489 2.509 calm|No gifts. Cover the inside.
+273.138 2.518 calm|No more stops. Make them last.
+275.796 1.080 calm|Noah.
+277.017 2.137 calm|Not good enough. Get it back.
+279.293 0.912 calm|Noted.
+280.345 1.125 calm|Novak.
+281.610 1.796 calm|Now go and get the next one.
+283.546 3.368 calm|Okay. You were right about that one. Don't get used to it.
+287.053 1.013 calm|Oliver.
+288.207 1.071 calm|Olivia.
+289.418 1.001 calm|Ollie.
+290.558 1.073 calm|Omran.
+291.772 1.225 calm|One lap.
+293.137 1.278 calm|One minute.
+294.555 1.581 calm|One point eight.
+296.277 1.570 calm|One point five.
+297.987 1.502 calm|One point four.
+299.628 1.515 calm|One point nine.
+301.284 1.486 calm|One point one.
+302.910 1.508 calm|One point seven.
+304.558 1.532 calm|One point six.
+306.229 1.556 calm|One point three.
+307.925 1.496 calm|One point two.
+309.561 1.409 calm|One second.
+311.110 1.333 calm|One tenth.
+312.583 1.084 calm|Orbach.
+313.807 1.080 calm|Oscar.
+315.027 1.171 calm|P eight.
+316.338 1.337 calm|P eighteen.
+317.815 1.290 calm|P eleven.
+319.245 1.374 calm|P fifteen.
+320.759 1.226 calm|P five.
+322.125 1.215 calm|P four.
+323.481 1.377 calm|P fourteen.
+324.998 1.186 calm|P nine.
+326.324 1.397 calm|P nineteen.
+327.861 3.653 happy|P one! That is how you win a race! Excellent job!
+331.654 1.144 calm|P one.
+332.939 1.242 calm|P seven.
+334.320 1.522 calm|P seventeen.
+335.983 1.227 calm|P six.
+337.350 1.453 calm|P sixteen.
+338.943 1.218 calm|P ten.
+340.301 1.443 calm|P thirteen.
+341.884 1.229 calm|P three.
+343.253 1.242 calm|P twelve.
+344.635 1.299 calm|P twenty.
+346.074 1.183 calm|P two.
+347.397 0.983 calm|Paul.
+348.520 1.051 calm|Pierre.
+349.711 3.114 calm|Podium. Good job. Next time we win it.
+352.965 2.920 calm|Points. Acceptable. We can do better.
+356.025 2.277 calm|Poor start. Let's fix it.
+358.441 1.379 calm|Position is now
+359.960 2.278 angry|Push! Push now! Come on!
+362.378 2.255 calm|Radio check. Answer, please.
+364.773 2.204 calm|Rain is coming. We think in
+367.117 3.561 urgent|Red flag! Slow down! Pit lane! No overtaking!
+370.819 2.623 calm|Relax your shoulders. Then go faster.
+373.582 1.114 calm|Riley.
+374.836 1.128 calm|Rosa.
+376.104 1.127 calm|Roswell.
+377.371 1.047 calm|Ruby.
+378.558 1.093 calm|Ryan.
+379.791 4.647 calm|Safety car in this lap. Warm the tyres. No overtaking before the line.
+384.578 2.892 urgent|Safety car! Slow down! No overtaking!
+387.609 1.004 calm|Sam.
+388.754 1.079 calm|Sarah.
+389.973 1.662 calm|Say again. Clearly.
+391.775 0.984 calm|Seb.
+392.899 1.346 calm|Seven laps.
+394.385 1.516 calm|Seven seconds.
+396.041 1.395 calm|Seven tenths.
+397.575 1.294 calm|Six laps.
+399.009 1.389 calm|Six seconds.
+400.538 1.321 calm|Six tenths.
+401.999 3.022 calm|Slow stop. I'll be talking to them about that.
+405.162 1.049 calm|Softs.
+406.351 1.890 calm|Something from the TV feed.
+408.381 1.048 calm|Sophie.
+409.569 2.381 calm|Stay focused. Laps left.
+412.090 4.179 calm|Stay in your grid slot. Watch the lights, not the crowd.
+416.410 2.611 calm|Still wet. Keep it off the white lines.
+419.160 1.155 calm|Stirling.
+420.455 2.351 calm|Stop following him and overtake him.
+422.945 1.418 calm|Target is ahead.
+424.503 1.253 calm|Ten laps.
+425.896 1.271 calm|Ten minutes.
+427.307 1.410 calm|Ten seconds.
+428.857 1.112 calm|Texier.
+430.110 2.810 angry|That lap was too slow! Come on, push!
+433.059 1.913 urgent|That was big. Are you okay?
+435.113 2.591 calm|That's it. Race over. Switch it off.
+437.844 2.907 calm|That's the flag. We have a lot to talk about.
+440.890 3.582 angry|That's the wrong call! The tyres won't last! But have it your way.
+444.612 4.926 angry|That's three warnings for track limits! One more, and it's a penalty. Keep it clean!
+449.678 3.453 angry|That's too many mistakes! Wake up, and do your job!
+453.271 2.457 angry|That's two warnings! Stay on the track!
+455.869 1.504 calm|The car ahead is
+457.512 1.597 calm|The car behind is
+459.249 3.290 calm|The car is damaged. That's what happens when you hit things.
+462.678 2.148 calm|The car is fine. Keep pushing.
+464.967 2.837 calm|The other car is the same. Drive round it.
+467.944 2.460 calm|The tyres can take more. Push.
+470.544 1.069 calm|Theo.
+471.753 1.946 calm|There is nothing wrong with the car.
+473.839 2.107 calm|They're going to box. Be ready.
+476.086 1.375 calm|Thirty laps.
+477.601 1.490 calm|Thirty seconds.
+479.231 2.114 calm|This is good. Keep this level.
+481.485 1.053 calm|Thomas.
+482.678 1.276 calm|Three laps.
+484.093 1.291 calm|Three minutes.
+485.524 1.508 calm|Three point eight.
+487.172 1.575 calm|Three point five.
+488.887 1.549 calm|Three point four.
+490.577 1.563 calm|Three point nine.
+492.279 1.528 calm|Three point one.
+493.947 1.577 calm|Three point seven.
+495.664 1.488 calm|Three point six.
+497.293 1.568 calm|Three point three.
+499.000 1.519 calm|Three point two.
+500.659 1.424 calm|Three seconds.
+502.223 1.325 calm|Three tenths.
+503.688 0.991 calm|Tom.
+504.820 2.942 urgent|Too much water! Box for full wets, now!
+507.902 2.958 calm|Track is dry enough. Box for slicks this lap.
+511.000 3.018 calm|Track limits! Stay inside the white lines.
+514.157 1.049 calm|Trevik.
+515.347 1.217 urgent|Turn eight!
+516.703 1.378 urgent|Turn eighteen!
+518.221 1.387 urgent|Turn eleven!
+519.749 1.371 urgent|Turn fifteen!
+521.259 1.244 urgent|Turn five!
+522.643 1.153 urgent|Turn four!
+523.937 1.362 urgent|Turn fourteen!
+525.439 1.183 urgent|Turn nine!
+526.762 1.342 urgent|Turn nineteen!
+528.244 1.087 urgent|Turn one!
+529.471 1.243 urgent|Turn seven!
+530.854 1.488 urgent|Turn seventeen!
+532.482 1.194 urgent|Turn six!
+533.816 1.407 urgent|Turn sixteen!
+535.362 1.200 urgent|Turn ten!
+536.702 1.404 urgent|Turn thirteen!
+538.246 1.234 urgent|Turn three!
+539.620 1.270 urgent|Turn twelve!
+541.030 1.484 urgent|Turn twenty four!
+542.654 1.479 urgent|Turn twenty one!
+544.273 1.498 urgent|Turn twenty three!
+545.911 1.511 urgent|Turn twenty two!
+547.562 1.312 urgent|Turn twenty!
+549.014 1.166 urgent|Turn two!
+550.320 1.337 calm|Twelve laps.
+551.797 1.397 calm|Twelve seconds.
+553.333 1.557 calm|Twenty five laps.
+555.031 1.328 calm|Twenty laps.
+556.499 1.454 calm|Twenty seconds.
+558.093 1.184 calm|Two laps.
+559.417 1.206 calm|Two minutes.
+560.762 1.542 calm|Two point eight.
+562.444 1.508 calm|Two point five.
+564.092 1.458 calm|Two point four.
+565.689 1.507 calm|Two point nine.
+567.336 1.470 calm|Two point one.
+568.946 1.535 calm|Two point seven.
+570.621 1.438 calm|Two point six.
+572.198 1.499 calm|Two point three.
+573.838 1.434 calm|Two point two.
+575.412 1.312 calm|Two seconds.
+576.863 1.247 calm|Two tenths.
+578.251 3.326 calm|Tyres are cold. Weave, and brake hard on the straights.
+581.717 2.369 calm|Tyres are fine. No excuses.
+584.225 2.926 calm|Understood. Box this lap. Don't miss it.
+587.291 1.169 calm|Valtteri.
+588.600 1.303 calm|Velasco.
+590.042 3.577 urgent|Virtual safety car! Slow down, now! Watch the delta!
+593.760 1.195 calm|Voronin.
+595.095 1.120 calm|Voxley.
+596.355 2.629 calm|Was that a joke? Okay. Eyes forward.
+599.123 2.499 angry|Watch your language, and watch the road!
+601.763 2.629 angry|We have a penalty! That was not necessary!
+604.532 2.341 calm|We need to box this lap. Confirm.
+607.013 1.667 calm|We plan to stop in
+608.819 1.064 calm|We'll give you
+610.023 2.207 angry|What are you doing? Get it turned round!
+612.370 1.975 angry|What was that? Leave him some room!
+614.485 3.584 joke|What's funny? The last driver who ignored me. He sells ice cream now.
+618.209 1.131 calm|William.
+619.480 1.136 urgent|Yellow flag!
+620.756 2.807 urgent|Yellow flag! Lift! No overtaking!
+623.703 2.811 angry|You jumped the start! Watch the lights!
+626.654 2.788 calm|You lead the race. Don't throw it away.
+629.582 1.845 angry|You left the door wide open!
+631.567 3.087 calm|You're cooking the tyres. Back off, two corners.
+634.795 3.068 calm|You're killing the tyres. Smoother hands.
+638.003 2.691 calm|You've been behind him long enough. Pass him.
+640.834 2.508 urgent|Your tyres are gone! Box! Box now!
+643.482 1.060 calm|Yuki.
+644.681 1.086 calm|Zoe.

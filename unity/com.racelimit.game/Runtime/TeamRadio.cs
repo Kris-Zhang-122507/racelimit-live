@@ -4,7 +4,8 @@ using System.Text;
 
 namespace RaceLimit
 {
-    // The people on the pit wall: two engineers for each team, one for each of its cars. All made up.
+    // The people on the pit wall: two engineers for each team, one for each of its cars. All made up. (Five recorded voices so far,
+    // one for each character and the driver; the same one is a little higher or lower for each person. More: scripts/unity/radio/README.md)
     public class Engineer
     {
         public string name, voice, about; public char kind; public float pitch, slip; public int team; // (slip: how often they get something wrong)
@@ -15,15 +16,15 @@ namespace RaceLimit
         public static readonly Engineer[] All =
         {
             new Engineer(0, "Graham Pell", 'c', "calma", 1f, 0.03f, "Twenty years on the wall. Few words, nearly always right."), new Engineer(0, "Nell Farrow", 'f', "frienda", 1f, 0.06f, "Happy for you whatever happens."),
-            new Engineer(1, "Dario Conti", 's', "stricta", 1f, 0.04f, "Expects a perfect lap, every lap."), new Engineer(1, "Bea Lorenz", 'c', "calmb", 1f, 0.03f, "Quiet, careful, good in the rain."),
-            new Engineer(2, "Rob Tasker", 'j', "jokerb", 1f, 0.09f, "A joke for everything. Sometimes forgets to look at the screen."), new Engineer(2, "Piers Holt", 'c', "calma", 0.955f, 0.03f, "Numbers first, and last."),
-            new Engineer(3, "Ines Aldo", 's', "strictb", 1f, 0.03f, "Plans everything, and expects you to follow it."), new Engineer(3, "Owen Birch", 'f', "friendb", 1f, 0.06f, "Was a mechanic for years. On your side."),
-            new Engineer(4, "Conrad Vale", 's', "stricta", 0.95f, 0.02f, "Won titles with other drivers, and will tell you so."), new Engineer(4, "Hanna Brill", 'c', "calmb", 1.045f, 0.02f, "The calmest voice in the pit lane."),
-            new Engineer(5, "Tess Oakley", 'f', "frienda", 1.045f, 0.07f, "New to the job, and loving it."), new Engineer(5, "Milo Grant", 'j', "jokera", 1f, 0.08f, "Dry as toast."),
-            new Engineer(6, "Jack Dorsett", 'j', "jokera", 0.95f, 0.07f, "Runs the fastest crew, and never stops going on about it."), new Engineer(6, "Ruth Sandell", 's', "strictb", 0.955f, 0.03f, "Short temper, sharp eyes."),
-            new Engineer(7, "Pip Lowen", 'j', "jokerb", 1.05f, 0.11f, "The youngest on the wall. Gets excited, gets things wrong."), new Engineer(7, "Clara Finch", 'f', "frienda", 0.955f, 0.05f, "Remembers everybody's birthday."),
-            new Engineer(8, "Miles Arden", 'c', "calma", 1.045f, 0.04f, "Says it once."), new Engineer(8, "Greg Stroud", 'f', "friendb", 0.95f, 0.05f, "Like an uncle with a headset."),
-            new Engineer(9, "Ned Cobb", 'j', "jokerb", 0.95f, 0.1f, "Somebody has to laugh at the back of the grid."), new Engineer(9, "Vera Kolt", 's', "strictb", 1.045f, 0.05f, "Will drag this team up the order on her own if she has to."),
+            new Engineer(1, "Dario Conti", 's', "stricta", 1f, 0.04f, "Expects a perfect lap, every lap."), new Engineer(1, "Ben Lorenz", 'c', "calma", 1.05f, 0.03f, "Quiet, careful, good in the rain."),
+            new Engineer(2, "Rob Tasker", 'j', "jokera", 1.03f, 0.09f, "A joke for everything. Sometimes forgets to look at the screen."), new Engineer(2, "Piers Holt", 'c', "calma", 0.955f, 0.03f, "Numbers first, and last."),
+            new Engineer(3, "Ivo Aldo", 's', "stricta", 1.04f, 0.03f, "Plans everything, and expects you to follow it."), new Engineer(3, "Orla Birch", 'f', "frienda", 0.97f, 0.06f, "Was a mechanic for years. On your side."),
+            new Engineer(4, "Conrad Vale", 's', "stricta", 0.95f, 0.02f, "Won titles with other drivers, and will tell you so."), new Engineer(4, "Hugo Brill", 'c', "calma", 0.98f, 0.02f, "The calmest voice in the pit lane."),
+            new Engineer(5, "Tess Oakley", 'f', "frienda", 1.05f, 0.07f, "New to the job, and loving it."), new Engineer(5, "Milo Grant", 'j', "jokera", 1f, 0.08f, "Dry as toast."),
+            new Engineer(6, "Jack Dorsett", 'j', "jokera", 0.95f, 0.07f, "Runs the fastest crew, and never stops going on about it."), new Engineer(6, "Rolf Sandell", 's', "stricta", 0.97f, 0.03f, "Short temper, sharp eyes."),
+            new Engineer(7, "Pip Lowen", 'j', "jokera", 1.065f, 0.11f, "The youngest on the wall. Gets excited, gets things wrong."), new Engineer(7, "Clara Finch", 'f', "frienda", 0.955f, 0.05f, "Remembers everybody's birthday."),
+            new Engineer(8, "Miles Arden", 'c', "calma", 1.025f, 0.04f, "Says it once."), new Engineer(8, "Gwen Stroud", 'f', "frienda", 0.94f, 0.05f, "Like an aunt with a headset."),
+            new Engineer(9, "Ned Cobb", 'j', "jokera", 0.975f, 0.1f, "Somebody has to laugh at the back of the grid."), new Engineer(9, "Viktor Kolt", 's', "stricta", 1.02f, 0.05f, "Will drag this team up the order on his own if he has to."),
         };
         public static Engineer For(int team, int car) { int n = 0; foreach (var e in All) if (e.team == team && n++ == car) return e; return All[0]; }
     }

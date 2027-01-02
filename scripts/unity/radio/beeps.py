@@ -1,0 +1,2 @@
+# where the word to beep out is in each driver's clip (seconds); found with the checker's word times and by looking at how loud it is
+BEEP.update({('drivera',t):w for t,w in {"No [flipping] way! I'm staying out!":(.42,.87),"Just let me [flipping] drive!":(.72,1.05),"This car is [flipping] terrible!":(.85,1.35),"These tyres are absolute [rubbish]!":(1.56,2.18),"What the [heck] is he doing?":(.43,.68),"That [flipping] idiot!":(.52,.93),"Yes! [Flipping] yes! We did it!":(.78,1.13)}.items()})

@@ -160,6 +160,7 @@ static class Program
     static void Radio(IHudPainter p, string what, float W, float H)
     {
         var q = what.Split('|'); var C = CultureInfo.InvariantCulture; var t = GameData.Team(q[0]); float x, y; RadioBox.Place(W, H, false, out x, out y); float left = float.Parse(q[4], C); var rnd = new System.Random(int.Parse(q[7])); var wave = new float[16]; for (int i = 0; i < 16; i++) wave[i] = q[3] == "" ? 0 : Mathf.Clamp01((float)(0.15 + 0.85 * rnd.NextDouble() * (0.5 + 0.5 * Math.Sin(i * 0.8 + rnd.NextDouble()))));
+        if (q.Length > 8) wave = q[8].Split(',').Select(v => float.Parse(v, C)).ToArray(); // (or the bars themselves)
         if (q[3] != "") y += RadioBox.Talk(p, x, y, t, q[1], q[2], q[3], wave, float.Parse(q[6], C), left >= 0 ? "Y" : null, "N", left / 14f) + 10;
         if (!q[5].StartsWith("-")) { var m = q[5].Split(','); var e = RadioBox.Menu(false, false); if (m.Length > 1) { var s = e[int.Parse(m[1])]; RadioBox.List(p, x, y, t, s.label, s.sub, int.Parse(m[0]), "T"); } else RadioBox.List(p, x, y, t, "Radio", e, int.Parse(m[0]), "T"); }
     }
@@ -170,7 +171,7 @@ static class Program
         int n = lap.lap.Length; d.map = lap.lap.Select(M).ToArray(); d.dots = new Vector2[20]; d.dotCol = new Color32[20]; for (int i = 0; i < 20; i++) { int q = i == 0 ? 6 : i <= 6 ? i - 1 : i; d.dots[i] = M(lap.lap[(n * 3 / 10 - q * 4 + n * 2) % n]); d.dotCol[i] = GameData.Team(g.cars[q].team).body; }
         d.speed = new float[90]; d.gas = new float[90]; d.stop = new float[90]; d.here = 61; for (int i = 0; i < 90; i++) { float c = (float)Math.Abs(Math.Sin(i * 0.21) * Math.Sin(i * 0.083 + 1)); d.speed[i] = i > 61 && i < 64 ? 0 : 0.3f + 0.65f * (1 - c); d.gas[i] = c < 0.55f ? 1 : 0.2f; d.stop[i] = c > 0.75f ? 0.9f : 0; }
         g.wx = new RLWeather(new[] { 0f, 100f, 100f }, new[] { 0f, 0f, 100f }, 7004, 1, 0.9f, 900, new System.Random(5)); g.player.wear = 0.44f; for (int i = 0; i < 20; i++) g.cars[i].wear = 0.2f + i % 7 * 0.11f; for (int c = 0; c < 6; c++) d.Draw(c, g);
-        File.WriteAllBytes(folder + "/screens.raw", d.px.SelectMany(p => new[] { p.r, p.g, p.b }).ToArray()); File.WriteAllBytes(folder + "/board.raw", d.Board("P6", "+1.4", "L12").SelectMany(p => new[] { p.r, p.g, p.b }).ToArray()); Console.WriteLine(PitScreens.TW + "x" + PitScreens.TH);
+        var bt = (Environment.GetEnvironmentVariable("BOARDTEXT") ?? "P6|+1.4|L12").Split('|'); File.WriteAllBytes(folder + "/screens.raw", d.px.SelectMany(p => new[] { p.r, p.g, p.b }).ToArray()); File.WriteAllBytes(folder + "/board.raw", d.Board(bt[0], bt[1], bt[2]).SelectMany(p => new[] { p.r, p.g, p.b }).ToArray()); Console.WriteLine(PitScreens.TW + "x" + PitScreens.TH);
     }
     static void Driving(HudMap lap, float W, float H, string prefix, string what)
     {
@@ -184,6 +185,7 @@ static class Program
         st.secTimes = new[] { "31.884", "––.–––", "––.–––" }; st.secCls = new[] { 1, 0, 0 }; st.tyres = new[] { "TRK", "TRK", "TRK", "KERB" }; st.tyreCls = new[] { 1, 1, 1, 2 }; st.tc = 1; st.sc = 2;
         if (Environment.GetEnvironmentVariable("DEBUG") != null) { st.gear = "5"; st.speed = "204"; st.rpm = 9959; st.mode = "Hold"; st.modeKw = ""; st.barCls = 0; }
         float air; if (float.TryParse(Environment.GetEnvironmentVariable("AIR") ?? "", out air)) { st.air = 1; st.airLevel = Math.Abs(air); st.airDirty = air < 0; } // (AIR=0.7: in a slipstream; −0.7: dirty air)
+        { var tv = Environment.GetEnvironmentVariable("TYREHEAT"); if (tv != null) { var q = tv.Split(',').Select(x => float.Parse(x, CultureInfo.InvariantCulture)).ToArray(); st.tyreHeat = true; for (int k = 0; k < 4; k++) { st.tyreState[k] = q[k]; st.tyreCls[k] = 1; } } } // (TYREHEAT=each tyre, -1 cold … 1 too hot)
         if (what == "red") { st.message = ""; st.gear = "N"; st.speed = "0"; st.rpm = 4200; st.rpmText = "4,200"; st.throttle = 0; st.delta = ""; st.delta2 = "–"; st.mode = "Hold"; st.modeKw = ""; st.barCls = 0; st.nextName = ""; st.nextDist = ""; }
         if (what == "sc") { st.message = "Safety car: no overtaking, close up behind the car ahead"; st.delta = ""; }
         if (what == "lights") { st.message = "Hold W to rev. The car goes when the lights go out"; st.gear = "1"; st.speed = "0"; st.delta = ""; st.delta2 = "–"; st.cur = "0:00.000"; st.last = st.best = "–:––.–––"; }

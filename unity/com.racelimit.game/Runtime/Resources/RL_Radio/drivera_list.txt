@@ -1,0 +1,75 @@
+0.100 3.808 angry|All the time he has to leave a space! All the time!
+4.048 1.084 joke|Are we there yet?
+5.272 3.408 angry|Blue flags! Blue flags! Where are the blue flags?
+8.820 2.684 joke|Can somebody bring me a pillow? This is boring.
+11.644 1.524 calm|Can you check the car?
+13.308 0.889 calm|Copy.
+14.337 2.846 joke|Copy. Lovely weather. Shame about the car.
+17.323 0.943 calm|Full wets.
+18.406 2.527 calm|Good job, guys. Lovely stop.
+21.073 0.857 calm|Hards.
+22.070 2.601 angry|He just pushed me off! Is he blind?
+24.811 1.872 calm|He pushed me off the track.
+26.823 1.430 calm|How are the tyres?
+28.393 2.610 calm|I am stupid. I am so stupid.
+31.143 1.824 joke|I can hear you. Sadly.
+33.107 1.859 calm|I have no grip at all.
+35.106 2.370 angry|I need tyres! I'm coming in!
+37.616 3.091 joke|I think I saw a duck on the track. Is he racing?
+40.848 2.223 joke|I think you gave me four wooden ones.
+43.210 1.171 joke|I told you so.
+44.521 2.645 calm|I want to box. Box this lap.
+47.306 2.102 calm|I'm okay. I'm okay.
+49.549 0.921 calm|Inters.
+50.610 1.712 calm|Is my front wing okay?
+52.462 1.195 calm|Is that rain?
+53.797 2.254 joke|Is there a drink? I have no drink.
+56.191 3.452 angry|It's like driving on ice! In a shopping trolley!
+59.783 2.037 joke|It's too quiet. Tell me something.
+61.960 1.738 angry|Just let me [flipping] drive!
+63.838 2.572 angry|Leave me alone! I know what I'm doing!
+66.550 1.304 calm|Loud and clear.
+67.994 0.964 calm|Mediums.
+69.098 1.772 calm|Next stop, I want
+71.010 2.598 angry|No [flipping] way! I'm staying out!
+73.748 4.059 angry|No, no, no! The tyres are fine! I'm staying out!
+77.947 1.983 calm|No. I want to stay out.
+80.070 2.136 calm|Not yet. Give me more laps.
+82.346 1.373 calm|Okay, coming in.
+83.859 1.411 calm|Okay, understood.
+85.410 2.083 calm|Okay, you can talk to me again.
+87.633 2.571 joke|Pizza, pizza, pizza!
+90.344 2.198 calm|Please, stop talking to me.
+92.682 0.836 calm|Softs.
+93.658 2.266 calm|Sorry, guys. I gave it everything.
+96.064 2.114 calm|Sorry, guys. My mistake.
+98.317 2.301 angry|Stop talking to me in the corners!
+100.758 2.442 joke|Tell the cameraman to get my good side.
+103.340 2.212 happy|Thank you, everyone! Great job!
+105.692 1.655 angry|That [flipping] idiot!
+107.487 1.700 calm|The car doesn't want to turn.
+109.327 3.096 joke|The car is doing what it wants. I'm only a passenger.
+112.563 2.846 joke|The car is undriveable. I love it.
+115.549 3.238 angry|The tyres are dead! Dead! What are these made of?
+118.927 4.139 joke|There's something loose between my legs. Apart from the obvious.
+123.206 2.462 joke|There's water on my seat. Is it the rain?
+125.807 2.454 angry|These tyres are absolute [rubbish]!
+128.401 1.699 calm|These tyres are gone.
+130.240 2.199 angry|This car is [flipping] terrible!
+132.579 4.227 angry|This engine has no power! No power! My mum's car is faster!
+136.945 1.891 angry|What a joke of a race!
+138.977 1.263 calm|What are the gaps?
+140.380 1.772 angry|What the [heck] is he doing?
+142.292 1.348 joke|What time is lunch?
+143.780 1.758 calm|What's the plan for the stop?
+145.678 1.443 calm|What's the weather doing?
+147.261 1.390 calm|When are we stopping?
+148.791 1.275 calm|Where is everyone?
+150.206 2.532 joke|Who gave him a licence? His grandmother?
+152.878 4.211 happy|Woo hoo! To everyone who said I couldn't do it, hello!
+157.229 3.938 happy|Yes! Get in there! Thank you, everyone! That was unreal!
+161.307 2.756 happy|Yes! [Flipping] yes! We did it!
+164.203 2.616 calm|Yes, I'm fine. Sorry about the car.
+166.960 1.464 calm|Yes, copy that.
+168.563 1.018 joke|Yes, dad.
+169.722 1.998 calm|Yes. Box this lap.

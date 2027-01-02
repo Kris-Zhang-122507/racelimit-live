@@ -2,6 +2,7 @@ import glob,re,difflib,torch,numpy as np,pyworld as W,scipy.signal as ss
 from transformers import WhisperProcessor,WhisperForConditionalGeneration
 _d=glob.glob('/root/.cache/huggingface/hub/models--openai--whisper-base.en/snapshots/*')[0]
 _p=WhisperProcessor.from_pretrained(_d); _m=WhisperForConditionalGeneration.from_pretrained(_d).eval()
+_m=torch.ao.quantization.quantize_dynamic(_m,{torch.nn.Linear},dtype=torch.qint8)
 NUM={'0':'zero','1':'one','2':'two','3':'three','4':'four','5':'five','6':'six','7':'seven','8':'eight','9':'nine','10':'ten'}
 def words(t):
     t=re.sub(r'\[.*?\]|\(.*?\)|\*.*?\*','',t.lower()); t=re.sub(r'(\d+)\.(\d)',r'\1 point \2',t); t=re.sub(r"[^a-z0-9' ]",' ',t).replace("'",''); t=re.sub(r'\bp(\d)',r'p \1',t)

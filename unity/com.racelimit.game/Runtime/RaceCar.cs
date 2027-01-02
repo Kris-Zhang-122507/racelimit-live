@@ -450,7 +450,7 @@ namespace RaceLimit
         }
         Vector3 lastVel;
         // a flat spot comes round once each turn of the wheel: a knock, that you feel as a shake
-        float[] turn = new float[4]; [System.NonSerialized] public float shake; void Thump(int k, Wheel w, Vector3 up, float u) { float f = tyres.Shake * Mathf.Clamp01(tyres.flat[k] * 1.5f); turn[k] += u / wheelRadius * Time.fixedDeltaTime; float a = Mathf.Sin(turn[k]), kick = a > 0.6f ? (a - 0.6f) / 0.4f : 0; body.AddForceAtPosition(up * (kick * f * 2600f), w.hit.point); shake = Mathf.Max(shake, f * Mathf.Clamp01(u / 45f)); }
+        float[] turn = new float[4]; [System.NonSerialized] public float shake; void Thump(int k, Wheel w, Vector3 up, float u) { float f = Mathf.Clamp01(tyres.flat[k] * 1.7f) * (tyres.mode == 1 ? 0.5f : 1f); turn[k] += u / wheelRadius * Time.fixedDeltaTime; float a = Mathf.Sin(turn[k]), kick = a > 0.6f ? (a - 0.6f) / 0.4f : 0; body.AddForceAtPosition(up * (kick * f * 2600f), w.hit.point); shake = Mathf.Max(shake, f * Mathf.Clamp01(u / 45f)); }
 
         // ---- a hit mustn't throw the car into the air ----
         // The shapes are round and the other cars can't be moved, so where one car's wheel or nose rides up on another the

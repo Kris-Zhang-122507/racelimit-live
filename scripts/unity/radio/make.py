@@ -12,7 +12,7 @@ def ref(v,m):
     r=REF.get(v,v); f=f'{W_}/mood/{r}_{m}.wav'
     return f if m!='calm' and os.path.exists(f) else f'{W_}/ref_{r}.wav'
 def make(vs):
-    exec(open(W_+'/cb.py').read(),globals()); import judge as J, air; global M; import contextlib, io
+    exec(open(os.path.join(T.HERE,'chatter.py')).read(),globals()); import judge as J, air; global M; import contextlib, io
     from transformers.utils import logging as L; L.set_verbosity_error()
     for v in vs:
         os.makedirs(f'{W_}/clips/{v}',exist_ok=True); P=sorted([p for p in T.pieces(v) if not p[2]],key=lambda p:(ref(v,p[0]),p[0],p[1])); last=None; t0=time.time(); n=0; bad=[]
@@ -30,7 +30,8 @@ def make(vs):
                 s=q-(0 if lo<=d<=hi else .25+.2*abs(d-np.clip(d,lo,hi))); 
                 if best is None or s>best[0]: best=(s,w)
                 if s>=(.6 if name else .95): break
-            sf.write(f,best[1],M.sr); n+=1
+            sf.write(f,best[1],M.sr); n+=1; total=globals()['DONE']=globals().get('DONE',0)+1
+            if total>=40: print('pause',v,n,flush=True); os._exit(7) # (its memory grows: start afresh)
             if best[0]<(.45 if name else .85): bad.append((round(best[0],2),m,t))
             if n%40==0: print(v,n,'of',len(P),round(time.time()-t0),'s, doubtful',len(bad),flush=True)
         print(v,'finished:',n,'made,',round(time.time()-t0),'s; doubtful:',bad,flush=True)
@@ -46,7 +47,24 @@ def parts(vs):
                 x=x.astype(np.float64); f0,tt=W.harvest(x,r,f0_floor=60,f0_ceil=450); f0=W.stonemask(x,f0,tt,r); sp=W.cheaptrick(x,f0,tt,r); ap=W.d4c(x,f0,tt,r); vo=f0>0; c=np.exp(np.log(f0[vo]).mean()); g=f0.copy(); g[vo]=c*1.28*(f0[vo]/c)**1.35; x=W.synthesize(g,sp,ap,r)
             sf.write(f,air.trim(x,r),r); n+=1
         print(v,'numbers and names:',n,flush=True)
+def pack(vs):
+    import subprocess, air; from fractions import Fraction; import scipy.signal as ss
+    for v in vs:
+        P=T.pieces(v); out=[np.zeros(1600)]; at=1600; idx=[]; miss=0
+        for k,(m,t,p) in enumerate(sorted(P,key=lambda q:q[1])):
+            f=path(v,m,t)
+            if not os.path.exists(f): miss+=1; continue
+            x,r=sf.read(f); b=BEEP.get((v,t))
+            if b: n0,n1=int(b[0]*r),int(b[1]*r); x[n0:n1]=np.sin(2*np.pi*1000*np.arange(n1-n0)/r)*np.sqrt((x**2).mean())*1.3
+            y=air.radio(x,r,{'calm':1.0,'joke':1.05,'happy':1.45,'urgent':1.5,'angry':1.45}[m],k,clicks=False,hiss=False); y=ss.resample_poly(y,1,3)  # (16,000 a second is plenty for a radio)
+            idx.append(f"{at/16000:.3f} {len(y)/16000:.3f} {m}|{t}"); gap=np.zeros(2240); out+=[y,gap]; at+=len(y)+len(gap)
+        z=np.concatenate(out); z=z/max(1e-9,np.percentile(abs(z),99.95))*.8; z=np.clip(z,-.97,.97); sf.write('/tmp/voice/pack.wav',z,16000)
+        subprocess.run(['ffmpeg','-y','-v','error','-i','/tmp/voice/pack.wav','-c:a','libvorbis','-q:a','3','-map_metadata','-1',f'{T.RES}/{v}.ogg'],check=True); open(f'{T.RES}/{v}_list.txt','w').write('\n'.join(idx)+'\n'); print(v,len(idx),'pieces,',round(at/16000),'s,',os.path.getsize(f'{T.RES}/{v}.ogg')//1000,'kB; missing',miss)
+BEEP={} # ((voice, line): where the word to beep out is, in seconds)
+try: exec(open(os.path.join(T.HERE,'beeps.py')).read())
+except FileNotFoundError: pass
 if __name__=='__main__':
     os.environ['HF_HUB_OFFLINE']='1'
-    if sys.argv[1]=='parts': parts(sys.argv[2:] or list(KOKORO))
-    elif sys.argv[1]!='pack': make(sys.argv[1:])
+    if sys.argv[1]=='pack': pack(sys.argv[2:] or [v for v in T.VOICES if os.path.isdir(f'{W_}/clips/{v}')])
+    elif sys.argv[1]=='parts': parts(sys.argv[2:] or list(KOKORO))
+    else: make(sys.argv[1:])

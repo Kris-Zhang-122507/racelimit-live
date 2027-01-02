@@ -277,14 +277,14 @@ namespace RaceLimit
         static float Num_(string s) { float v = 0, d = 0; foreach (char ch in s ?? "") { if (ch >= '0' && ch <= '9') { if (d > 0) { v += (ch - '0') * d; d *= 0.1f; } else v = v * 10 + (ch - '0'); } else if (ch == '.') d = 0.1f; else if (v > 0) break; } return v; }
 
         // ---- settings ----
-        string[] names; // (what the engineer can call you)
+        int twoDrivers = -1; string[] names; // (whether there's a second driver's voice; what the engineer can call you)
         readonly HudState demo = new HudState { gear = "6", throttle = 0.8f, soc = 0.64f, battPct = "64%", barCls = 1 };
         static readonly string[] Tabs = { "Driving", "Cameras", "Graphics", "Sound", "Radio", "Controls" };
         void Settings(float W, float H)
         {
             Backdrop(W, H, "cockpit", 0.62f); float y = Header(W, H, "Settings", tab < 5), x = X, w = Mathf.Min(760, W * 0.56f), rh = MenuUi.RowH = 46; int c; float tx = X;
             for (int i = 0; i < Tabs.Length; i++) { float tw = MenuUi.OptionWidth(p, Tabs[i]) + 30; if (MenuUi.Option(p, new Rect(tx, y, tw, 38), Tabs[i], tab == i)) { tab = i; bindAction = -1; } tx += tw + 6; } y += 54;
-            if (tab < 5) { p.Fill(new Rect(X, y, w, (tab == 0 ? 8 : tab == 1 ? 4 : tab == 2 ? 10 : tab == 3 ? 3 : 9) * rh), MenuUi.Panel, 0); }
+            if (tab < 5) { p.Fill(new Rect(X, y, w, (tab == 0 ? 8 : tab == 1 ? 4 : tab == 2 ? 10 : tab == 3 ? 3 : twoDrivers == 1 ? 9 : 8) * rh), MenuUi.Panel, 0); }
             float ny = y;
             if (tab == 0)
             {
@@ -362,7 +362,8 @@ namespace RaceLimit
                 c = MenuUi.Row(p, x, y, w, "Your driver talks", RaceSettings.LanguageNames, RaceSettings.RadioLanguage); if (c >= 0) RaceSettings.RadioLanguage = c; y += rh;
                 Note(x, ref y, w, RaceSettings.RadioLanguage == 0 ? "Polite, even when it's going wrong." : RaceSettings.RadioLanguage == 1 ? "Angry and sarcastic, but nothing you can't say on television." : "Like the real ones on a bad day. The worst words are beeped out.");
                 c = MenuUi.Row(p, x, y, w, "Hear your driver", new[] { "Words only", "Voice" }, RaceSettings.DriverVoice ? 1 : 0); if (c >= 0) RaceSettings.DriverVoice = c == 1; y += rh;
-                c = MenuUi.Row(p, x, y, w, "Your driver's voice", new[] { "Man", "Woman" }, RaceSettings.DriverVoiceKind); if (c >= 0) RaceSettings.DriverVoiceKind = c; y += rh;
+                if (twoDrivers < 0) twoDrivers = Resources.Load<TextAsset>("RL_Radio/driverb_list") != null ? 1 : 0;
+                if (twoDrivers == 1) { c = MenuUi.Row(p, x, y, w, "Your driver's voice", new[] { "Man", "Woman" }, RaceSettings.DriverVoiceKind); if (c >= 0) RaceSettings.DriverVoiceKind = c; y += rh; }
                 c = MenuUi.Row(p, x, y, w, "Talk with a microphone", OffOn, RaceSettings.RadioMic ? 1 : 0); if (c >= 0) RaceSettings.RadioMic = c == 1; y += rh;
                 Note(x, ref y, w, RLMic.Possible ? "Say it instead of pressing it: " + RLMic.Count + " set phrases, such as \"box this lap\", \"gap behind\" or \"leave me alone\". Windows listens on your own computer; nothing is sent anywhere." : "Only on Windows.");
                 int vv = MenuUi.Level(p, x, y, w, "Loudness", RaceSettings.RadioVolume); if (vv != RaceSettings.RadioVolume) RaceSettings.RadioVolume = vv; y += rh;

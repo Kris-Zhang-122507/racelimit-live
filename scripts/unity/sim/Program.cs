@@ -68,6 +68,8 @@ public static class Program
                 lap(0.5f, "formation"); lap(1f, "lap 1"); lap(1f, "lap 2"); lap(1f, "lap 3"); lap(1f, "lap 4"); lap(1f, "lap 5"); lap(0.45f, "safety car"); lap(0.45f, "safety car"); lap(0.45f, "weaving"); lap(1f, "racing again"); car.FitTyres(ty); lap(1f, "fresh set"); car.water = 0.3f; lap(0.9f, "rain on slicks");
                 car.water = 0;
             }
+            // lock-ups and spins: how flat they get, what's left of the grip, how much it shakes
+            foreach (int mode in new[] { 1, 2 }) foreach (float from in new[] { 300f, 200f, 120f }) { Make(); car.tyres.mode = mode; car.FitTyres(1); car.tyres.New(95f); car.abs = false; car.lockUps = true; rb.linearVelocity = new Vector3(0, 0, from / 3.6f); car.gear = 7; Step(0.2f); inp.analog = true; inp.brake = 1; float lk = 0; Step(4f, (t) => { if (car.lockFront) lk += Time.fixedDeltaTime; return Kmh < 60; }); inp.brake = 0; var q = car.tyres; float f = q.WorstFlat, hot = Math.Max(q.skin[0], q.skin[1]); inp.throttle = 1; float sh = 0, yv = 0; Step(6f, (t) => { sh = Math.Max(sh, car.shake); yv = Math.Max(yv, Math.Abs(rb.linearVelocity.y)); return false; }); Console.WriteLine("LOCK {0}, braking from {1:0}: locked {2:0.0} s, flat {3:0.00}, skin {4:0} °C, grip {5:0.000}; then shaking {6:0.00}, bouncing {7:0.00} m/s", TyreSet.Names[mode], from, lk, f, hot, q.Grip(0, 1), sh, yv); }
             return;
         }
         // 1. settle at rest

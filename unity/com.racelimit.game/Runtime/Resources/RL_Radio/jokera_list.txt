@@ -1,0 +1,365 @@
+0.100 1.138 calm|A long way.
+1.378 0.885 calm|Ada.
+2.403 0.894 calm|Adam.
+3.438 0.933 calm|Aiden.
+4.511 0.970 calm|Alain.
+5.621 0.951 calm|Alex.
+6.712 0.908 calm|Alice.
+7.760 2.561 joke|All four wheels still on. I'm impressed.
+10.461 1.035 calm|Amelia.
+11.636 3.104 happy|And we're back! Go, go, go!
+14.880 0.848 calm|Anna.
+15.868 2.336 joke|Are you collecting bits of other cars?
+18.343 2.011 joke|Are you two going to the shops together?
+20.494 1.050 calm|Astor.
+21.683 0.885 calm|Ava.
+22.708 1.147 calm|Axinov.
+23.995 0.982 calm|Ayrton.
+25.117 2.606 joke|Battery's flat. Did you leave the lights on?
+27.863 0.859 calm|Ben.
+28.862 2.977 urgent|Big car in your mirrors! Make yourself wide!
+31.979 3.946 joke|Bits of your wing are on the internet already. Come and get a new one.
+36.065 2.835 joke|Blue flag. Someone important wants to come past.
+39.040 3.568 urgent|Box, box, box! That's the pits, not a sandwich!
+42.748 0.906 calm|Brandt.
+43.794 2.665 calm|Car right behind. Elbows out.
+46.600 2.622 joke|Careful, you're starting to look professional.
+49.362 1.081 calm|Carlos.
+50.583 0.968 calm|Charles.
+51.692 0.988 calm|Charlie.
+52.819 1.012 calm|Checo.
+53.971 0.913 calm|Chloe.
+55.024 2.204 calm|Copy. Next set will be
+57.368 0.985 calm|Cyon.
+58.493 0.931 calm|Damon.
+59.564 0.891 calm|Dan.
+60.596 0.950 calm|Daniel.
+61.686 0.965 calm|David.
+62.791 1.894 joke|Did you stop for a photo on that one?
+64.825 2.261 joke|Did you stop to say hello to everyone?
+67.226 1.416 joke|Don't fall asleep now.
+68.782 1.150 calm|Eight laps.
+70.072 1.185 calm|Eight seconds.
+71.397 1.159 calm|Eight tenths.
+72.695 1.377 calm|Eleven seconds.
+74.212 0.818 calm|Ella.
+75.170 0.871 calm|Ellie.
+76.181 0.818 calm|Emma.
+77.140 1.083 calm|Esteban.
+78.362 0.939 calm|Ethan.
+79.442 0.877 calm|Eva.
+80.458 3.588 joke|Fancy a pit stop? New shoes, free of charge. Yes or no?
+84.187 2.641 happy|Fastest lap! Somebody check his fuel!
+86.968 0.988 calm|Felix.
+88.096 1.181 calm|Fernando.
+89.416 1.314 calm|Fifteen laps.
+90.870 1.369 calm|Fifteen seconds.
+92.379 1.236 calm|Fifty laps.
+93.755 2.548 joke|Fine, you were right. Please don't tell anyone.
+96.443 0.746 calm|Fine.
+97.329 0.860 calm|Finn.
+98.330 1.182 calm|Five laps.
+99.651 1.202 calm|Five minutes.
+100.994 1.229 calm|Five seconds.
+102.363 1.202 calm|Five tenths.
+103.705 1.194 calm|Forty laps.
+105.039 1.181 calm|Four laps.
+106.360 1.228 calm|Four seconds.
+107.729 1.169 calm|Four tenths.
+109.038 1.054 calm|Franco.
+110.232 1.979 joke|Free place, no work needed.
+112.351 1.111 calm|Full wets.
+113.602 1.052 calm|Gabriel.
+114.794 1.023 calm|Gap ahead.
+115.956 1.377 calm|Gap behind.
+117.473 0.992 calm|George.
+118.605 2.030 happy|Get in! Lovely stuff!
+120.775 1.091 joke|Go and say hi.
+122.005 1.989 joke|Good choice. Kettle's on.
+124.134 4.071 joke|Good news, you've won a penalty. Bad news, it's a penalty.
+128.345 0.977 calm|Grace.
+129.462 2.345 joke|Ha ha! Don't give up the driving.
+131.947 0.947 calm|Halden.
+133.034 2.216 joke|Halfway. I've finished my sandwich.
+135.390 0.859 calm|Hannah.
+136.389 0.983 calm|Hards.
+137.512 0.849 calm|Harry.
+138.501 2.050 joke|Have you tried asking them nicely?
+140.691 2.783 joke|He had paint on his car. Now you have it too.
+143.615 2.823 joke|He has lovely rear lights, but you've seen them now.
+146.578 1.692 joke|He said thank you for the place.
+148.410 2.471 joke|He says his tyres are gone. What a shame.
+151.021 2.559 joke|He'd like to come past. Tell him no, politely.
+153.720 2.359 joke|He's holding up the traffic. Beep your horn.
+156.219 1.488 joke|He's just up the road.
+157.847 2.645 joke|He's shouting at his engineer. I feel so lucky.
+160.632 2.970 joke|He's so close, he can read your fuel gauge.
+163.742 0.909 calm|Henry.
+164.791 4.045 joke|How many engineers does it take to change a wheel? None. We just watch.
+168.976 2.107 joke|How's the grass? Is it nice?
+171.223 0.972 calm|Hugo.
+172.334 3.643 joke|I asked the computer for our best plan. It asked for a different driver.
+176.118 4.825 joke|I checked your mirrors. They work. Just so you know, they're the shiny things on the side.
+181.083 2.060 joke|I didn't see that. Did you see that?
+183.283 3.278 joke|I don't like to say I told you so. But I told you so.
+186.701 4.204 joke|I entered our pit crew in a speed dating show. They were done in two seconds.
+191.045 1.375 joke|I knew you'd miss me.
+192.560 2.961 joke|I told the crew you're very good looking. They're all laughing.
+195.660 2.741 joke|I've had three coffees. I can hear colours.
+198.541 2.067 joke|I've written him a very angry letter.
+200.748 1.088 calm|Idara.
+201.976 1.364 calm|If you say so.
+203.480 2.994 joke|If you see my car keys out there, let me know.
+206.615 3.139 joke|Ignore that. I was holding the screen upside down.
+209.894 1.051 calm|Inters.
+211.085 0.959 calm|Isaac.
+212.184 0.866 calm|Isack.
+213.190 0.919 calm|Isla.
+214.248 2.995 urgent|It's getting splashy! Time for inters! Box?
+217.383 2.549 joke|It's got a few scratches. Adds character.
+220.072 3.464 joke|It's okay. We've got a spare one of everything. Nearly.
+223.675 3.503 joke|It's raining. I've got an umbrella. You haven't.
+227.319 1.059 calm|Itani.
+228.517 0.877 calm|Jack.
+229.534 1.014 calm|Jackie.
+230.688 1.043 calm|Jacob.
+231.871 0.811 calm|Jacques.
+232.822 0.959 calm|James.
+233.921 1.008 calm|Jenson.
+235.069 0.909 calm|Jess.
+236.118 0.872 calm|Joe.
+237.130 0.959 calm|Josh.
+238.229 0.903 calm|Juan.
+239.272 0.876 calm|Kai.
+240.288 0.914 calm|Kaine.
+241.343 0.900 calm|Kate.
+242.383 0.981 calm|Kessler.
+243.503 0.906 calm|Kevin.
+244.550 0.811 calm|Kimi.
+245.501 0.950 calm|Lance.
+246.591 0.968 calm|Lando.
+247.700 2.801 happy|Last lap! Then we can all go home!
+250.641 0.927 calm|Leo.
+251.708 0.956 calm|Lewis.
+252.804 0.926 calm|Liam.
+253.870 0.871 calm|Lily.
+254.880 0.959 calm|Logan.
+255.980 3.100 joke|Lovely spin. Ten out of ten. Now try it forwards.
+259.219 1.034 calm|Lucas.
+260.393 0.972 calm|Lucy.
+261.505 1.007 calm|Marlowe.
+262.652 0.951 calm|Max.
+263.743 0.896 calm|Maya.
+264.779 1.106 calm|Mediums.
+266.025 1.002 calm|Mercer.
+267.168 0.863 calm|Mia.
+268.171 0.981 calm|Michael.
+269.291 0.990 calm|Mika.
+270.422 2.212 joke|My mother is listening to this, you know.
+272.774 2.377 joke|Nice save. I nearly spilled my coffee.
+275.291 1.014 calm|Nico.
+276.445 1.052 calm|Nigel.
+277.637 0.927 calm|Niki.
+278.704 1.243 calm|Nine laps.
+280.087 1.276 calm|Nine seconds.
+281.503 1.246 calm|Nine tenths.
+282.888 2.184 joke|No rain. I've put my shorts on.
+285.212 3.462 joke|No stops. The crew have gone for ice cream.
+288.814 0.888 calm|Noah.
+289.842 0.834 calm|Noted.
+290.815 0.983 calm|Novak.
+291.939 2.119 joke|Now would be a good time to go fast.
+294.198 2.673 joke|Now? Okay! Everybody put your helmets on!
+297.011 2.855 joke|Off you go. That'll be two hundred thousand, please.
+300.006 2.424 joke|Oh, you were awake! Good start, mate.
+302.570 2.379 joke|Okay, we'll put the tyres back in the cupboard.
+305.089 3.533 joke|Okay, your call. But if it goes wrong, I'm telling everyone.
+308.762 2.460 joke|Okay. I'll talk to the coffee machine.
+311.362 0.988 calm|Oliver.
+312.489 1.036 calm|Olivia.
+313.665 0.910 calm|Ollie.
+314.715 0.956 calm|Omran.
+315.811 1.058 calm|One lap.
+317.009 1.101 calm|One minute.
+318.250 1.363 calm|One point eight.
+319.754 1.432 calm|One point five.
+321.325 1.367 calm|One point four.
+322.832 1.314 calm|One point nine.
+324.286 1.345 calm|One point one.
+325.771 1.386 calm|One point seven.
+327.297 1.379 calm|One point six.
+328.815 1.313 calm|One point three.
+330.268 1.333 calm|One point two.
+331.741 1.176 calm|One second.
+333.057 1.109 calm|One tenth.
+334.306 2.041 joke|Only a little bit more of this.
+336.487 2.126 joke|Ooh, cheeky! I liked that.
+338.753 2.171 joke|Ooh, that was quick! Who's driving?
+341.063 1.067 calm|Orbach.
+342.270 1.005 calm|Oscar.
+343.414 1.009 calm|P eight.
+344.563 1.194 calm|P eighteen.
+345.897 1.168 calm|P eleven.
+347.205 1.216 calm|P fifteen.
+348.561 1.065 calm|P five.
+349.766 1.042 calm|P four.
+350.948 1.281 calm|P fourteen.
+352.369 1.042 calm|P nine.
+353.551 1.243 calm|P nineteen.
+354.934 2.556 happy|P one! Somebody take a picture, quick!
+357.631 4.319 happy|P one! You won! I can't believe I'm saying this, but you won!
+362.089 0.993 calm|P one.
+363.222 1.097 calm|P seven.
+364.459 1.332 calm|P seventeen.
+365.931 1.069 calm|P six.
+367.140 1.195 calm|P sixteen.
+368.476 1.026 calm|P ten.
+369.642 1.209 calm|P thirteen.
+370.990 1.068 calm|P three.
+372.198 1.094 calm|P twelve.
+373.432 1.161 calm|P twenty.
+374.733 1.015 calm|P two.
+375.888 0.847 calm|Paul.
+376.875 2.835 joke|Personal best. The stopwatch fell off the wall.
+379.850 0.889 calm|Pierre.
+380.879 3.207 happy|Podium! You get a cup! I hope you like cups!
+384.226 2.152 calm|Rain is coming. We think in
+386.518 3.878 urgent|Red flag! Red flag! Everybody back to the pits!
+390.537 2.913 joke|Remember, the pedal on the right makes it go faster.
+393.590 0.941 calm|Riley.
+394.670 0.991 calm|Rosa.
+395.801 1.017 calm|Roswell.
+396.958 0.918 calm|Ruby.
+398.017 0.917 calm|Ryan.
+399.073 2.624 joke|Safety car's had enough. In this lap.
+401.837 3.620 urgent|Safety car, safety car! Everybody form a nice queue!
+405.597 0.898 calm|Sam.
+406.635 0.890 calm|Sarah.
+407.665 2.654 joke|Say again? You sound like a hair dryer.
+410.460 0.882 calm|Seb.
+411.481 1.223 calm|Seven laps.
+412.844 1.270 calm|Seven seconds.
+414.255 1.261 calm|Seven tenths.
+415.656 1.944 joke|Shall I get a cushion for the next wall?
+417.740 1.139 calm|Six laps.
+419.019 1.230 calm|Six seconds.
+420.389 1.208 calm|Six tenths.
+421.737 1.008 calm|Softs.
+422.885 1.803 joke|Somebody wants your place.
+424.828 1.892 calm|Something from the TV feed.
+426.860 0.970 calm|Sophie.
+427.970 5.576 joke|Sorry, somebody dropped a wheel nut. It was Dave.
+433.686 1.980 joke|Still raining. My notes are wet.
+435.806 1.001 calm|Stirling.
+436.947 2.189 joke|Stop it. You'll make me cry.
+439.276 1.118 calm|Ten laps.
+440.534 1.143 calm|Ten minutes.
+441.817 1.175 calm|Ten seconds.
+443.131 3.103 joke|Testing, testing. Is this thing on?
+446.374 0.948 calm|Texier.
+447.462 2.356 joke|That's a warning. The track's the grey bit.
+449.958 1.483 joke|That's one way to say hello.
+451.581 3.517 joke|That's points! Points mean prizes. Small ones.
+455.238 3.852 joke|The boss just fell off his chair. He's fine. We have it on camera.
+459.231 1.712 calm|The car ahead is
+461.083 1.531 calm|The car behind is
+462.754 1.980 joke|The car says the same about you, mate.
+464.874 2.676 joke|The car's fine. It asked about you, actually.
+467.691 3.904 joke|The good news is, we have a plan. The bad news is, I wrote it.
+471.735 3.372 joke|The pits were on that side. Never mind. Next lap.
+475.247 3.427 joke|The sun's out. Take your rain boots off. Box for slicks.
+478.815 2.297 joke|The tyres say thank you for being gentle.
+481.252 0.936 calm|Theo.
+482.328 3.424 joke|There's a pigeon on the pit wall. He's calling the strategy now.
+485.892 2.285 urgent|There's no rubber left on those! Come in!
+488.317 2.790 joke|They're going to box. They don't know we're listening.
+491.247 1.189 calm|Thirty laps.
+492.576 1.237 calm|Thirty seconds.
+493.953 0.957 calm|Thomas.
+495.050 1.163 calm|Three laps.
+496.353 1.173 calm|Three minutes.
+497.666 1.322 calm|Three point eight.
+499.128 1.400 calm|Three point five.
+500.668 1.334 calm|Three point four.
+502.142 1.385 calm|Three point nine.
+503.667 1.378 calm|Three point one.
+505.185 1.423 calm|Three point seven.
+506.748 1.316 calm|Three point six.
+508.204 1.390 calm|Three point three.
+509.734 1.290 calm|Three point two.
+511.165 1.229 calm|Three seconds.
+512.534 1.192 calm|Three tenths.
+513.865 2.673 joke|Three warnings. One more and you win a penalty.
+516.679 0.928 calm|Tom.
+517.746 0.963 calm|Trevik.
+518.849 1.039 urgent|Turn eight!
+520.028 1.194 urgent|Turn eighteen!
+521.362 1.146 urgent|Turn eleven!
+522.648 1.182 urgent|Turn fifteen!
+523.970 1.129 urgent|Turn five!
+525.240 1.079 urgent|Turn four!
+526.458 1.256 urgent|Turn fourteen!
+527.854 1.069 urgent|Turn nine!
+529.063 1.219 urgent|Turn nineteen!
+530.422 0.976 urgent|Turn one!
+531.538 1.049 urgent|Turn seven!
+532.727 1.270 urgent|Turn seventeen!
+534.137 1.094 urgent|Turn six!
+535.371 1.206 urgent|Turn sixteen!
+536.716 1.043 urgent|Turn ten!
+537.899 1.230 urgent|Turn thirteen!
+539.270 1.068 urgent|Turn three!
+540.478 1.066 urgent|Turn twelve!
+541.683 1.350 urgent|Turn twenty four!
+543.173 1.279 urgent|Turn twenty one!
+544.592 1.355 urgent|Turn twenty three!
+546.087 1.282 urgent|Turn twenty two!
+547.509 1.168 urgent|Turn twenty!
+548.817 1.033 urgent|Turn two!
+549.990 1.215 calm|Twelve laps.
+551.345 1.250 calm|Twelve seconds.
+552.734 1.460 calm|Twenty five laps.
+554.335 1.213 calm|Twenty laps.
+555.687 1.206 calm|Twenty seconds.
+557.033 1.041 calm|Two laps.
+558.214 1.073 calm|Two minutes.
+559.427 1.223 calm|Two point eight.
+560.790 1.318 calm|Two point five.
+562.248 1.285 calm|Two point four.
+563.673 1.249 calm|Two point nine.
+565.062 1.262 calm|Two point one.
+566.464 1.362 calm|Two point seven.
+567.966 1.289 calm|Two point six.
+569.395 1.304 calm|Two point three.
+570.839 1.220 calm|Two point two.
+572.199 1.147 calm|Two seconds.
+573.486 1.118 calm|Two tenths.
+574.744 2.362 joke|Two warnings. They're starting a collection.
+577.246 3.245 joke|Tyres are fine. Round, black, all four of them.
+580.631 3.327 joke|Tyres are freezing. Warm them up before you do anything brave.
+584.098 1.038 calm|Valtteri.
+585.277 1.126 calm|Velasco.
+586.543 4.094 calm|Virtual safety car. It's like the safety car, but invisible.
+590.777 1.046 calm|Voronin.
+591.963 1.043 calm|Voxley.
+593.146 2.776 urgent|We need full wets! Or a boat! Box!
+596.063 1.504 calm|We plan to stop in
+597.707 0.981 calm|We'll give you
+598.828 3.952 joke|We've checked the car. It's still orange. Or whatever colour we are.
+602.920 2.816 calm|Well, that's that. Are you okay, mate?
+605.877 3.094 joke|Well, we took part. And that's what matters. Sort of.
+609.110 3.984 joke|What's the difference between you and a taxi? The taxi stops when I ask it to.
+613.235 3.123 urgent|Whoa! Are you all right? Seriously, are you okay?
+616.497 0.925 calm|William.
+617.562 1.010 urgent|Yellow flag!
+618.712 2.299 urgent|Yellow flag! Somebody's gone gardening!
+621.151 2.917 joke|You could fry an egg on those tyres. Cool them down.
+624.208 2.954 joke|You were so early, you nearly won yesterday's race.
+627.302 3.208 calm|You're faster than him. Honestly. I checked twice.
+630.650 2.053 joke|You're making this look easy. Show off.
+632.843 1.705 joke|You've got a friend behind you.
+634.688 2.823 joke|You've made the tyre square. They work better round.
+637.651 1.151 joke|Your next victim.
+638.943 1.977 joke|Your tyres are older than my car now.
+641.060 0.943 calm|Yuki.
+642.143 0.902 calm|Zoe.
