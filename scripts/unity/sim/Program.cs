@@ -50,6 +50,26 @@ public static class Program
             }
             return;
         }
+        // (TEMP=1: how warm the tyres get, in laps of made-up corners: fast, slow, left, right; then behind the safety car, with and without weaving; a fresh set; rain)
+        if (Environment.GetEnvironmentVariable("TEMP") != null)
+        {
+            foreach (int ty in new[] { 0, 1, 2 })
+            {
+                Make(); car.tyres.mode = 2; car.FitTyres(ty); rb.linearVelocity = new Vector3(0, 0, 50); car.gear = 5; Step(0.3f); inp.analog = true; var L = new[] { 250f, 130f, 90f, 210f, 160f, 110f, 260f, 80f, 190f }; Console.WriteLine(RaceCar.CompoundNames[ty] + ", range " + TyreSet.Low[ty] + " to " + TyreSet.High[ty]);
+                Action<float, string> lap = (push, name) =>
+                {
+                    float t0 = T, hi = 0; int side = 1; foreach (var v in L)
+                    {
+                        float want = v * push; inp.steer = 0; inp.throttle = push > 0.7f ? 1 : 0.35f; inp.brake = 0; Step(push > 0.7f ? 6f : 7f, (t) => { if (push <= 0.7f) inp.throttle = Kmh > want + 30 ? 0 : 0.4f; if (name.Contains("weav")) inp.steer = Mathf.Sin(t * 2.2f) * 0.5f; for (int k = 0; k < 4; k++) hi = Math.Max(hi, car.tyres.skin[k]); return false; });
+                        inp.steer = 0; inp.throttle = 0; inp.brake = push > 0.7f ? 1 : 0.4f; Step(4f, (t) => Kmh < want); inp.brake = 0; side = -side; Step(push > 0.7f ? 2.6f : 3f, (t) => { inp.steer = side * (push > 0.7f ? 0.55f : 0.25f); inp.throttle = Mathf.Clamp((want - Kmh) * 0.15f, 0, 1); inp.brake = Mathf.Clamp((Kmh - want - 6) * 0.1f, 0, 0.6f); return false; });
+                    }
+                    var q = car.tyres; Console.WriteLine("   {0,-16} {1,4:0} s  skin {2:0} {3:0} {4:0} {5:0} (most {12:0})  body {6:0} {7:0} {8:0} {9:0}  grip front {10:0.000} rear {11:0.000}", name, T - t0, q.skin[0], q.skin[1], q.skin[2], q.skin[3], q.body[0], q.body[1], q.body[2], q.body[3], q.Grip(0, ty), q.Grip(2, ty), hi);
+                };
+                lap(0.5f, "formation"); lap(1f, "lap 1"); lap(1f, "lap 2"); lap(1f, "lap 3"); lap(1f, "lap 4"); lap(1f, "lap 5"); lap(0.45f, "safety car"); lap(0.45f, "safety car"); lap(0.45f, "weaving"); lap(1f, "racing again"); car.FitTyres(ty); lap(1f, "fresh set"); car.water = 0.3f; lap(0.9f, "rain on slicks");
+                car.water = 0;
+            }
+            return;
+        }
         // 1. settle at rest
         Make(); Step(3f); Console.WriteLine("REST     " + State());
         // 2. full throttle

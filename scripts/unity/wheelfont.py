@@ -2,7 +2,7 @@
 # uses, as 8-bit coverage: python3 wheelfont.py <Fonts folder> <Runtime/Resources/RL_WheelFont.bytes>
 import sys, struct; from PIL import Image, ImageDraw, ImageFont
 D = "0123456789"; UP = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-SETS = [(300, "NR12345678"), (128, D), (76, UP + D + " "), (60, D + ":.+−% "), (46, UP + D + ".% "), (34, UP + "kmh/ ")]
+SETS = [(300, "NR12345678"), (128, D + "PLBOX+.− "), (76, UP + D + " "), (60, D + ":.+−% "), (46, UP + D + ".%:+−/ "), (34, UP + D + "kmh/ .:+−%")]
 K = 0.75; out = []
 for size, chars in SETS:
     f = ImageFont.truetype(sys.argv[1] + "/BarlowCondensed_700Bold.ttf", round(size * K * 4)); cap = -f.getbbox("H", anchor="ls")[1] / 4

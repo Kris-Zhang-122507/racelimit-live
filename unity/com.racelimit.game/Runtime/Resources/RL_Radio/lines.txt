@@ -1,0 +1,654 @@
+; RaceLimit team radio: everything the engineers and the driver can say. All invented people.
+; "#id" starts a message; each line under it is one way of saying it:
+;   who.mood  text        who: c calm, f friendly, s strict, j joker, * any of them; d the driver
+; who can carry + or - : only when the engineer is pleased with you (+) or fed up with you (-)
+; the driver's lines carry the setting they need: d0 always, d1 from "angry, no swearing", d2 only with beeped swearing (the word in [] is beeped)
+; {gap} {pos} {laps} {min} {turn} {who} {tyre} are said as pieces of their own, so they stand in a sentence of their own
+#radio_check
+c.calm Radio check.
+f.calm Hello, can you hear me okay?
+s.calm Radio check. Answer, please.
+j.joke Testing, testing. Is this thing on?
+#grid_word
+c.calm Clean start. Nothing silly in turn one.
+f.calm You've got this. Enjoy it out there.
+s.calm Stay in your grid slot. Watch the lights, not the crowd.
+j.joke Remember, the pedal on the right makes it go faster.
+#start_gain
+c.calm Good start. Well done.
+f.happy What a start! Lovely stuff!
+s.calm Good. That's how you do a start.
+j.joke Oh, you were awake! Good start, mate.
+#start_lost
+c.calm We lost a few there. Plenty of time.
+f.calm Don't worry about the start. We'll get them back.
+s.calm Poor start. Let's fix it.
+j.joke Did you stop to say hello to everyone?
+#start_same
+c.calm Okay, clean first lap. Settle in.
+f.calm Nice and clean. Good job.
+s.calm Good. No mistakes. Keep it that way.
+j.joke All four wheels still on. I'm impressed.
+#gap_ahead
+c.calm Gap ahead. {gap}
+c.calm Car ahead. {gap}
+f.calm Gap to the car in front. {gap}
+f.calm You're catching him. {gap}
+s.calm Gap ahead. {gap}
+s.calm Car in front. {gap} Close it up.
+j.calm Gap ahead. {gap}
+j.joke He's just up the road. {gap} Go and say hi.
+c.calm To the car ahead. {gap}
+f.calm Here's your target. {gap}
+s.calm Target is ahead. {gap}
+j.joke Your next victim. {gap}
+#gap_behind
+c.calm Gap behind. {gap}
+c.calm Car behind. {gap}
+f.calm Gap behind is fine. {gap}
+f.calm Just so you know, behind. {gap}
+s.calm Gap behind. {gap}
+s.calm Check your mirrors. Behind, {gap}
+j.calm Gap behind. {gap}
+j.joke You've got a friend behind you. {gap}
+c.calm You have a gap behind. {gap}
+f.calm A little breathing space. {gap}
+s.calm Behind you. {gap} Don't relax.
+j.joke Somebody wants your place. {gap}
+#who_ahead
+*.calm The car ahead is {who}
+#who_behind
+*.calm The car behind is {who}
+#attack
+c.calm You're in range. Use the boost.
+f.calm You can have him here! Use your boost!
+s.angry Come on! You're faster than him. Get past!
+j.joke He's holding up the traffic. Beep your horn.
+c.calm He's within a second. Pressure him.
+c.calm You have more pace than him. Be patient.
+f.calm He's struggling. Your chance is coming.
+f.calm Right on his tail! Have a look down the inside.
+s.calm You've been behind him long enough. Pass him.
+s.calm Stop following him and overtake him.
+j.joke Are you two going to the shops together?
+j.joke He has lovely rear lights, but you've seen them now.
+j.calm You're faster than him. Honestly. I checked twice.
+#defend
+c.urgent Car right behind. Defend the inside.
+f.urgent He's very close now. Cover the inside!
+s.urgent He's right there! Don't give him the inside!
+j.urgent Big car in your mirrors! Make yourself wide!
+c.calm He's within a second behind. Clean exits, please.
+c.calm Pressure from behind. Hit your marks.
+f.calm He's close, but you're doing fine. Stay calm.
+f.calm Don't look at him. Look at the next corner.
+s.calm He's behind you. Keep him there.
+s.calm No gifts. Cover the inside.
+j.joke He's so close, he can read your fuel gauge.
+j.joke He'd like to come past. Tell him no, politely.
+j.calm Car right behind. Elbows out.
+#pos_up
+c.calm Good move. That's {pos}
+f.happy Oh, lovely move! That's {pos}
+s.calm Good. That's the place. {pos} Now go and get the next one.
+j.joke Ooh, cheeky! I liked that. {pos}
+c.calm Nicely done. {pos}
+c.calm That's the move. {pos}
+f.happy Yes! Great pass! {pos}
+s.calm Correct. {pos}
+s.calm Clean pass. {pos}
+j.joke That's one way to say hello. {pos}
+j.happy Get in! Lovely stuff! {pos}
+#pos_lost
+c.calm We've lost a place. {pos}
+f.calm Never mind, you can get him back. {pos}
+s.angry You left the door wide open! {pos}
+j.joke He said thank you for the place. {pos}
+c.calm Okay, he's through. {pos}
+f.calm He got that one. Stay with him. {pos}
+s.calm Not good enough. Get it back. {pos}
+j.joke I didn't see that. Did you see that? {pos}
+#lead
+c.calm You are leading the race.
+f.happy You're in the lead! P one! Keep going!
+s.calm You lead the race. Don't throw it away.
+j.happy P one! Somebody take a picture, quick!
+#laps_left
+c.calm Laps to go. {laps}
+f.calm You're doing great. Still to go, {laps}
+s.calm Stay focused. Laps left. {laps}
+j.joke Only a little bit more of this. {laps}
+c.calm You have left {laps}
+f.calm Nearly there. {laps}
+s.calm Head down. {laps}
+j.joke Don't fall asleep now. {laps}
+#half
+c.calm That's half distance.
+f.calm Halfway there. You're doing really well.
+s.calm Half distance. Don't switch off now.
+j.joke Halfway. I've finished my sandwich.
+#last_lap
+c.calm Last lap. Last lap.
+f.happy Last lap! Bring it home!
+s.urgent Last lap! Everything you've got!
+j.happy Last lap! Then we can all go home!
+#pit_ask
+c.calm We'd like to box this lap. Yes or no?
+f.calm I think we should box this lap. Are you happy with that?
+s.calm We need to box this lap. Confirm.
+j.joke Fancy a pit stop? New shoes, free of charge. Yes or no?
+#box
+c.urgent Box, box. Box this lap.
+f.urgent Box, box, box! Come on in!
+s.urgent Box, box! Box now! Do not miss it!
+j.urgent Box, box, box! That's the pits, not a sandwich!
+#pit_tyre
+*.calm We'll give you {tyre}
+#pit_in
+c.calm Copy. Mind the limiter. We're ready for you.
+f.calm Lovely. The crew are ready for you.
+s.calm Good. Watch your speed in the lane. Eighty, not eighty one.
+j.joke Good choice. Kettle's on.
+#pit_later
+c.calm Understood. We'll go longer. Look after the tyres.
+f.calm Okay, no problem. We'll make that work.
+s.calm Fine. But those tyres have to last. Look after them.
+j.joke Okay, we'll put the tyres back in the cupboard.
+#pit_argue
+c.calm Okay, it's your call. But the numbers say box.
+f.calm Hmm. I really think we should stop. But I trust you.
+s.angry That's the wrong call! The tyres won't last! But have it your way.
+j.joke Okay, your call. But if it goes wrong, I'm telling everyone.
+#pit_missed
+c.calm You missed the pit entry. We'll try again next lap.
+f.calm Oh, you drove past it! Okay. Next lap, please.
+s.angry I said box! What are you doing? Next lap, no excuses!
+j.joke The pits were on that side. Never mind. Next lap.
+#told_you
+c.calm Those tyres are finished. I did say.
+f.calm The tyres are struggling now. Let's stop, please.
+s.angry I told you the tyres wouldn't last! Box!
+j.joke I don't like to say I told you so. But I told you so.
+#you_were_right
+c.calm Good call staying out. You were right.
+f.happy You were right, and I was wrong! Brilliant call!
+s.calm Okay. You were right about that one. Don't get used to it.
+j.joke Fine, you were right. Please don't tell anyone.
+#pit_out
+c.calm Good stop. New tyres, take it easy for a corner or two.
+f.calm Lovely stop, everyone! Off you go!
+s.calm Good stop. Now push. No more mistakes.
+j.joke Off you go. That'll be two hundred thousand, please.
+#pit_slow
+c.calm Slow stop. Sorry about that.
+f.calm Sorry, that was a slow one. Our fault.
+s.calm Slow stop. I'll be talking to them about that.
+j.joke Sorry, somebody dropped a wheel nut. It was Dave.
+#pit_plan
+*.calm We plan to stop in {laps}
+#pit_none
+c.calm No stop planned. These tyres go to the end.
+f.calm We don't need to stop again. You're good to the end.
+s.calm No more stops. Make them last.
+j.joke No stops. The crew have gone for ice cream.
+#pit_ok_now
+c.calm Copy. Box this lap. We'll be ready.
+f.calm Okay! Box this lap, we'll be ready!
+s.calm Understood. Box this lap. Don't miss it.
+j.joke Now? Okay! Everybody put your helmets on!
+#tyre_change
+*.calm Copy. Next set will be {tyre}
+#tyres_worn
+c.calm Tyres are getting old. Be smooth with them.
+f.calm Your tyres are getting tired. Be gentle.
+s.calm You're killing the tyres. Smoother hands.
+j.joke Your tyres are older than my car now.
+#tyres_gone
+c.urgent The tyres are finished. We need to box.
+f.urgent Those tyres are done! Come in, please!
+s.urgent Your tyres are gone! Box! Box now!
+j.urgent There's no rubber left on those! Come in!
+#tyres_fine
+c.calm Tyres look good.
+f.calm Your tyres look great. Keep doing that.
+s.calm Tyres are fine. No excuses.
+j.joke Tyres are fine. Round, black, all four of them.
+c.calm No worries on the tyres.
+f.calm Tyre temperatures look lovely.
+s.calm The tyres can take more. Push.
+j.joke The tyres say thank you for being gentle.
+#tyres_cold
+c.calm Tyres are cold. Build it up.
+f.calm Your tyres are still cold, so be careful.
+s.calm Tyres are cold. Weave, and brake hard on the straights.
+j.joke Tyres are freezing. Warm them up before you do anything brave.
+#tyres_hot
+c.calm Tyres are too hot. Lift a little.
+f.calm Tyres are overheating. Give them a little rest.
+s.calm You're cooking the tyres. Back off, two corners.
+j.joke You could fry an egg on those tyres. Cool them down.
+#flat_spot
+c.calm We can see a flat spot. It will shake a bit.
+f.calm You've got a little flat spot there. Careful on the brakes.
+s.angry Big lock up! You've flat spotted the tyre! Brake earlier!
+j.joke You've made the tyre square. They work better round.
+#rain_soon
+*.calm Rain is coming. We think in {min}
+#rain_now
+c.calm Rain starting now. Careful.
+f.urgent It's starting to rain! Take care!
+s.urgent It's raining! Brake earlier, and stay off the white lines!
+j.joke It's raining. I've got an umbrella. You haven't.
+#to_inters
+c.urgent Box for inters. Track is wet enough.
+f.urgent We think it's time for inters! Box this lap?
+s.urgent It's inters now! Box this lap!
+j.urgent It's getting splashy! Time for inters! Box?
+#to_wets
+c.urgent Heavy rain. Box for full wets.
+f.urgent It's really heavy now! Come in for full wets!
+s.urgent Too much water! Box for full wets, now!
+j.urgent We need full wets! Or a boat! Box!
+#to_slicks
+c.calm Track is drying. Box for slicks.
+f.calm It's drying up nicely. Let's get you on slicks.
+s.calm Track is dry enough. Box for slicks this lap.
+j.joke The sun's out. Take your rain boots off. Box for slicks.
+#wx_dry
+c.calm No rain on the radar.
+f.calm No rain coming. Lovely day for it.
+s.calm It's dry. Concentrate on driving.
+j.joke No rain. I've put my shorts on.
+#wx_wet
+c.calm The rain stays for now.
+f.calm It's going to stay wet for a while.
+s.calm Still wet. Keep it off the white lines.
+j.joke Still raining. My notes are wet.
+#sc
+c.calm Safety car. Safety car. Slow down, no overtaking.
+f.urgent Safety car's out! Slow down and close up!
+s.urgent Safety car! Slow down! No overtaking!
+j.urgent Safety car, safety car! Everybody form a nice queue!
+#vsc
+c.calm Virtual safety car. Keep your delta positive.
+f.calm Virtual safety car. Slow down, stay on the delta.
+s.urgent Virtual safety car! Slow down, now! Watch the delta!
+j.calm Virtual safety car. It's like the safety car, but invisible.
+#sc_in
+c.calm Safety car in this lap. Get ready.
+f.calm Safety car's coming in. Warm those tyres.
+s.calm Safety car in this lap. Warm the tyres. No overtaking before the line.
+j.joke Safety car's had enough. In this lap.
+#green
+c.calm Green flag. Go.
+f.happy Green, green, green! Go, go, go!
+s.urgent Green! Go! Push now!
+j.happy And we're back! Go, go, go!
+#red
+c.urgent Red flag. Red flag. Slow down, come to the pit lane.
+f.urgent Red flag! Red flag! Slow down, and come to the pit lane!
+s.urgent Red flag! Slow down! Pit lane! No overtaking!
+j.urgent Red flag! Red flag! Everybody back to the pits!
+#yellow
+c.urgent Yellow flag ahead. Careful.
+f.urgent Yellow flag! Take care, there's a car off!
+s.urgent Yellow flag! Lift! No overtaking!
+j.urgent Yellow flag! Somebody's gone gardening!
+#yellow_at
+*.urgent Yellow flag! {turn}
+#blue
+c.calm Blue flag. Let him through.
+f.calm Blue flag. Just let him by, nice and safe.
+s.calm Blue flag! Move over!
+j.joke Blue flag. Someone important wants to come past.
+#limits1
+c.calm Track limits. That's one warning.
+f.calm Careful, that's a track limits warning.
+s.calm Track limits! Stay inside the white lines.
+j.joke That's a warning. The track's the grey bit.
+#limits2
+c.calm Second track limits warning. Keep it tidy.
+f.calm That's two warnings now. A bit tighter, please.
+s.angry That's two warnings! Stay on the track!
+j.joke Two warnings. They're starting a collection.
+#limits3
+c.calm Three warnings. The next one is a penalty.
+f.calm That's three now. The next one costs us time, so please be careful.
+s.angry That's three warnings for track limits! One more, and it's a penalty. Keep it clean!
+j.joke Three warnings. One more and you win a penalty.
+#penalty
+c.calm We have a penalty. Five seconds.
+f.calm They've given us a penalty. Don't worry, we'll make it back.
+s.angry We have a penalty! That was not necessary!
+j.joke Good news, you've won a penalty. Bad news, it's a penalty.
+#jump_start
+c.calm That was a jump start. We'll get a penalty.
+f.calm Oh no, that was too early. It's a jump start.
+s.angry You jumped the start! Watch the lights!
+j.joke You were so early, you nearly won yesterday's race.
+#contact
+c.calm Contact. Checking the car.
+f.urgent Ouch! Are you okay? We're checking the car.
+s.angry What was that? Leave him some room!
+j.joke He had paint on his car. Now you have it too.
+#contact_again
+c.calm That's contact again. Please be careful.
+f.calm That's a few hits now. Be careful, please.
+s.angry Again? Stop hitting people! This is not bumper cars!
+j.joke Are you collecting bits of other cars?
+#crash
+c.urgent Big hit. Are you okay?
+f.urgent Oh no! Are you okay? Talk to me!
+s.urgent That was big. Are you okay?
+j.urgent Whoa! Are you all right? Seriously, are you okay?
+#wing_bad
+c.calm Front wing is damaged. Box for a new one when you can.
+f.calm Your front wing's broken. Come in and we'll fix it.
+s.calm Front wing is broken. Box for a new one.
+j.joke Bits of your wing are on the internet already. Come and get a new one.
+#wing_ok
+c.calm Front wing looks fine. No damage that we can see.
+f.calm We've checked the wing, and it looks fine.
+s.calm The car is fine. Keep pushing.
+j.joke We've checked the car. It's still orange. Or whatever colour we are.
+#car_ok
+c.calm All good on the car. No problems.
+f.calm Everything looks good from here.
+s.calm There is nothing wrong with the car.
+j.joke The car's fine. It asked about you, actually.
+#car_hurt
+c.calm There is some damage. We lose a few tenths.
+f.calm There's a bit of damage, but you can keep going.
+s.calm The car is damaged. That's what happens when you hit things.
+j.joke It's got a few scratches. Adds character.
+#spin
+c.calm Okay. Take a breath. Carry on.
+f.calm It's okay. It happens. Get going again.
+s.angry What are you doing? Get it turned round!
+j.joke Lovely spin. Ten out of ten. Now try it forwards.
+#off
+c.calm Careful there. Keep it on the road.
+f.calm Steady. Just breathe.
+s.angry Concentrate! Keep it on the track!
+j.joke How's the grass? Is it nice?
+#mistakes
+c.calm You're making small mistakes. Slow down to go faster.
+f.calm You're trying a bit too hard. Relax your hands.
+s.angry That's too many mistakes! Wake up, and do your job!
+j.joke Shall I get a cushion for the next wall?
+#nice_save
+c.calm Nice save.
+f.happy Oh, what a save! Brilliant!
+s.calm Good save. Don't need it again.
+j.joke Nice save. I nearly spilled my coffee.
+#fast_lap
+c.calm Good lap. That's your best so far.
+f.happy That's your best lap! Lovely!
+s.calm Good lap. Now do it again.
+j.joke Ooh, that was quick! Who's driving?
+c.calm Personal best. Keep that rhythm.
+f.happy Another personal best! You're flying!
+s.calm Better. More of that.
+j.joke Personal best. The stopwatch fell off the wall.
+#fastest
+c.calm That is the fastest lap of the race.
+f.happy Fastest lap of the race! Amazing!
+s.calm Fastest lap. That's what I want to see.
+j.happy Fastest lap! Somebody check his fuel!
+#slow_lap
+c.calm We need a bit more pace.
+f.calm You've lost a little time there. Is everything okay?
+s.angry That lap was too slow! Come on, push!
+j.joke Did you stop for a photo on that one?
+#push
+c.calm Okay, push now.
+f.calm You can push now. Go for it.
+s.angry Push! Push now! Come on!
+j.joke Now would be a good time to go fast.
+#praise
+c.calm Good pace. Keep it there.
+f.calm You're driving really well today.
+s.calm This is good. Keep this level.
+j.joke You're making this look easy. Show off.
+c.calm Very consistent. Good work.
+f.happy This is brilliant driving! Keep it up!
+s.calm I have no complaints. Enjoy it.
+j.joke Careful, you're starting to look professional.
+#battery
+c.calm Battery is low. Save some for the straight.
+f.calm Battery's a bit low. Lift early and charge it.
+s.calm Battery is empty. Manage it better.
+j.joke Battery's flat. Did you leave the lights on?
+#win
+c.happy That's P one. You've won the race. Very well done.
+f.happy That's it! P one! P one! What a drive! You did it!
+s.happy P one! That is how you win a race! Excellent job!
+j.happy P one! You won! I can't believe I'm saying this, but you won!
+#podium
+c.happy That's a podium. Really good job.
+f.happy It's a podium! Well done! I'm so proud of you!
+s.calm Podium. Good job. Next time we win it.
+j.happy Podium! You get a cup! I hope you like cups!
+#points
+c.calm That's points. Good job today.
+f.calm Good points there! Well done, everyone!
+s.calm Points. Acceptable. We can do better.
+j.joke That's points! Points mean prizes. Small ones.
+#bad_finish
+c.calm That's the flag. Not our day. We'll look at it.
+f.calm Hard luck. That's not where you deserved to be.
+s.calm That's the flag. We have a lot to talk about.
+j.joke Well, we took part. And that's what matters. Sort of.
+#retire
+c.calm Okay. Switch it off. Sorry about that.
+f.calm Oh, I'm so sorry. Are you okay? Switch it off.
+s.calm That's it. Race over. Switch it off.
+j.calm Well, that's that. Are you okay, mate?
+#heard
+*.calm Something from the TV feed. {who}
+#heard_tyres
+c.calm He says his tyres are finished.
+f.calm He's telling his team the tyres are gone!
+s.calm He says his tyres are gone. Use that.
+j.joke He says his tyres are gone. What a shame.
+#heard_angry
+c.calm He is not happy with his team.
+f.calm He's having an argument with his engineer.
+s.calm He's shouting at his engineer. Don't get ideas.
+j.joke He's shouting at his engineer. I feel so lucky.
+#heard_pit
+c.calm They're telling him to box soon.
+f.calm It sounds like they're going to stop soon.
+s.calm They're going to box. Be ready.
+j.joke They're going to box. They don't know we're listening.
+#wrong
+c.calm Sorry, my mistake. Ignore that last one.
+f.calm Oh, sorry! That was wrong. Forget I said that.
+s.calm Correction. Ignore my last message.
+j.joke Ignore that. I was holding the screen upside down.
+#chat
+c.calm Not much to say. That's a good thing.
+c.calm All quiet here. Keep going.
+f.calm My mum's watching today. She says hello.
+f.calm How are you feeling? Have a drink if you need one.
+s.calm Less talking, more driving.
+s.calm I'll laugh when we've won.
+j.joke The boss just fell off his chair. He's fine. We have it on camera.
+j.joke I told the crew you're very good looking. They're all laughing.
+c.calm Remember to drink.
+c.calm Everything is under control.
+f.calm The crew just had cake. I've saved you a slice.
+f.calm I can see you on the big screen. You look great.
+s.calm Eyes up. Look further ahead.
+s.calm Relax your shoulders. Then go faster.
+j.joke There's a pigeon on the pit wall. He's calling the strategy now.
+j.joke If you see my car keys out there, let me know.
+j.joke I've had three coffees. I can hear colours.
+#joke
+c.calm Why did the tyre retire? It was worn out. Okay, carry on.
+c.calm I know one joke. It's our pit strategy.
+f.joke What do you call a slow racing car? Ours, last year!
+f.joke Why don't race cars tell secrets? Because the walls are always close!
+s.calm A joke? Your last lap was a joke. Keep pushing.
+s.calm I don't do jokes. Turn one. Go.
+j.joke I checked your mirrors. They work. Just so you know, they're the shiny things on the side.
+j.joke What's the difference between you and a taxi? The taxi stops when I ask it to.
+j.joke I asked the computer for our best plan. It asked for a different driver.
+c.calm What do you call a driver with no mirrors? Brave.
+f.joke My dad says the car would be faster with flames on the side. I'm starting to agree.
+s.joke What's funny? The last driver who ignored me. He sells ice cream now.
+j.joke The good news is, we have a plan. The bad news is, I wrote it.
+j.joke I entered our pit crew in a speed dating show. They were done in two seconds.
+j.joke How many engineers does it take to change a wheel? None. We just watch.
+#joke_reply
+c.calm Very good.
+f.joke Ha ha! Oh, that's terrible!
+s.calm Was that a joke? Okay. Eyes forward.
+j.joke Ha ha! Don't give up the driving.
+#quiet
+c.calm Copy. Only if it's important.
+f.calm Okay, I'll leave you to it. Shout if you need me.
+s.calm Fine. But if I talk, you listen.
+j.joke Okay. I'll talk to the coffee machine.
+#talk
+c.calm Copy. I'm back.
+f.calm Lovely, I missed you!
+s.calm Good. Then listen.
+j.joke I knew you'd miss me.
+#re_car
+c.calm Understood. We'll look at the balance.
+f.calm Okay, we hear you. Try moving the brake bias.
+s.calm The other car is the same. Drive round it.
+j.joke The car says the same about you, mate.
+#re_tyres
+c.calm Copy on the tyres. Be smooth on the exits.
+f.calm I know, they're difficult. You're doing well with them.
+s.calm Everyone has the same tyres. Manage them.
+j.joke Have you tried asking them nicely?
+#re_driver
+c.calm We saw it. Race control are looking at it. Head down.
+f.calm I saw that! That wasn't fair. We're talking to race control.
+s.calm Forget him. Get him back on the track.
+j.joke I've written him a very angry letter.
+#re_thanks
+c.calm Thank you. Good work.
+f.happy Aw, thank you! The whole team loves that!
+s.calm Good. Now finish the job.
+j.joke Stop it. You'll make me cry.
+#re_sorry
+c.calm No problem. Forget it, next corner.
+f.calm Don't be sorry. We all make mistakes.
+s.calm Don't be sorry. Be better.
+j.joke It's okay. We've got a spare one of everything. Nearly.
+#re_rude
+c.calm Okay. Head down, please.
+f.calm Hey, we're on your side here.
+s.angry Watch your language, and watch the road!
+j.joke My mother is listening to this, you know.
+#no_idea
+c.calm Say again, please?
+f.calm Sorry, I missed that. Say again?
+s.calm Say again. Clearly.
+j.joke Say again? You sound like a hair dryer.
+#mood_bad
+*.calm Fine.
+*.calm If you say so.
+*.calm Noted.
+#d_loud
+d0.calm Loud and clear.
+d0.joke I can hear you. Sadly.
+#d_copy
+d0.calm Copy.
+d0.calm Okay, understood.
+d0.calm Yes, copy that.
+#d_yes
+d0.calm Yes. Box this lap.
+d0.calm Okay, coming in.
+#d_no
+d0.calm No. I want to stay out.
+d0.calm Not yet. Give me more laps.
+d1.angry No, no, no! The tyres are fine! I'm staying out!
+d2.angry No [flipping] way! I'm staying out!
+#d_gaps
+d0.calm Where is everyone?
+d0.calm What are the gaps?
+#d_plan
+d0.calm What's the plan for the stop?
+d0.calm When are we stopping?
+#d_box
+d0.calm I want to box. Box this lap.
+d1.angry I need tyres! I'm coming in!
+#d_wx
+d0.calm What's the weather doing?
+d0.calm Is that rain?
+#d_check
+d0.calm Can you check the car?
+d0.calm Is my front wing okay?
+#d_tyreq
+d0.calm How are the tyres?
+#d_tyre
+d0.calm Next stop, I want {tyre}
+#d_quiet
+d0.calm Please, stop talking to me.
+d1.angry Leave me alone! I know what I'm doing!
+d1.angry Stop talking to me in the corners!
+d2.angry Just let me [flipping] drive!
+#d_talk
+d0.calm Okay, you can talk to me again.
+d0.joke It's too quiet. Tell me something.
+#d_bad_car
+d0.calm The car doesn't want to turn.
+d0.calm I have no grip at all.
+d1.angry This engine has no power! No power! My mum's car is faster!
+d1.joke The car is undriveable. I love it.
+d1.joke There's something loose between my legs. Apart from the obvious.
+d2.angry This car is [flipping] terrible!
+d0.joke The car is doing what it wants. I'm only a passenger.
+d1.angry It's like driving on ice! In a shopping trolley!
+#d_bad_tyres
+d0.calm These tyres are gone.
+d1.angry The tyres are dead! Dead! What are these made of?
+d1.joke I think you gave me four wooden ones.
+d2.angry These tyres are absolute [rubbish]!
+#d_bad_driver
+d0.calm He pushed me off the track.
+d1.angry He just pushed me off! Is he blind?
+d1.angry Blue flags! Blue flags! Where are the blue flags?
+d1.joke Who gave him a licence? His grandmother?
+d1.angry All the time he has to leave a space! All the time!
+d2.angry What the [heck] is he doing?
+d2.angry That [flipping] idiot!
+#d_joke
+d0.joke Is there a drink? I have no drink.
+d0.joke Can somebody bring me a pillow? This is boring.
+d0.joke There's water on my seat. Is it the rain?
+d0.joke Pizza, pizza, pizza!
+d0.joke What time is lunch?
+d1.joke Copy. Lovely weather. Shame about the car.
+d1.joke Yes, dad.
+d0.joke I think I saw a duck on the track. Is he racing?
+d0.joke Are we there yet?
+d1.joke Tell the cameraman to get my good side.
+#d_sorry
+d0.calm Sorry, guys. My mistake.
+d0.calm I am stupid. I am so stupid.
+#d_thanks
+d0.happy Thank you, everyone! Great job!
+d0.calm Good job, guys. Lovely stop.
+#d_win
+d0.happy Yes! Get in there! Thank you, everyone! That was unreal!
+d1.happy Woo hoo! To everyone who said I couldn't do it, hello!
+d2.happy Yes! [Flipping] yes! We did it!
+#d_lost
+d0.calm Sorry, guys. I gave it everything.
+d1.angry What a joke of a race!
+#d_ok
+d0.calm I'm okay. I'm okay.
+d0.calm Yes, I'm fine. Sorry about the car.
+#d_told
+d0.joke I told you so.
+#pos_gain
+c.calm You are now {pos}
+f.calm You've gained a place there. {pos}
+s.calm Position is now {pos}
+j.joke Free place, no work needed. {pos}

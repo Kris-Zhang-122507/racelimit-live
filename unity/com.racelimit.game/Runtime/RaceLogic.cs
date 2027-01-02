@@ -669,6 +669,8 @@ namespace RaceLimit
             }
             return best;
         }
+        // a yellow flag up ahead, within `far` metres: and where what it's for is
+        public bool YellowAhead(float s, float far, out float at) { at = 0; float best = far; bool any = false; foreach (var inc in incidents) { float d = Wrapped(inc.s - s); if (d > 0 && d < best) { best = d; at = inc.s; any = true; } } return any; }
         public int SectorOf(float s) { return Mathf.Clamp((int)(Pos(s) / L * sectors), 0, sectors - 1); }
         void ClearIncidents(float now)
         {
@@ -1099,7 +1101,7 @@ namespace RaceLimit
 
         // ======================================================================================== what's shown
         void ShowFlag(Flag f, float secs, float now) { shortFlag = f; flagUntil = tNow + secs; }
-        float tNow;
+        float tNow; public float Now { get { return tNow; } }
         public Flag FlagFor(Car c, float now)
         {
             if (phase == Phase.Formation) return restarting ? Flag.StandingStart : Flag.Formation;

@@ -87,6 +87,7 @@ namespace UnityEngine
         public Vector3 position { get { return transform.position; } set { transform.position = value; } } public Quaternion rotation { get { return transform.rotation; } set { transform.rotation = value; } }
         public Vector3 F, T; public float maxDepenetrationVelocity = 10f;
         public Vector3 WorldCoM { get { return transform.TransformPoint(centerOfMass); } }
+        public void AddForce(Vector3 f) { F = F + f; }
         public void AddForceAtPosition(Vector3 f, Vector3 p) { F = F + f; T = T + Vector3.Cross(p - WorldCoM, f); }
         public void AddTorque(Vector3 t) { T = T + t; }
         public Vector3 GetPointVelocity(Vector3 p) { return linearVelocity + Vector3.Cross(angularVelocity, p - WorldCoM); }

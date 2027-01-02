@@ -45,6 +45,21 @@ namespace RaceLimit
         public static bool FullHud { get { return I("fullHud", 1) == 1; } set { I_("fullHud", value ? 1 : 0); } }
         public static float HudScale { get { return HudSize == 2 ? 1.4f : HudSize == 1 ? 1.2f : 1f; } }
 
+        // the team radio: 0 off, 1 words on the screen, 2 voice and words; how much they talk; your engineer (0 and 1: your team's two; from 2: anyone's);
+        // how your driver talks (0 mild, 1 angry, 2 swears, beeped out), whether you hear them, which voice; what the engineer calls you; the microphone
+        public static readonly string[] RadioNames = { "Off", "Words only", "Voice and words" }, RadioTalkNames = { "Only what matters", "Normal", "A lot" }, LanguageNames = { "Mild", "Angry", "Swears, beeped" };
+        public static int Radio { get { return Mathf.Clamp(I("radio", 2), 0, 2); } set { I_("radio", value); } }
+        public static int RadioTalk { get { return Mathf.Clamp(I("radioTalk", 1), 0, 2); } set { I_("radioTalk", value); } }
+        public static int Engineer { get { return Mathf.Clamp(I("engineer", 0), 0, 21); } set { I_("engineer", value); } }
+        public static int RadioLanguage { get { return Mathf.Clamp(I("radioLanguage", 1), 0, 2); } set { I_("radioLanguage", value); } }
+        public static bool DriverVoice { get { return I("driverVoice", 1) == 1; } set { I_("driverVoice", value ? 1 : 0); } }
+        public static int DriverVoiceKind { get { return Mathf.Clamp(I("driverVoiceKind", 0), 0, 1); } set { I_("driverVoiceKind", value); } }
+        public static string DriverName { get { return PlayerPrefs.GetString("RaceLimit.driverName", ""); } set { PlayerPrefs.SetString("RaceLimit.driverName", value); } }
+        public static bool RadioMic { get { return I("radioMic", 0) == 1; } set { I_("radioMic", value ? 1 : 0); } }
+        public static int RadioVolume { get { return I("radioVolume", 9); } set { I_("radioVolume", Mathf.Clamp(value, 0, 10)); } } // 0–10
+        // tyre temperatures and flat spots: TyreSet.Names
+        public static int TyreHeat { get { return Mathf.Clamp(I("tyreHeat", 1), 0, 2); } set { I_("tyreHeat", value); } }
+
         // the car
         public static int Era { get { return I("era", 2026); } set { I_("era", value); } }
         public static string Team { get { return PlayerPrefs.GetString("RaceLimit.team", "RACELIMIT"); } set { PlayerPrefs.SetString("RaceLimit.team", value); } }
@@ -105,7 +120,7 @@ namespace RaceLimit
             if (car == null) return;
             int a = Assists;
             car.abs = a <= 1; car.tractionControl = a <= 1; car.stabilityHelp = a == 0;
-            car.autoGears = AutoGears; car.lockUps = LockUps;
+            car.autoGears = AutoGears; car.lockUps = LockUps; car.tyres.mode = TyreHeat;
         }
 
         public static bool MenuAvailable { get { return Application.CanStreamedLevelBeLoaded(MenuScene); } }

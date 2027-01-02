@@ -135,7 +135,7 @@ namespace RaceLimit
     [RequireComponent(typeof(AudioSource))]
     public class RLEngineSound : MonoBehaviour
     {
-        public RaceCar car; public float gain = 0.55f;
+        public RaceCar car; public float gain = 0.55f; public static float Duck = 1f; // (quieter while someone's on the radio)
         RLEngine e; volatile float tRpm = 4000, tLoad = 0.3f, vol = 1; int rate;
 
         public void Setup(RaceCar c, int era)
@@ -154,7 +154,7 @@ namespace RaceLimit
         void OnAudioFilterRead(float[] data, int channels)
         {
             if (e == null) return;
-            float r = tRpm, l = tLoad, g = gain * vol;
+            float r = tRpm, l = tLoad, g = gain * vol * Duck;
             for (int i = 0; i < data.Length; i += channels)
             {
                 e.rpm += (r - e.rpm) * 0.002f; e.load += (l - e.load) * 0.004f;   // (glides like a real crank)

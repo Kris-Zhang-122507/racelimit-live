@@ -16,7 +16,7 @@ namespace RaceLimit
         public Phase phase { get { return logic == null ? Phase.Grid : (Phase)(int)logic.phase; } }
         public int laps { get { return logic != null ? logic.laps : 0; } }
         public int playerPos = 1, fieldSize = 1;
-        [System.NonSerialized] public RaceLogic logic;
+        [System.NonSerialized] public RaceLogic logic; [System.NonSerialized] public RLTeamRadio radio;
 
         RaceSession session; TrackInfo track; RaceCar player; RaceHud hud; ImguiPainter painter;
         readonly List<AiCar> cars = new List<AiCar>(); AiCar sc, mc;
@@ -99,6 +99,7 @@ namespace RaceLimit
             // the medical car: behind the last row, before the race and at its start
             var mcGo = new GameObject("Medical car"); mc = mcGo.AddComponent<AiCar>(); mc.SetupSafetyCar(Resources.Load<GameObject>("RL_MedicalCar"), player.gameObject.layer, true); mc.rc = g.mc; mc.Sound(loop, loopRpm * 0.7f, player.gearTops, player.rpmShown * 0.5f); mcGo.SetActive(g.mc.active); if (g.mc.active) mc.Place(track, 0);
             session.Say(g.laps + " laps. You start P" + (playerSlot + 1) + " of " + total + " on " + RaceCar.CompoundNames[player.compound].ToLower() + "s" + (g.wx != null && g.wx.on ? ". " + g.wx.Forecast() : ""), 4f);
+            radio = RLTeamRadio.Build(this, session); RLPitWall.Build(this, session);
             if (RaceSettings.ClutchStart) clutchMsgT = 0;
         }
 
@@ -323,6 +324,7 @@ namespace RaceLimit
         }
         void Hit(float dv, bool other)
         {
+            if (radio != null) radio.hit = Mathf.Max(radio.hit, dv);
             if (!logic.damage || logic.phase != RaceLogic.Phase.Racing || Time.time - lastHitMsg < 1.5f) return;
             if (player.wingDamage > 0.15f || player.damage > 0.15f) { lastHitMsg = Time.time; session.Say("Damage: front wing " + Mathf.RoundToInt(player.wingDamage * 100) + "%, car " + Mathf.RoundToInt(Mathf.Min(1f, player.damage) * 100) + "%. A pit stop repairs it", 2.5f); }
         }

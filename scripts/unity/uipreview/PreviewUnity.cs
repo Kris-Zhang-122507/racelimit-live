@@ -18,14 +18,14 @@ namespace UnityEngine
     public class Camera : Behaviour { public float fieldOfView; public RenderTexture targetTexture; }
     public class TextAsset : Object { public string text; }
     public class AsyncOperation { public float progress = 0.62f; public bool allowSceneActivation; }
-    public struct Vector2 { public static Vector2 operator +(Vector2 a, Vector2 b) { return new Vector2(a.x + b.x, a.y + b.y); } public static Vector2 operator *(Vector2 a, float k) { return new Vector2(a.x * k, a.y * k); } public float x, y; public Vector2(float x, float y) { this.x = x; this.y = y; } public static Vector2 operator -(Vector2 a, Vector2 b) { return new Vector2(a.x - b.x, a.y - b.y); } }
+    public struct Vector2 { public static Vector2 Lerp(Vector2 a, Vector2 b, float t) { return new Vector2(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t); } public float magnitude { get { return (float)System.Math.Sqrt(x * x + y * y); } } public static Vector2 operator +(Vector2 a, Vector2 b) { return new Vector2(a.x + b.x, a.y + b.y); } public static Vector2 operator *(Vector2 a, float k) { return new Vector2(a.x * k, a.y * k); } public float x, y; public Vector2(float x, float y) { this.x = x; this.y = y; } public static Vector2 operator -(Vector2 a, Vector2 b) { return new Vector2(a.x - b.x, a.y - b.y); } }
     public struct Vector3 { public float x, y, z; public Vector3(float x, float y, float z) { this.x = x; this.y = y; this.z = z; } }
     public struct Rect
     {
         public float x, y, width, height; public Rect(float x, float y, float w, float h) { this.x = x; this.y = y; width = w; height = h; }
         public float xMax { get { return x + width; } } public float yMax { get { return y + height; } } public Vector2 center { get { return new Vector2(x + width / 2, y + height / 2); } }
     }
-    public struct Color { public float r, g, b, a; public Color(float r, float g, float b, float a = 1) { this.r = r; this.g = g; this.b = b; this.a = a; } public static Color white = new Color(1, 1, 1, 1); }
+    public struct Color { public static Color Lerp(Color a, Color b, float t) { t = Mathf.Clamp01(t); return new Color(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, a.a + (b.a - a.a) * t); } public float grayscale { get { return 0.299f * r + 0.587f * g + 0.114f * b; } } public float r, g, b, a; public Color(float r, float g, float b, float a = 1) { this.r = r; this.g = g; this.b = b; this.a = a; } public static Color white = new Color(1, 1, 1, 1); }
     public enum TextAnchor { UpperLeft, UpperCenter, UpperRight, MiddleLeft, MiddleCenter, MiddleRight, LowerLeft, LowerCenter, LowerRight }
     public static class Mathf
     { public static float Pow(float a, float b) { return (float)Math.Pow(a, b); } public static float SmoothStep(float a, float b, float t) { t = t < 0 ? 0 : t > 1 ? 1 : t; t = t * t * (3 - 2 * t); return a + (b - a) * t; }
@@ -53,19 +53,19 @@ namespace UnityEngine
     public static class AudioListener { public static bool pause; public static float volume; }
     public static class Debug { public static void LogError(object o) { } }
     public static class Random { public static int Range(int a, int b) { return a + 3 < b ? a + 3 : a; } }
-    public enum KeyCode { None, Backspace, Delete, Tab, Return, Escape, Space, UpArrow, DownArrow, LeftArrow, RightArrow, KeypadEnter, LeftBracket, RightBracket, RightShift, LeftShift, RightControl, LeftControl, Comma, Period, Slash, Semicolon, Minus, Equals,
+    public enum KeyCode { T = 116, Y = 121, N = 110,  None, Backspace, Delete, Tab, Return, Escape, Space, UpArrow, DownArrow, LeftArrow, RightArrow, KeypadEnter, LeftBracket, RightBracket, RightShift, LeftShift, RightControl, LeftControl, Comma, Period, Slash, Semicolon, Minus, Equals,
         A, B, C, D, E, F, O, P, Q, R, S, W, JoystickButton0, JoystickButton1, JoystickButton2, JoystickButton3, JoystickButton4, JoystickButton5, JoystickButton6, JoystickButton7 }
     public static class Input { public static bool GetMouseButton(int b) { return false; } public static bool GetMouseButtonDown(int b) { return false; } public static float GetAxisRaw(string n) { return 0; } public static Vector2 mouseScrollDelta; public static bool GetKey(KeyCode k) { return false; } public static bool GetKeyDown(KeyCode k) { return false; } public static string[] GetJoystickNames() { return null; } }
     public enum EventType { Repaint, MouseUp, KeyDown }
-    public class Event { public static Event current = new Event(); public EventType type; public KeyCode keyCode; public void Use() { } }
+    public class Event { public char character; public static Event current = new Event(); public EventType type; public KeyCode keyCode; public void Use() { } }
     public enum ScaleMode { ScaleAndCrop }
     public static class GUI { public static void DrawTexture(Rect r, Texture t, ScaleMode m, bool a, float asp, Color c, float bw, float br) { } }
     public class TooltipAttribute : Attribute { public TooltipAttribute(string s) { } }
 }
 namespace UnityEngine.SceneManagement { public static class SceneManager { public static void LoadScene(string s) { } public static UnityEngine.AsyncOperation LoadSceneAsync(string s) { return new UnityEngine.AsyncOperation(); } } }
 namespace RaceLimit
-{
-    public class RaceCar { public static string[] CompoundNames = { "Soft", "Medium", "Hard", "Intermediate", "Wet" }; public bool abs, tractionControl, stabilityHelp, autoGears, lockUps; }
+{ public static class RLMic { public static bool Possible = true; public static int Count = 190; }
+    public class RaceCar { public TyreSet tyres = new TyreSet(); public static string[] CompoundNames = { "Soft", "Medium", "Hard", "Intermediate", "Wet" }; public bool abs, tractionControl, stabilityHelp, autoGears, lockUps; }
     public static class RLStudio { public static void Build(UnityEngine.Camera c) { } public static void Paint(TeamInfo t) { } }
     public class CarGarage : UnityEngine.MonoBehaviour { public void Build(int era, string team) { } }
     public enum MusicMood { None, Menu, Garage, Loading, Grid, Pause, Replay, Podium }

@@ -140,6 +140,7 @@ namespace RaceLimit
             st.compLetter = cn.Substring(0, 1); st.compName = c.compound == 3 ? "Inter" : cn; st.compound = c.compound; st.wear = c.wear;
             { var wx = s.weather; st.weather = wx != null && wx.on; if (st.weather) { st.wxRoad = RLWeather.Road(wx.meanLine); st.wxNext = wx.Forecast(); st.wxWater = wx.meanLine; st.wxRain = wx.meanRain; st.wxSoon = wx.rainIn > 0 && wx.rainIn < 300f; } }
             st.tyreSub = off == 4 ? "All four off the track" : off > 0 ? off + " off the track" : c.wear > 0.75f ? "Worn out: pit soon" : Mathf.RoundToInt(c.wear * 100) + "% worn";
+            st.tyreHeat = c.tyres.mode > 0; if (st.tyreHeat) { for (int k = 0; k < 4; k++) st.tyreState[k] = c.tyres.State(k, c.compound); }
             // gear, speed, revs, pedals
             st.rpm = c.rpm; st.throttle = c.throttle; st.brake = c.brake;
             st.gear = c.reverse ? "R" : c.kmh < 1.8f && c.throttle < 0.05f && !s.running ? "N" : c.gear.ToString();

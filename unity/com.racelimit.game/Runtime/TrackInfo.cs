@@ -39,7 +39,7 @@ namespace RaceLimit
             public float[] reachL, reachR;            // how far the run-off reaches each side (m from the centre line)
             public Box[] boxes;
             public int[] roof;                        // where the road is under a roof (tunnels), from and to along the lap: dry when it rains
-            public int[] panels, posts;              // the marshals' light panels (5 numbers each) and posts (7 each): scripts/unity/marshals/posts.py
+            public int[] panels, posts, stands;              // the marshals' light panels (5 numbers each) and posts (7 each): scripts/unity/marshals/posts.py
             public int[] open;                        // escape roads and open tarmac at chicanes, 3 numbers each: side (0 left, 1 right), from and to along the lap
             public float[] foam;                      // the blocks across an escape road, 5 numbers each: x, y, z, which way the row runs, 1 for a red one (RLFoam)
             public float[] lampHeads;                 // every lamp, 7 numbers each: x, y, z, which way it points (3), kind (0 floodlight, 1 street lamp)

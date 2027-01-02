@@ -39,7 +39,9 @@ namespace RaceLimit
         [System.NonSerialized] public float water; // (how wet the road is under it, 0 to 1: RLWeather, from RaceSession)
         static readonly float[] CompGrip = { 1.035f, 1f, 0.97f, 1f, 1f }, CompWearPerKm = { 0.013f, 0.0085f, 0.006f, 0.0075f, 0.0065f };
         public float TyreGrip { get { return CompGrip[Mathf.Clamp(compound, 0, 4)] * (1f - 0.11f * wear * wear) * RLWeather.Grip(compound, water); } }
-        public void FitTyres(int c) { compound = Mathf.Clamp(c, 0, 4); wear = 0; }
+        public void FitTyres(int c) { compound = Mathf.Clamp(c, 0, 4); wear = 0; tyres.New(TyreSet.BLANKET); }
+        // how warm they are, and their flat spots (TyreSet); wheel order: front left, front right, rear left, rear right
+        [System.NonSerialized] public readonly TyreSet tyres = new TyreSet(); public float TyreHeat { get { return tyres.mode == 0 ? 0 : tyres.State(compound); } } public float worstFlat { get { return tyres.mode == 0 ? 0 : tyres.WorstFlat; } }
         // ---- damage (Settings → race rules): hitting a barrier or another car breaks the front wing (less grip at the
         // front: the car pushes wide) and bends the car (less downforce, more drag). A new nose at a pit stop mends it. ----
         [System.NonSerialized] public float wingDamage, damage; [System.NonSerialized] public int damageMode; // 0 off, 1 light (slower, never out of the race), 2 full
@@ -331,7 +333,7 @@ namespace RaceLimit
                 w.surface = surf ? surf.kind : SurfaceKind.Track; wheelSurface[k] = w.surface;
                 if (!RLSurface.OffTrack(w.surface)) offTrack = false;
                 float sens = Mathf.Clamp(1 - loadSensitivity * (fz / Mathf.Max(1, w.staticLoad) - 1), 0.8f, 1.05f), sg = sens * RLSurface.Grip(w.surface) * fz;
-                sg *= TyreGrip * floats; if (water > 0) sg *= RLSurface.WhenWet(w.surface, water);
+                sg *= TyreGrip * floats * tyres.Grip(k, compound); if (water > 0) sg *= RLSurface.WhenWet(w.surface, water);
                 w.grip = (w.front ? muFront : muRearSide) * sg;   // the most sideways force this tyre can make
                 w.gripX = (w.front ? muFront : muRearDrive) * sg; // ...and along the car
                 if (w.front) dFront += w.gripX; else { dRear += w.gripX; rearLoad += fz; }
@@ -418,6 +420,7 @@ namespace RaceLimit
                 // (a tyre that slides leaves its rubber on the road: RLSkids)
                 { float sideways = Mathf.Clamp01((Mathf.Abs(alpha) - (w.front ? 0.17f : 0.15f)) / 0.14f) * wLow; RLSkids.Mark(k, w.hit.point, n, w.front ? 0.3f : 0.4f, locked ? 1f : spun || wheelspin && !w.front && u < 40f ? 0.75f : sideways * 0.8f, w.surface); }
 
+                if (tyres.mode > 0) { float vxs = Mathf.Abs(fx * vx); tyres.Step(k, dt, !w.front, Mathf.Abs(fy) * (Mathf.Abs(vy) + 0.022f * Mathf.Abs(vx)) * wLow + vxs * (locked ? 1f : spun || wheelspin && !w.front ? 0.35f : 0.035f), fz, Mathf.Abs(vx) + Mathf.Abs(vy) * 0.5f, water, locked && !RLSurface.OffTrack(w.surface), Mathf.Abs(alpha) > 0.75f && !RLSurface.OffTrack(w.surface)); if (tyres.flat[k] > 0.12f && u > 8f) Thump(k, w, up, u); }
                 body.AddForceAtPosition(wf * fx + wr * fy, w.hit.point + up * 0.05f);
                 if (record) info[k] = new WheelInfo { down = true, locked = locked, on = w.surface, travel = w.compression, load = fz, still = w.staticLoad, grip = D, side = fy, along = fx, slip = Mathf.Abs(vx) > 1f ? alpha : 0, at = transform.InverseTransformPoint(w.hit.point), sideWay = transform.InverseTransformDirection(wr), alongWay = transform.InverseTransformDirection(wf) };
             }
@@ -442,10 +445,12 @@ namespace RaceLimit
             { Vector3 rn = Vector3.zero; foreach (var w in wheels) if (w.grounded) rn += w.hit.normal; if (rn.sqrMagnitude > 0.5f) roadUp = rn.normalized; } // (which way is up from the road here)
             lateralG = Mathf.Lerp(lateralG, Vector3.Dot(acc, transform.right) / G, 0.1f);
             // tyre wear: by distance, more when cornering hard and when the wheels spin or lock
-            if (wheelsDown > 0 && !offTrack) wear = Mathf.Min(1f, wear + kmh / 3.6f * dt / 1000f * CompWearPerKm[Mathf.Clamp(compound, 0, 4)] * (compound > 2 || water > 0 ? RLWeather.Wear(compound, water) : 1f) * (1f + 0.25f * Mathf.Abs(lateralG) + (wheelspin || lockFront || lockRear ? 1.5f : 0f)));
+            if (wheelsDown > 0 && !offTrack) wear = Mathf.Min(1f, wear + kmh / 3.6f * dt / 1000f * CompWearPerKm[Mathf.Clamp(compound, 0, 4)] * (compound > 2 || water > 0 ? RLWeather.Wear(compound, water) : 1f) * (1f + 0.25f * Mathf.Abs(lateralG) + (wheelspin || lockFront || lockRear ? 1.5f : 0f)) * tyres.Wear(compound)); shake = Mathf.MoveTowards(shake, 0, dt * 2f);
             longitudinalG = Mathf.Lerp(longitudinalG, Vector3.Dot(acc, fwd) / G, 0.1f);
         }
         Vector3 lastVel;
+        // a flat spot comes round once each turn of the wheel: a knock, that you feel as a shake
+        float[] turn = new float[4]; [System.NonSerialized] public float shake; void Thump(int k, Wheel w, Vector3 up, float u) { float f = tyres.Shake * Mathf.Clamp01(tyres.flat[k] * 1.5f); turn[k] += u / wheelRadius * Time.fixedDeltaTime; float a = Mathf.Sin(turn[k]), kick = a > 0.6f ? (a - 0.6f) / 0.4f : 0; body.AddForceAtPosition(up * (kick * f * 2600f), w.hit.point); shake = Mathf.Max(shake, f * Mathf.Clamp01(u / 45f)); }
 
         // ---- a hit mustn't throw the car into the air ----
         // The shapes are round and the other cars can't be moved, so where one car's wheel or nose rides up on another the

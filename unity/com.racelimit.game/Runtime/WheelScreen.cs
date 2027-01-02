@@ -9,7 +9,7 @@ namespace RaceLimit
     // (Kept apart from the rest so it can also be drawn to a file outside Unity: scripts/unity/wheelpreview.)
     public class WheelScreen
     {
-        public const float K = 0.75f; public const int W = 576, H = 372; const float UW = 768, L = 48;
+        public const float K = 0.75f; public const int W = 576, H = 372; const float UW = 768; public const float L = 48;
         public const float LightsShare = 48f / 496f; // how much of the picture's height is the lights
         public readonly Color32[] px = new Color32[W * H]; // (the bottom row first, as Unity's textures are)
 
@@ -42,7 +42,7 @@ namespace RaceLimit
             if (x < 0 || y < 0 || x >= W || y >= H || a <= 0) return; int i = (H - 1 - y) * W + x; if (a >= 255) { px[i] = c; return; }
             Color32 b = px[i]; int q = 255 - a; px[i] = new Color32((byte)((c.r * a + b.r * q) / 255), (byte)((c.g * a + b.g * q) / 255), (byte)((c.b * a + b.b * q) / 255), 255);
         }
-        void Box(float x, float y, float w, float h, Color32 c)
+        public void Box(float x, float y, float w, float h, Color32 c)
         {
             int x0 = Mathf.Clamp(Mathf.RoundToInt(x * K), 0, W), x1 = Mathf.Clamp(Mathf.RoundToInt((x + w) * K), 0, W), y0 = Mathf.Clamp(Mathf.RoundToInt((y + L) * K), 0, H), y1 = Mathf.Clamp(Mathf.RoundToInt((y + L + h) * K), 0, H);
             for (int j = y0; j < y1; j++) { int r = (H - 1 - j) * W; for (int i = x0; i < x1; i++) px[r + i] = c; }
@@ -58,7 +58,7 @@ namespace RaceLimit
             }
         }
         // al: 0 left, 1 centre, 2 right; figures keep the same width each, so a running clock doesn't shiver
-        void Text(string s, float x, float y, int size, Color32 c, int al)
+        public void Text(string s, float x, float y, int size, Color32 c, int al)
         {
             if (string.IsNullOrEmpty(s)) return; float w = 0; foreach (char ch in s) w += Adv(size, ch);
             float at = x * K - (al == 1 ? w / 2 : al == 2 ? w : 0); int cy = Mathf.RoundToInt((y + L) * K);

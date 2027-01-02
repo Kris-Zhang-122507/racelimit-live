@@ -77,6 +77,7 @@ namespace RaceLimit
         public bool straightMode, onPit, pitLimiter; public int dial; // (which speedometer: DialNames)
         public int abs, tc, sc; // 0 standing by, 1 working, 2 off
         public string gearMode = "AUTO", bias = "62.0% front", top = "–", overtake = "–"; public int overtakeCls; // 0 muted, 1 ready, 2 on
+        public bool tyreHeat; public readonly float[] tyreState = new float[4]; // (each tyre against its range: under 0 cold, over 0 too hot)
         public bool weather, wxSoon; public string wxRoad = "", wxNext = ""; public float wxWater, wxRain; // (the weather: how the road is, what's coming)
         public string hint = ""; public float hintAlpha;
     }
@@ -160,6 +161,7 @@ namespace RaceLimit
         }
 
         // ---- bottom left: the map (top right in a race on a low screen, where the running order needs the room); top right in a race: your own lap times ----
+        public static float RightEnd = 110; // (where the right-hand column ends: the radio goes under it)
         static void Map(IHudPainter p, HudState s, float W, float H, bool full)
         {
             const float w = 196; bool low = H < 760 && s.race; float mx = low ? W - 24 - w : 24, my = low ? 18 : H - 24 - w; if (s.map != null) p.Map(new Rect(mx, my, w, w), s.map);
@@ -172,6 +174,7 @@ namespace RaceLimit
                 y += 38;
                 if (full) { p.Fill(new Rect(x, y, w, 50), Strip, 0); Row(p, x + 10, y + 1, w - 20, "Last lap", s.last); Row(p, x + 10, y + 24, w - 20, "Best lap", s.best); }
             }
+            RightEnd = s.race ? y + (full ? 50 : 0) + (low && s.weather ? 58 : 0) : 22;
             // the weather, over the map (in a race on a low screen: under your lap times): how wet the road is, and what's coming
             if (s.weather)
             {
@@ -267,7 +270,7 @@ namespace RaceLimit
             if (full)
             {
                 p.Picture(new Rect(x + 12, y + 8, 67, 134), "car-top", 0.9f);
-                for (int k = 0; k < 4; k++) p.Fill(new Rect(x + 45.5f + (k % 2 == 0 ? -18.4f : 18.4f) - 4.7f, y + (k < 2 ? 41 : 121.5f) - 9, 9.4f, 18), s.tyreCls[k] == 2 ? Text : tc, 3); // (white: that wheel is off the track)
+                for (int k = 0; k < 4; k++) p.Fill(new Rect(x + 45.5f + (k % 2 == 0 ? -18.4f : 18.4f) - 4.7f, y + (k < 2 ? 41 : 121.5f) - 9, 9.4f, 18), s.tyreCls[k] == 2 ? Text : s.tyreHeat ? Warmth(s.tyreState[k]) : tc, 3); // (white: that wheel is off the track)
             }
             else kx = x + 16;
             float kw = x + pw - 14 - kx, ky = y + 9;
@@ -279,6 +282,8 @@ namespace RaceLimit
             string[] aid = { "ABS", "TC", "STAB" }; int[] st = { s.abs, s.tc, s.sc }; float aw = (kw - 8) / 3; // (lit yellow while it's working; faint when it's off)
             for (int i = 0; i < 3; i++) { var r = new Rect(kx + i * (aw + 4), ky, aw, 19); p.Fill(r, st[i] == 1 ? Yellow : new Color(1, 1, 1, st[i] == 2 ? 0.05f : 0.16f), 2); p.Text(r, aid[i], HudFont.B700, 12, st[i] == 1 ? Ink : st[i] == 2 ? new Color(1, 1, 1, 0.35f) : Text, TextAnchor.MiddleCenter); }
         }
+        // how warm a tyre is: blue cold, green right, orange to red too hot
+        public static Color Warmth(float t) { return t < 0 ? Color.Lerp(Good, CompCol[4], Mathf.Clamp01(-t * 2.2f)) : t < 0.5f ? Color.Lerp(Good, Yellow, t * 2f) : Color.Lerp(Yellow, Bad, t * 2f - 1f); }
         // a tyre's coloured ring with its letter
         public static void Ring(IHudPainter p, float x, float y, float d, Color c, string letter) { p.Fill(new Rect(x, y, d, d), c, d / 2); float t = d * 0.15f; p.Fill(new Rect(x + t, y + t, d - 2 * t, d - 2 * t), Ink, d / 2 - t); p.Text(new Rect(x, y, d, d), letter, HudFont.BC700, d * 0.56f, c, TextAnchor.MiddleCenter); }
         static void Pair(IHudPainter p, float x, float y, float w, string k, string v, Color c) { T(p, x, y, w, 20, k, 13, Soft); T(p, x, y, w, 20, v, 13, c, TextAnchor.MiddleRight); }

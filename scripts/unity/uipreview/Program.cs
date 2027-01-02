@@ -105,7 +105,7 @@ static class Program
         t.GetField("maps", bf).SetValue(menu, maps); t.GetField("pick", bf).SetValue(menu, pick);
         t.GetField("loadingTrack", bf).SetValue(menu, list.tracks[pick]); t.GetField("loadingMap", bf).SetValue(menu, maps[pick]); t.GetField("tip", bf).SetValue(menu, GameData.Tips[3]);
         t.GetField("loading", bf).SetValue(menu, new AsyncOperation());
-        string[] screens = { "Main", "Weekend", "Tracks", "Cars", "Settings:0", "Settings:1", "Settings:2", "Settings:3", "Settings:4", "Loading" };
+        string[] screens = { "Main", "Weekend", "Tracks", "Cars", "Settings:0", "Settings:1", "Settings:2", "Settings:3", "Settings:4", "Settings:5", "Loading" };
         foreach (var sc in screens)
         {
             string name = sc.Split(':')[0]; if (sc.Contains(":")) t.GetField("tab", bf).SetValue(menu, int.Parse(sc.Split(':')[1]));
@@ -156,6 +156,22 @@ static class Program
         }
         DebugLayout.Draw(p, s, W);
     }
+    // the team radio (RADIO="team|who|role|words|seconds left, or -1|menu: -1, or the line you're on[,the line whose list is open]|how open 0-1|seed of the bars"); more than one, apart by ";": only the radio, <prefix>-radio-000.svg …
+    static void Radio(IHudPainter p, string what, float W, float H)
+    {
+        var q = what.Split('|'); var C = CultureInfo.InvariantCulture; var t = GameData.Team(q[0]); float x, y; RadioBox.Place(W, H, false, out x, out y); float left = float.Parse(q[4], C); var rnd = new System.Random(int.Parse(q[7])); var wave = new float[16]; for (int i = 0; i < 16; i++) wave[i] = q[3] == "" ? 0 : Mathf.Clamp01((float)(0.15 + 0.85 * rnd.NextDouble() * (0.5 + 0.5 * Math.Sin(i * 0.8 + rnd.NextDouble()))));
+        if (q[3] != "") y += RadioBox.Talk(p, x, y, t, q[1], q[2], q[3], wave, float.Parse(q[6], C), left >= 0 ? "Y" : null, "N", left / 14f) + 10;
+        if (!q[5].StartsWith("-")) { var m = q[5].Split(','); var e = RadioBox.Menu(false, false); if (m.Length > 1) { var s = e[int.Parse(m[1])]; RadioBox.List(p, x, y, t, s.label, s.sub, int.Parse(m[0]), "T"); } else RadioBox.List(p, x, y, t, "Radio", e, int.Parse(m[0]), "T"); }
+    }
+    // (SCREENS=folder: the pit wall's screens and the board, as raw pictures, from the same made-up race)
+    static void Screens(RaceLogic g, HudMap lap, string folder)
+    {
+        var d = new PitScreens(new WheelScreen(File.ReadAllBytes(Path.Combine(Svg.Pictures, "../RL_WheelFont.bytes")))); float x0 = lap.lap.Min(v => v.x), x1 = lap.lap.Max(v => v.x), y0 = lap.lap.Min(v => v.y), y1 = lap.lap.Max(v => v.y), k = 1 / Math.Max(x1 - x0, y1 - y0); Func<Vector2, Vector2> M = v => new Vector2(0.5f + (v.x - (x0 + x1) / 2) * k, 0.5f - (v.y - (y0 + y1) / 2) * k);
+        int n = lap.lap.Length; d.map = lap.lap.Select(M).ToArray(); d.dots = new Vector2[20]; d.dotCol = new Color32[20]; for (int i = 0; i < 20; i++) { int q = i == 0 ? 6 : i <= 6 ? i - 1 : i; d.dots[i] = M(lap.lap[(n * 3 / 10 - q * 4 + n * 2) % n]); d.dotCol[i] = GameData.Team(g.cars[q].team).body; }
+        d.speed = new float[90]; d.gas = new float[90]; d.stop = new float[90]; d.here = 61; for (int i = 0; i < 90; i++) { float c = (float)Math.Abs(Math.Sin(i * 0.21) * Math.Sin(i * 0.083 + 1)); d.speed[i] = i > 61 && i < 64 ? 0 : 0.3f + 0.65f * (1 - c); d.gas[i] = c < 0.55f ? 1 : 0.2f; d.stop[i] = c > 0.75f ? 0.9f : 0; }
+        g.wx = new RLWeather(new[] { 0f, 100f, 100f }, new[] { 0f, 0f, 100f }, 7004, 1, 0.9f, 900, new System.Random(5)); g.player.wear = 0.44f; for (int i = 0; i < 20; i++) g.cars[i].wear = 0.2f + i % 7 * 0.11f; for (int c = 0; c < 6; c++) d.Draw(c, g);
+        File.WriteAllBytes(folder + "/screens.raw", d.px.SelectMany(p => new[] { p.r, p.g, p.b }).ToArray()); File.WriteAllBytes(folder + "/board.raw", d.Board("P6", "+1.4", "L12").SelectMany(p => new[] { p.r, p.g, p.b }).ToArray()); Console.WriteLine(PitScreens.TW + "x" + PitScreens.TH);
+    }
     static void Driving(HudMap lap, float W, float H, string prefix, string what)
     {
         Svg.Lit = null; MenuUi.RowH = 42; var map = new HudMap { lap = lap.lap, pit = lap.pit, start = lap.start }; int n = lap.lap.Length, S = 60; map.segs = new Vector2[S][]; map.segState = new sbyte[S];
@@ -187,11 +203,13 @@ static class Program
             g.Order(); v = new DirectorView { logic = g, playerPos = g.PositionOf(g.player), fieldSize = 20 }; v.track.length = 7004; v.track.data = new TrackInfo.Data { name = "Spa-Francorchamps", slug = "spa-francorchamps" }; if (what == "results") v.finishedAt = 1;
             for (int k = 0; k < 20; k++) { map.otherPos[k] = lap.lap[(n * 3 / 10 + k * 3 + n) % n]; map.otherCol[k] = GameData.Teams[k / 2].body; } map.others = 20;
         }
+        if (what == "race" && Environment.GetEnvironmentVariable("SCREENS") != null) { Screens(v.logic, lap, Environment.GetEnvironmentVariable("SCREENS")); return; }
         // (WAITS=from|step|count: only the red flag's own part of the display, count times, as the clock runs: <prefix>-wait-000.svg …)
         var many = Environment.GetEnvironmentVariable("WAITS"); if (what == "red" && many != null) { var q = many.Split('|').Select(x => float.Parse(x, CultureInfo.InvariantCulture)).ToArray(); for (int k = 0; k < (int)q[2]; k++) { var z = new Svg(); v.logic.waitClock = q[0] - q[1] * k; v.Top(z, W, H); File.WriteAllText(prefix + "-wait-" + k.ToString("000") + ".svg", "<svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='" + W + "' height='" + H + "' viewBox='0 0 " + W + " " + H + "'>\n" + z.sb + "</svg>", new UTF8Encoding(false)); } return; }
         // (BARS="message|0 to 3|seconds it's been there;…": only race control's bar: <prefix>-bar-000.svg …)
         var bars = Environment.GetEnvironmentVariable("BARS"); if (bars != null) { int k = 0; foreach (var b in bars.Split(';')) { var q = b.Split('|'); var z = new Svg(); DirectorView.Bar(z, W / 2, 22, q[0], (RaceLogic.Rc)int.Parse(q[1]), float.Parse(q[2], CultureInfo.InvariantCulture)); File.WriteAllText(prefix + "-bar-" + (k++).ToString("000") + ".svg", "<svg xmlns='http://www.w3.org/2000/svg' width='" + W + "' height='" + H + "' viewBox='0 0 " + W + " " + H + "'>\n" + z.sb + "</svg>", new UTF8Encoding(false)); } return; }
         if (what != "delay") HudLayout.Draw(p, st, W, H); if (v != null) { v.Top(new Svg(), W, H); Time.time += 1; v.Top(p, W, H); v.Tower(p, H); if (what == "results") v.Results(p, W, H); }
+        { string rd = Environment.GetEnvironmentVariable("RADIO"); if (rd != null && what == "race") { var all = rd.Split(';'); if (all.Length == 1) Radio(p, rd, W, H); else { for (int k = 0; k < all.Length; k++) { var z = new Svg(); Radio(z, all[k], W, H); File.WriteAllText(prefix + "-radio-" + k.ToString("000") + ".svg", "<svg xmlns='http://www.w3.org/2000/svg' width='" + W + "' height='" + H + "' viewBox='0 0 " + W + " " + H + "'>\n" + z.sb + "</svg>", new UTF8Encoding(false)); } return; } } }
         int dbg; if (int.TryParse(Environment.GetEnvironmentVariable("DEBUGPAGE") ?? "", out dbg)) DebugPanel(p, W, dbg, v != null ? v.logic : null);
         File.WriteAllText(prefix + "-drive-" + what + ".svg", "<svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='" + W + "' height='" + H + "' viewBox='0 0 " + W + " " + H + "'>\n" + p.sb + "</svg>", new UTF8Encoding(false));
     }

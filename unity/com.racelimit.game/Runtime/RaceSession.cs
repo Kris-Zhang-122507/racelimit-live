@@ -126,7 +126,7 @@ namespace RaceLimit
             if (paused) return;
             if (!moved && car.kmh > 8) { moved = true; RLCore.Get().Music(MusicMood.None); }
             if (input.reset) { int i = track.Nearest(car.transform.position, idx); car.Teleport(track.PoseAt(i, 0, 0.45f)); Say("Back on track", 1.2f); lapInvalid = running; }
-            if (input.biasUp || input.biasDown) { car.brakeBias = Mathf.Round(Mathf.Clamp(car.brakeBias + (input.biasUp ? 0.005f : -0.005f), 0.5f, 0.7f) * 1000f) / 1000f; Say("Brake bias " + (car.brakeBias * 100).ToString("0.0") + "% front", 1.1f); }
+            if ((input.biasUp || input.biasDown) && !RLTeamRadio.Open) { car.brakeBias = Mathf.Round(Mathf.Clamp(car.brakeBias + (input.biasUp ? 0.005f : -0.005f), 0.5f, 0.7f) * 1000f) / 1000f; Say("Brake bias " + (car.brakeBias * 100).ToString("0.0") + "% front", 1.1f); }
 
             Vector3 p = car.transform.position;
             idx = track.Nearest(p, idx);
@@ -192,6 +192,7 @@ namespace RaceLimit
         float adviseAt = 12f, wrongFor; bool saidRain; int saidBest = -1;
         void Advise()
         {
+            if (race != null && race.radio != null) return; // (your engineer tells you)
             if (inStop || race != null && race.logic != null && (race.logic.control == RaceLogic.Control.Waiting || race.logic.control == RaceLogic.Control.Red) || race != null && race.phase != RaceDirector.Phase.Racing || Time.unscaledTime < messageUntil) return; var w = weather;
             if (w.rainIn > 30f && w.rainIn < 270f) { if (!saidRain) { saidRain = true; Say("Rain on its way: about " + Mathf.Max(1, Mathf.RoundToInt(w.rainIn / 60f)) + " min", 4f); return; } } else if (w.rainIn < 0) saidRain = false;
             float now = (w.ahead[0] + w.ahead[2] + w.ahead[4]) / 3f; int best = RLWeather.Best(now); bool wrong = (best > 2 || car.compound > 2) && best != car.compound && !(best < 3 && car.compound < 3) && RLWeather.Grip(best, now) - RLWeather.Grip(car.compound, now) > 0.045f;
@@ -219,6 +220,7 @@ namespace RaceLimit
             if (!inStop && !stopDone && dist < 3.4f && car.kmh < 6f && Mathf.Abs(p.y - box.y) < 2f) // (the box is in the working lane, beside the fast lane)
             {
                 inStop = true; stopT = 0; stopDur = 2.1f + Random.value * 0.9f; nextCompound = car.compound; if (weather != null && weather.on) { float soon = 0; for (int i = 0; i < 6; i++) soon += weather.ahead[i] / 6f; int b = RLWeather.Best(soon); nextCompound = b > 2 ? b : nextCompound > 2 ? 1 : nextCompound; } // (what the team would fit, until you choose)
+                if (race != null && race.radio != null && race.radio.NextTyre >= 0) nextCompound = race.radio.NextTyre; // (what you told them, or what they told you)
                 newNose = car.wingDamage > 0.05f || car.damage > 0.15f; if (newNose) stopDur += 5f; // (a new nose and the bodywork patched up)
                 car.body.linearVelocity = Vector3.zero; car.body.angularVelocity = Vector3.zero; car.body.isKinematic = true;
                 if (input != null) input.locked = true;

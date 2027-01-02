@@ -277,13 +277,14 @@ namespace RaceLimit
         static float Num_(string s) { float v = 0, d = 0; foreach (char ch in s ?? "") { if (ch >= '0' && ch <= '9') { if (d > 0) { v += (ch - '0') * d; d *= 0.1f; } else v = v * 10 + (ch - '0'); } else if (ch == '.') d = 0.1f; else if (v > 0) break; } return v; }
 
         // ---- settings ----
+        string[] names; // (what the engineer can call you)
         readonly HudState demo = new HudState { gear = "6", throttle = 0.8f, soc = 0.64f, battPct = "64%", barCls = 1 };
-        static readonly string[] Tabs = { "Driving", "Cameras", "Graphics", "Sound", "Controls" };
+        static readonly string[] Tabs = { "Driving", "Cameras", "Graphics", "Sound", "Radio", "Controls" };
         void Settings(float W, float H)
         {
-            Backdrop(W, H, "cockpit", 0.62f); float y = Header(W, H, "Settings", tab < 4), x = X, w = Mathf.Min(760, W * 0.56f), rh = MenuUi.RowH = 46; int c; float tx = X;
+            Backdrop(W, H, "cockpit", 0.62f); float y = Header(W, H, "Settings", tab < 5), x = X, w = Mathf.Min(760, W * 0.56f), rh = MenuUi.RowH = 46; int c; float tx = X;
             for (int i = 0; i < Tabs.Length; i++) { float tw = MenuUi.OptionWidth(p, Tabs[i]) + 30; if (MenuUi.Option(p, new Rect(tx, y, tw, 38), Tabs[i], tab == i)) { tab = i; bindAction = -1; } tx += tw + 6; } y += 54;
-            if (tab < 4) { p.Fill(new Rect(X, y, w, (tab == 0 ? 7 : tab == 1 ? 4 : tab == 2 ? 10 : 2) * rh), MenuUi.Panel, 0); }
+            if (tab < 5) { p.Fill(new Rect(X, y, w, (tab == 0 ? 8 : tab == 1 ? 4 : tab == 2 ? 10 : tab == 3 ? 3 : 9) * rh), MenuUi.Panel, 0); }
             float ny = y;
             if (tab == 0)
             {
@@ -291,6 +292,8 @@ namespace RaceLimit
                 Note(x, ref y, w, RaceSettings.Assists == 0 ? "ABS, traction control and help keeping the car straight." : RaceSettings.Assists == 1 ? "ABS and traction control." : "Nothing: too much throttle spins the rear wheels.");
                 c = MenuUi.Row(p, x, y, w, "Brakes can lock up", OffOn, RaceSettings.LockUps ? 1 : 0); if (c >= 0) RaceSettings.LockUps = c == 1; y += rh;
                 Note(x, ref y, w, "With assists on None: braking too hard locks the front wheels, and a locked wheel can't steer.");
+                c = MenuUi.Row(p, x, y, w, "Tyre temperatures", TyreSet.Names, RaceSettings.TyreHeat); if (c >= 0) RaceSettings.TyreHeat = c; y += rh;
+                Note(x, ref y, w, RaceSettings.TyreHeat == 0 ? "The tyres always grip the same, warm or not." : RaceSettings.TyreHeat == 1 ? "Cold tyres slide a little, overheated ones fade a little, and a flat spot shakes the car." : "As in real life: take it easy out of the pits, weave behind the safety car, and don't slide the car about.");
                 c = MenuUi.Row(p, x, y, w, "Gears", new[] { "Automatic", "Manual" }, RaceSettings.AutoGears ? 0 : 1); if (c >= 0) RaceSettings.AutoGears = c == 0; y += rh;
                 Note(x, ref y, w, "Manual: " + RLKeys.Names(RLAction.GearUp) + " up, " + RLKeys.Names(RLAction.GearDown) + " down.");
                 c = MenuUi.Row(p, x, y, w, "Mirrors", RaceSettings.MirrorNames, RaceSettings.Mirrors); if (c >= 0) RaceSettings.Mirrors = c; y += rh;
@@ -338,14 +341,35 @@ namespace RaceLimit
                 var core = RLCore.Get();
                 int v = MenuUi.Level(p, x, y, w, "Everything", RaceSettings.SoundVolume); if (v != RaceSettings.SoundVolume) { RaceSettings.SoundVolume = v; core.ApplySound(); } y += rh;
                 v = MenuUi.Level(p, x, y, w, "Music", RaceSettings.MusicVolume); if (v != RaceSettings.MusicVolume) RaceSettings.MusicVolume = v; y += rh;
+                v = MenuUi.Level(p, x, y, w, "Team radio", RaceSettings.RadioVolume); if (v != RaceSettings.RadioVolume) RaceSettings.RadioVolume = v; y += rh;
                 Note(x, ref y, w, "There's no music while you drive. Rain and thunder: recordings from Moodist and by Luftrum (CC BY).");
                 p.Text(new Rect(x, y + 16, w, 130), core.HasMusic ? core.MusicCount + " music files found."
                     : "No music files yet. Export the pieces from MuseScore (File > Export > MP3 or OGG) into the project's Assets/RaceLimit/Resources/RL_Music folder. The game finds each one by its name: Main Theme, Full Throttle, Dusk, Garage, Loading, Formation, Pause, Replay, Podium, Win Sting, Pole Position, Race Finish, Retired.",
                     HudFont.B500, 14, MenuUi.Soft, TextAnchor.UpperLeft);
             }
+            else if (tab == 4)
+            {
+                c = MenuUi.Row(p, x, y, w, "Team radio", RaceSettings.RadioNames, RaceSettings.Radio); if (c >= 0) RaceSettings.Radio = c; y += rh;
+                Note(x, ref y, w, "Your race engineer talks to you in races. " + RLKeys.Names(RLAction.Radio) + " opens the list of things you can say, " + RLKeys.Names(RLAction.Yes) + " and " + RLKeys.Names(RLAction.No) + " answer yes and no. On a controller: the D-pad, left to open, right to choose.");
+                var en = new string[Engineer.All.Length + 2]; var tn = GameData.TeamIndex(RaceSettings.Team); for (int i = 0; i < en.Length; i++) { var e = i < 2 ? Engineer.For(tn, i) : Engineer.All[i - 2]; en[i] = e.name; }
+                c = MenuUi.Row(p, x, y, w, "Your engineer", en, RaceSettings.Engineer); if (c >= 0) RaceSettings.Engineer = c; y += rh; { int k = RaceSettings.Engineer; var e = k < 2 ? Engineer.For(tn, k) : Engineer.All[k - 2]; Note(x, ref y, w, e.Kind + ", " + GameData.Said(GameData.Teams[e.team].name) + (k < 2 ? " (your team). " : ". ") + e.about); }
+                c = MenuUi.Row(p, x, y, w, "How much they talk", RaceSettings.RadioTalkNames, RaceSettings.RadioTalk); if (c >= 0) RaceSettings.RadioTalk = c; y += rh;
+                Note(x, ref y, w, "Flags, rain, penalties and pit stops are always said. In a race you can also tell them to leave you alone.");
+                if (names == null) { var ta = Resources.Load<TextAsset>("RL_Radio/names"); var l = new System.Collections.Generic.List<string> { "Nothing" }; if (ta != null) l.AddRange(ta.text.Split(new[] { ' ', '\n', '\r' }, System.StringSplitOptions.RemoveEmptyEntries)); names = l.ToArray(); }
+                c = MenuUi.Row(p, x, y, w, "They call you", names, Mathf.Max(0, System.Array.IndexOf(names, RaceSettings.DriverName))); if (c >= 0) RaceSettings.DriverName = c == 0 ? "" : names[c]; y += rh;
+                if (MenuUi.OnIt && Event.current != null && Event.current.type == EventType.KeyDown && char.IsLetter(Event.current.character)) { string ch = char.ToUpperInvariant(Event.current.character).ToString(); int at = Mathf.Max(0, System.Array.IndexOf(names, RaceSettings.DriverName)); for (int i = 1; i <= names.Length; i++) { int q = (at + i) % names.Length; if (q > 0 && names[q].StartsWith(ch)) { RaceSettings.DriverName = names[q]; break; } } Event.current.Use(); }
+                Note(x, ref y, w, "Your first name, now and then: common ones, and some famous ones. Type a letter to jump to it.");
+                c = MenuUi.Row(p, x, y, w, "Your driver talks", RaceSettings.LanguageNames, RaceSettings.RadioLanguage); if (c >= 0) RaceSettings.RadioLanguage = c; y += rh;
+                Note(x, ref y, w, RaceSettings.RadioLanguage == 0 ? "Polite, even when it's going wrong." : RaceSettings.RadioLanguage == 1 ? "Angry and sarcastic, but nothing you can't say on television." : "Like the real ones on a bad day. The worst words are beeped out.");
+                c = MenuUi.Row(p, x, y, w, "Hear your driver", new[] { "Words only", "Voice" }, RaceSettings.DriverVoice ? 1 : 0); if (c >= 0) RaceSettings.DriverVoice = c == 1; y += rh;
+                c = MenuUi.Row(p, x, y, w, "Your driver's voice", new[] { "Man", "Woman" }, RaceSettings.DriverVoiceKind); if (c >= 0) RaceSettings.DriverVoiceKind = c; y += rh;
+                c = MenuUi.Row(p, x, y, w, "Talk with a microphone", OffOn, RaceSettings.RadioMic ? 1 : 0); if (c >= 0) RaceSettings.RadioMic = c == 1; y += rh;
+                Note(x, ref y, w, RLMic.Possible ? "Say it instead of pressing it: " + RLMic.Count + " set phrases, such as \"box this lap\", \"gap behind\" or \"leave me alone\". Windows listens on your own computer; nothing is sent anywhere." : "Only on Windows.");
+                int vv = MenuUi.Level(p, x, y, w, "Loudness", RaceSettings.RadioVolume); if (vv != RaceSettings.RadioVolume) RaceSettings.RadioVolume = vv; y += rh;
+            }
             else { p.Fill(new Rect(X, y, W - 2 * X, H - MenuUi.HintH - 20 - y), MenuUi.Panel, 0); Controls(new Rect(X + 20, y + 16, W - 2 * X - 40, H - MenuUi.HintH - 40 - y)); }
             // what the setting you're on does, beside the list
-            float qx = X + w + 32, qw = Mathf.Min(420, W - X - qx); if (tab < 4 && qw > 160) { p.Fill(new Rect(qx, ny, qw, 132), MenuUi.Panel, 0); p.Text(new Rect(qx + 18, ny + 14, qw - 36, 108), note != "" ? note : tab == 1 ? "1 chase, 2 far chase, 3 free look, 4 TV pod, 5 TV pod offset, 6 cockpit, 7 nose, 8 front wheel, 9 rear wing, 0 helicopter, - trackside" : "Move to a setting to see what it does.", HudFont.B500, 16, note != "" ? MenuUi.Text : MenuUi.Soft, TextAnchor.UpperLeft); }
+            float qx = X + w + 32, qw = Mathf.Min(420, W - X - qx); if (tab < 5 && qw > 160) { p.Fill(new Rect(qx, ny, qw, 132), MenuUi.Panel, 0); p.Text(new Rect(qx + 18, ny + 14, qw - 36, 108), note != "" ? note : tab == 1 ? "1 chase, 2 far chase, 3 free look, 4 TV pod, 5 TV pod offset, 6 cockpit, 7 nose, 8 front wheel, 9 rear wing, 0 helicopter, - trackside" : "Move to a setting to see what it does.", HudFont.B500, 16, note != "" ? MenuUi.Text : MenuUi.Soft, TextAnchor.UpperLeft); }
             // ...and the speedometer you've chosen, on a lap
             if (tab == 0 && qw >= 400 && H - ny > 520) { demo.rpm = 9000 + 1900 * Mathf.Sin(Time.unscaledTime * 0.8f); demo.speed = Mathf.RoundToInt(236 + 40 * Mathf.Sin(Time.unscaledTime * 0.8f)).ToString(); HudLayout.Speedometer(p, demo, qx + qw, ny + 132 + 20 + 240, Mathf.Clamp(RaceSettings.Dial, 0, 3)); }
         }

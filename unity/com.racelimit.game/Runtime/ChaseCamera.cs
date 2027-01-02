@@ -91,7 +91,7 @@ namespace RaceLimit
             var input = car.input;
             if (input != null && input.camera) { if (RLBroadcast.Here) RLBroadcast.Swap(); else Next(); }
             if (session == null) session = FindAnyObjectByType<RaceSession>();
-            if ((input == null || !input.locked) && (session == null || !session.inStop)) for (int i = 0; i < keys.Length; i++) if (RLKeys.KeyDown(keys[i])) Set((View)i);
+            if ((input == null || !input.locked) && (session == null || !session.inStop) && !RLTeamRadio.Open) for (int i = 0; i < keys.Length; i++) if (RLKeys.KeyDown(keys[i])) Set((View)i);
             bool tv = RLBroadcast.On; if (!tv) Look(input);
             bool back = input != null && input.lookBack;
             Transform t = car.transform;
@@ -152,7 +152,7 @@ namespace RaceLimit
                 case View.RearWing: eye = new Vector3(0, 1.32f, -axle - 0.75f); look = new Vector3(0, back ? 0.8f : 0.35f, back ? -axle - 14f : axle + 4f); fov = 58; break;
                 default: eye = new Vector3(0, 1.2f, eyeZ - 0.62f); look = new Vector3(0, 0.75f, eyeZ + (back ? -20f : 20f)); break;
             }
-            transform.position = t.TransformPoint(eye);
+            transform.position = t.TransformPoint(eye) + (car.shake > 0.01f ? t.up * ((Mathf.PerlinNoise(Time.time * 34f, 1.7f) - 0.5f) * 0.016f * car.shake) : Vector3.zero); // (a flat spot: everything trembles)
             Quaternion q = Quaternion.LookRotation(t.TransformPoint(look) - transform.position, t.up);
             transform.rotation = Quaternion.AngleAxis(yaw, t.up) * q * Quaternion.Euler(pitch, 0, 0);
             cam.fieldOfView = fov + wide; cam.nearClipPlane = near;
