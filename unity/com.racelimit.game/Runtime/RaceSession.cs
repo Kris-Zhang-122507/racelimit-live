@@ -37,7 +37,7 @@ namespace RaceLimit
         }
         void FixedUpdate()
         {
-            if (weather == null || !weather.on || car == null || paused) return; weather.Step(Time.fixedDeltaTime, race != null ? RaceSettings.GridSize == 0 ? 10 : 20 : 4);
+            if (weather == null || !weather.on || car == null || paused) return; weather.Step(Time.fixedDeltaTime * (race != null && race.logic != null ? race.logic.WaitSpeed : 1f), race != null ? RaceSettings.GridSize == 0 ? 10 : 20 : 4);
             var l = track.data.line; float off = track.Lateral(car.transform.position, idx); car.water = onPit ? weather.WaterAt(track.dist[idx], 9f) : weather.WaterAt(track.dist[idx], off - (l != null && l.Length == track.N ? l[idx] : 0)); if (!onPit && RLWeatherSky.Current != null) { car.standing = RLWeatherSky.Current.Pool(car.transform.position, track.dist[idx] / track.length, car.water); } else car.standing = 0;
         }
         string BestKey { get { return RaceSettings.BestKey(track && track.data != null ? track.data.slug : "track", era, timeTrial); } }
@@ -103,6 +103,11 @@ namespace RaceLimit
             for (int i = 0; i < curTrace.Length; i++) curTrace[i] = -1;
             idx = track.Nearest(car.transform.position); lastAlong = track.Along(car.transform.position, idx);
         }
+        // the car has been put somewhere else: carry on from there, on the same lap
+        public void MovedCar() { idx = track.Nearest(car.transform.position); lastAlong = track.Along(car.transform.position, idx); }
+        // put on a lap, so that the car is as far into the race as those round it (a red flag: put in the line, or a lap given back)
+        public void OnLap(float raceS) { lap = Mathf.Max(1, Mathf.RoundToInt((raceS - lastAlong) / track.length) + 1); running = true; lapInvalid = true; lapStart = secStart = Time.time; sector = 2; }
+        [System.NonSerialized] public float pitAt; // (how far along the pit lane, m)
         bool hotLap;
 
         public void TogglePause()
@@ -162,7 +167,7 @@ namespace RaceLimit
             lastAlong = along;
             // the pit limiter, between the lines
             // (in the pit lane: between its walls, measured from the lane's own middle — the working lane by the garages too)
-            float pd; bool inLane = track.InPitLane(p, out pd);
+            float pd; bool inLane = track.InPitLane(p, out pd); pitAt = pd;
             if (inLane && Mathf.Abs(track.Lateral(p, idx)) < track.data.half - 0.3f) inLane = false; // (still on the track where the lane leaves or joins it)
             if (inLane && !onPit && !car.pitLimiter) Say("Pit lane", 1.2f);
             onPit = inLane;
@@ -187,7 +192,7 @@ namespace RaceLimit
         float adviseAt = 12f, wrongFor; bool saidRain; int saidBest = -1;
         void Advise()
         {
-            if (inStop || race != null && race.phase != RaceDirector.Phase.Racing || Time.unscaledTime < messageUntil) return; var w = weather;
+            if (inStop || race != null && race.logic != null && (race.logic.control == RaceLogic.Control.Waiting || race.logic.control == RaceLogic.Control.Red) || race != null && race.phase != RaceDirector.Phase.Racing || Time.unscaledTime < messageUntil) return; var w = weather;
             if (w.rainIn > 30f && w.rainIn < 270f) { if (!saidRain) { saidRain = true; Say("Rain on its way: about " + Mathf.Max(1, Mathf.RoundToInt(w.rainIn / 60f)) + " min", 4f); return; } } else if (w.rainIn < 0) saidRain = false;
             float now = (w.ahead[0] + w.ahead[2] + w.ahead[4]) / 3f; int best = RLWeather.Best(now); bool wrong = (best > 2 || car.compound > 2) && best != car.compound && !(best < 3 && car.compound < 3) && RLWeather.Grip(best, now) - RLWeather.Grip(car.compound, now) > 0.045f;
             wrongFor = wrong ? wrongFor + 1f : 0; if (!wrong) { if (best == car.compound) saidBest = -1; return; }
@@ -208,7 +213,7 @@ namespace RaceLimit
         string Pick(int k, string n) { return (nextCompound == k ? "[" + n.ToUpper() + "]" : n) + "  "; }
         void PitStop(Vector3 p)
         {
-            bool has; Vector3 box = MyBox(out has); if (!has) return;
+            bool has; Vector3 box = MyBox(out has); if (!has) return; if (!inStop && race != null && race.logic != null && (race.logic.control == RaceLogic.Control.Red || race.logic.control == RaceLogic.Control.Waiting || race.logic.resuming)) return; // (a red flag: in the line, not at the garage)
             Vector3 d = p - box; d.y = 0; float dist = d.magnitude;
             if ((onPit || dist < 25f) && !inStop && !stopDone && dist < 40f && !boxHinted) { boxHinted = true; Say("Your box: on the " + (Vector3.Dot(box - p, car.transform.right) > 0 ? "right" : "left") + ", in front of your garage", 2.5f); }
             if (!inStop && !stopDone && dist < 3.4f && car.kmh < 6f && Mathf.Abs(p.y - box.y) < 2f) // (the box is in the working lane, beside the fast lane)

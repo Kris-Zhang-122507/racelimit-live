@@ -55,12 +55,15 @@ namespace RaceLimit
                 switch (g.phase)
                 {
                     case RaceLogic.Phase.Grid: if (g.formation) Say("FORMATION LAP", "IN " + Mathf.Max(1, Mathf.CeilToInt(3.5f - g.phaseT)), StartBoard.Amber, StartBoard.White); else Say("RACE", g.laps + (g.laps == 1 ? " LAP" : " LAPS"), StartBoard.Amber, StartBoard.White); break;
-                    case RaceLogic.Phase.Formation: go = g.phaseT < 12f; bool ready = g.gridReady; Say(ready ? "GRID" : "FORMATION", ready ? "READY" : "LAP", ready ? StartBoard.White : StartBoard.Amber, ready ? StartBoard.White : StartBoard.Amber); break;
+                    case RaceLogic.Phase.Formation: go = g.phaseT < 12f; bool ready = g.gridReady; Say(ready ? "GRID" : g.restarting ? "STANDING" : "FORMATION", ready ? "READY" : g.restarting ? "START" : "LAP", ready ? StartBoard.White : StartBoard.Amber, ready ? StartBoard.White : StartBoard.Amber); break;
                     case RaceLogic.Phase.Lights: reds = g.lightsOn; Say("RACE", g.laps + (g.laps == 1 ? " LAP" : " LAPS"), StartBoard.Amber, StartBoard.White); break;
                     case RaceLogic.Phase.Finished: Say("FINISH", "", StartBoard.White, StartBoard.White); break;
                     default:
                         int lap = 1; foreach (var c in g.cars) lap = Mathf.Max(lap, c.lapsDone + 1); lap = Mathf.Min(lap, g.laps);
-                        if (g.control == RaceLogic.Control.SafetyCar) { warn = true; Say("SAFETY", "CAR", StartBoard.Yellow, StartBoard.Yellow, true); }
+                        if (g.control == RaceLogic.Control.Red) { warn = true; Say("RED", "FLAG", StartBoard.Red, StartBoard.Red, true); }
+                        else if (g.control == RaceLogic.Control.Waiting) { warn = true; Say("RACE", "SUSPENDED", StartBoard.Red, StartBoard.White); }
+                        else if (g.resuming && g.announced) { warn = true; Say(g.standing ? "STANDING" : "ROLLING", "START", StartBoard.Yellow, StartBoard.White); }
+                        else if (g.control == RaceLogic.Control.SafetyCar) { warn = true; Say("SAFETY", "CAR", StartBoard.Yellow, StartBoard.Yellow, true); }
                         else if (g.control == RaceLogic.Control.ScIn) { warn = true; Say("SAFETY CAR", "IN THIS LAP", StartBoard.Yellow, StartBoard.White); }
                         else if (g.control == RaceLogic.Control.Restart) { go = true; Say("GREEN", "FLAG", StartBoard.Green, StartBoard.Green); }
                         else if (g.control == RaceLogic.Control.Vsc) { warn = true; Say("VSC", "", StartBoard.Yellow, StartBoard.Yellow, true); }

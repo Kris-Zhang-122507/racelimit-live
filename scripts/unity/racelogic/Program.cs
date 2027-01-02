@@ -45,9 +45,9 @@ static class Program
                 foreach (var c in g.cars)
                 {
                     if (c.trouble != prevTrouble[c]) { if (c.trouble != 0) { mistakes++; log.Add(string.Format("{0,7:0.0}s  {1} trouble {2} lap {3}", now, c.code, c.trouble == 1 ? "wide" : c.trouble == 2 ? "spin" : "CRASH", c.lapsDone + 1)); } prevTrouble[c] = c.trouble; }
-                    bool expected = c.retired || c.inBox || c.finished || c.trouble == 2 || g.raceT < 3f;
+                    bool expected = g.control == RaceLogic.Control.Red || g.control == RaceLogic.Control.Waiting || g.resuming || c.retired || c.inBox || c.finished || c.trouble == 2 || g.raceT < 3f;
                     float t; stillT.TryGetValue(c, out t); t = c.v < 1f && !expected ? t + dt : 0; stillT[c] = t; stuckWorst = Math.Max(stuckWorst, t);
-                    if (t > 20f && t - dt <= 20f) log.Add(string.Format("{0,7:0.0}s  !! {1} stuck at s={2:0} lat={3:0.0} inPit={4} pd={5:0}", now, c.code, c.s, c.lat, c.inPit, c.pd));
+                    if (t > 20f && t - dt <= 20f && g.control != RaceLogic.Control.Red && g.control != RaceLogic.Control.Waiting && !g.resuming) log.Add(string.Format("{0,7:0.0}s  !! {1} stuck at s={2:0} lat={3:0.0} inPit={4} pd={5:0}", now, c.code, c.s, c.lat, c.inPit, c.pd));
                 }
                 // order changes on the track while the safety car is out (not in the pit lane, not cars in trouble)
                 if (g.control == RaceLogic.Control.SafetyCar && g.controlT > 25f)
