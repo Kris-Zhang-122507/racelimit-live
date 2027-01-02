@@ -1,5 +1,5 @@
 // Draws the Unity main menu's screens (MainMenu.cs) to SVGs, to compare with the web game's menu.
-using System; using System.Text; using System.IO; using System.Globalization; using System.Reflection; using System.Text.RegularExpressions; using UnityEngine; using RaceLimit;
+using System; using System.Text; using System.Linq; using System.IO; using System.Globalization; using System.Reflection; using System.Text.RegularExpressions; using UnityEngine; using RaceLimit;
 class Svg : IMenuPainter
 {
     public StringBuilder sb = new StringBuilder(); public float Opacity { get; set; }
@@ -115,7 +115,7 @@ static class Program
             t.GetMethod(name, bf).Invoke(menu, new object[] { W, H });
             File.WriteAllText(args[1] + "-" + sc.Replace(":", "") + ".svg", "<svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='" + W + "' height='" + H + "' viewBox='0 0 " + W + " " + H + "'>\n" + p.sb + "</svg>", new UTF8Encoding(false));
         }
-        Driving(maps[pick], W, H, args[1], "practice"); Driving(maps[pick], W, H, args[1], "race"); Driving(maps[pick], W, H, args[1], "sc"); Driving(maps[pick], W, H, args[1], "lights"); Driving(maps[pick], W, H, args[1], "results"); Driving(maps[pick], W, H, args[1], "simple"); for (int i = 0; i < 4; i++) Dials(args[1], i);
+        Driving(maps[pick], W, H, args[1], "practice"); Driving(maps[pick], W, H, args[1], "race"); Driving(maps[pick], W, H, args[1], "sc"); Driving(maps[pick], W, H, args[1], "red"); Driving(maps[pick], W, H, args[1], "lights"); Driving(maps[pick], W, H, args[1], "results"); Driving(maps[pick], W, H, args[1], "simple"); for (int i = 0; i < 4; i++) Dials(args[1], i);
     }
 
     // the display while driving, and the race's own part of it, over a picture (drive.jpg), with a race that's really been run
@@ -168,6 +168,7 @@ static class Program
         st.secTimes = new[] { "31.884", "––.–––", "––.–––" }; st.secCls = new[] { 1, 0, 0 }; st.tyres = new[] { "TRK", "TRK", "TRK", "KERB" }; st.tyreCls = new[] { 1, 1, 1, 2 }; st.tc = 1; st.sc = 2;
         if (Environment.GetEnvironmentVariable("DEBUG") != null) { st.gear = "5"; st.speed = "204"; st.rpm = 9959; st.mode = "Hold"; st.modeKw = ""; st.barCls = 0; }
         float air; if (float.TryParse(Environment.GetEnvironmentVariable("AIR") ?? "", out air)) { st.air = 1; st.airLevel = Math.Abs(air); st.airDirty = air < 0; } // (AIR=0.7: in a slipstream; −0.7: dirty air)
+        if (what == "red") { st.message = ""; st.gear = "N"; st.speed = "0"; st.rpm = 4200; st.rpmText = "4,200"; st.throttle = 0; st.delta = ""; st.delta2 = "–"; st.mode = "Hold"; st.modeKw = ""; st.barCls = 0; st.nextName = ""; st.nextDist = ""; }
         if (what == "sc") { st.message = "Safety car: no overtaking, close up behind the car ahead"; st.delta = ""; }
         if (what == "lights") { st.message = "Hold W to rev. The car goes when the lights go out"; st.gear = "1"; st.speed = "0"; st.delta = ""; st.delta2 = "–"; st.cur = "0:00.000"; st.last = st.best = "–:––.–––"; }
         var p = new Svg(); if (File.Exists("drive.jpg")) p.sb.Append("<image xlink:href='drive.jpg' width='" + W + "' height='" + H + "' preserveAspectRatio='xMidYMid slice'/>");
@@ -180,10 +181,13 @@ static class Program
             g.Begin(); g.phase = what == "lights" ? RaceLogic.Phase.Lights : RaceLogic.Phase.Racing; g.lightsOn = 3; g.formation = true;
             for (int k = 0; k < 20; k++) { var c = g.cars[k]; c.s = 7004 * 3.3f - k * 95 - (k % 4) * 22; c.v = 70; c.lapsDone = 3; c.compound = k % 3; c.bestLap = 106.4f + k * 0.13f; c.stops = k % 2; if (k == 9) c.inPit = true; if (k == 19) { c.retired = true; c.s = 7004; } if (k == 12) c.penalty = 5; }
             if (what == "sc") { g.control = RaceLogic.Control.SafetyCar; g.player.penalty = 5; }
+            if (what == "red") { g.hasPit = true; g.pitLen = 900; g.limTo = 606; g.limFrom = 150; g.pitSpan = 800; g.control = RaceLogic.Control.Green; g.raceT = 300; g.pitEntryS = 6700; g.DeployRed("The road is blocked"); g.control = RaceLogic.Control.Waiting; foreach (var c in g.cars) { c.inPit = true; c.v = 0; } g.waitClock = float.Parse(Environment.GetEnvironmentVariable("WAIT") ?? "412", CultureInfo.InvariantCulture); g.nextPlayerTyre = 1; }
             if (what == "results") foreach (var c in g.cars) if (!c.retired) { c.finished = true; c.finishTime = 1068 + (7004 * 3.3f - c.s) / 70f; }
             g.Order(); v = new DirectorView { logic = g, playerPos = g.PositionOf(g.player), fieldSize = 20 }; v.track.length = 7004; v.track.data = new TrackInfo.Data { name = "Spa-Francorchamps", slug = "spa-francorchamps" }; if (what == "results") v.finishedAt = 1;
             for (int k = 0; k < 20; k++) { map.otherPos[k] = lap.lap[(n * 3 / 10 + k * 3 + n) % n]; map.otherCol[k] = GameData.Teams[k / 2].body; } map.others = 20;
         }
+        // (WAITS=from|step|count: only the red flag's own part of the display, count times, as the clock runs: <prefix>-wait-000.svg …)
+        var many = Environment.GetEnvironmentVariable("WAITS"); if (what == "red" && many != null) { var q = many.Split('|').Select(x => float.Parse(x, CultureInfo.InvariantCulture)).ToArray(); for (int k = 0; k < (int)q[2]; k++) { var z = new Svg(); v.logic.waitClock = q[0] - q[1] * k; v.Top(z, W, H); File.WriteAllText(prefix + "-wait-" + k.ToString("000") + ".svg", "<svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='" + W + "' height='" + H + "' viewBox='0 0 " + W + " " + H + "'>\n" + z.sb + "</svg>", new UTF8Encoding(false)); } return; }
         HudLayout.Draw(p, st, W, H); if (v != null) { v.Top(p, W, H); v.Tower(p, H); if (what == "results") v.Results(p, W, H); }
         int dbg; if (int.TryParse(Environment.GetEnvironmentVariable("DEBUGPAGE") ?? "", out dbg)) DebugPanel(p, W, dbg, v != null ? v.logic : null);
         File.WriteAllText(prefix + "-drive-" + what + ".svg", "<svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='" + W + "' height='" + H + "' viewBox='0 0 " + W + " " + H + "'>\n" + p.sb + "</svg>", new UTF8Encoding(false));

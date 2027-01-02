@@ -338,7 +338,7 @@ namespace RaceLimit
                 var core = RLCore.Get();
                 int v = MenuUi.Level(p, x, y, w, "Everything", RaceSettings.SoundVolume); if (v != RaceSettings.SoundVolume) { RaceSettings.SoundVolume = v; core.ApplySound(); } y += rh;
                 v = MenuUi.Level(p, x, y, w, "Music", RaceSettings.MusicVolume); if (v != RaceSettings.MusicVolume) RaceSettings.MusicVolume = v; y += rh;
-                Note(x, ref y, w, "There's no music while you drive.");
+                Note(x, ref y, w, "There's no music while you drive. Rain: recordings by alex36917 and Luftrum (freesound.org, CC BY).");
                 p.Text(new Rect(x, y + 16, w, 130), core.HasMusic ? core.MusicCount + " music files found."
                     : "No music files yet. Export the pieces from MuseScore (File > Export > MP3 or OGG) into the project's Assets/RaceLimit/Resources/RL_Music folder. The game finds each one by its name: Main Theme, Full Throttle, Dusk, Garage, Loading, Formation, Pause, Replay, Podium, Win Sting, Pole Position, Race Finish, Retired.",
                     HudFont.B500, 14, MenuUi.Soft, TextAnchor.UpperLeft);

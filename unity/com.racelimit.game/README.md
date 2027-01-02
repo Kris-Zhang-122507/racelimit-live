@@ -55,9 +55,18 @@ part of the lap and the part before it: slow down, no overtaking. A **virtual sa
 "VSC delta" positive) or the **safety car** (it comes out ahead of the leader; queue up behind, no overtaking, "in this
 lap", then the leader restarts the race at the line) after a crash. Overtake under any of them and you have 15 seconds
 to give the place back, or 5 s; while you're slowing for them the clock nearly stops. Blue flag: a car a lap ahead is behind you. Running wide with all four wheels gets three
-warnings, then 5 s each time; ramming the car in front costs 5 s. All flags are solid colours. The
-only things that flash are the safety car's and the medical car's lights, as they really do (**Settings > Graphics** can
-make those steady).
+warnings, then 5 s each time; ramming the car in front costs 5 s. Marshals wave the flags at their
+posts round the circuit, and light panels beside the track show the same. The panels flash twice a second, as the FIA's rules
+for them say, and so do the safety car's and the medical car's lights (**Settings > Graphics > Flashing lights** makes them all steady).
+
+**Red flag:** when the road is blocked, a barrier is broken or there's too much water, the race is stopped. Slow down, don't
+overtake, and drive into the pit lane. Everyone lines up at its exit in the order they were in ("Stop behind KES, 40 m"). Then the
+wait: a clock from 10 minutes, with the real signals at 10, 5, 3 and 1 minutes and 15 seconds, that runs about ten times as fast as a
+real one (the weather runs along with it). Choose new tyres with **1 to 5**; the crew mend the car too. **Enter** (A on a controller)
+skips to 1 minute. Lapped cars get their lap back. The exit opens, you follow the safety car round, and race control says what
+comes next: a **standing start** from the grid as a rule, or a **rolling start** at the line if it's too wet for that. The laps behind the
+safety car count. If you stay out on the track you're put in the line. It can't happen in the last two laps. To see one at any
+time: pause, **Show the red flag**.
 
 **The medical car** does the formation lap behind everyone, waits behind the last row, and follows the first lap. It stops
 by anyone who has crashed, keeps out of the way of cars coming past, then parks in the pit lane past the last garage. If
@@ -81,7 +90,13 @@ Scraping along something counts as one hit.
 **Sound:** your engine is made as it plays from the revs and the throttle (the web game's physical engine model: the
 2026 V6, older V6s, the V8 and the V10 by era); the other cars' engines come from where they are on the track.
 
-Not here yet: rain, AI cars running the full physics.
+**Weather:** dry, changeable, wet or random (the race menu). The clouds are three-dimensional and move with the wind. A rain cloud
+stands on the horizon 10 to 20 minutes before its rain arrives, the light goes slowly, and it starts as drizzle, so in a short
+race you may only see it coming. The road darkens and mirrors what's round it, water stands in its dips (at speed the tyres
+float on it, slicks most of all), and every car throws up spray. On **Low** the road mirrors only the sky. **Settings >
+Graphics > Clouds on dry days** chooses between the same moving clouds and a photographed sky, for a dry day.
+
+Not here yet: AI cars running the full physics.
 
 ## Pit stops and tyres
 Every team has two garages in the pit building and a stand on the pit wall. Drive into the pit lane (the speed limiter comes on by itself at the line). Your team's box is the painted rectangle in front of
@@ -155,3 +170,8 @@ Map data © OpenStreetMap contributors (ODbL).
 ## Where the surfaces come from
 The tarmac, grass, gravel, sand, concrete, brick, plaster and roofs are photo-scanned materials by ambientCG and Poly Haven,
 CC0 (free for anything, no credit needed). `scripts/unity/pbr` turns them into `Runtime/Resources/RL_HD`.
+
+## Where the rain sounds come from
+Real recordings, cut into loops, both CC BY (free to use if their makers are named): rain by **alex36917**
+(https://freesound.org/people/alex36917/sounds/524605/) and sea wash by **Luftrum** (https://freesound.org/people/Luftrum/sounds/48412/),
+which is the water off the tyres.

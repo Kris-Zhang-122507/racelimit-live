@@ -18,7 +18,7 @@ static class Program
         float dist = v0 * T1 + 0.5f * acc * T1 * T1; var last = new Vector3[4]; Vector3 cv = Vector3.zero; var clock = System.Diagnostics.Stopwatch.StartNew(); double draw = 0; var R = new System.Random(3);
         var cs = a[5].Split('@'); Vector3 cp = Vector3.zero, rt = Vector3.zero, up = Vector3.zero, ah = Vector3.zero;
         Action<float> camera = (go) => { Vector3 cf, cl; At(float.Parse(cs[0], CultureInfo.InvariantCulture) + go, float.Parse(cs[1], CultureInfo.InvariantCulture), out cp, out cf, out cl); Vector3 o0, o1, o2; At(float.Parse(cs[0], CultureInfo.InvariantCulture) + go, 0, out o0, out o1, out o2); cp = cp - cf * F(7) + Vector3.up * F(6); Vector3 look = o0 + cl * F(9) + cf * F(8) + Vector3.up * F(10); ah = look - cp; ah = ah * (1f / ah.magnitude); rt = Vector3.Cross(Vector3.up, ah); rt = rt * (1f / rt.magnitude); up = Vector3.Cross(ah, rt); }; camera(0);
-        bool follow = Environment.GetEnvironmentVariable("FOLLOW") != null;
+        bool still = Environment.GetEnvironmentVariable("STILL") != null; /* (the camera stays where it is) */ bool follow = Environment.GetEnvironmentVariable("FOLLOW") != null;
         var qs = Environment.GetEnvironmentVariable("SUN"); var S9 = qs != null ? qs.Split(',').Select(x9 => float.Parse(x9, CultureInfo.InvariantCulture)).ToArray() : new float[] { 0.5f, 0.7f, 0.4f, 1.05f, 0.95f, 0.8f, 0.33f, 0.37f, 0.44f };
         Action<string> write = (file) => {
         P.Draw(cp, rt, up, ah, cv, new Vector3(S9[0], S9[1], S9[2]), new Color(S9[3], S9[4], S9[5]), new Color(S9[6], S9[7], S9[8]));
@@ -37,7 +37,7 @@ static class Program
             if (sc == "spray") foreach (var o9 in ("0@" + lat.ToString(CultureInfo.InvariantCulture) + ";" + (Environment.GetEnvironmentVariable("ALSO") ?? "")).Split(';').Where(x => x != "").Select((x, n) => new { n, d = x.Split('@').Select(y => float.Parse(y, CultureInfo.InvariantCulture)).ToArray() })) { Vector3 p2, f2, l2; At(s + o9.d[0], o9.d[1], out p2, out f2, out l2); P.Spray(o9.n, p2 - f2 * 1.9f, f2 * -1f, l2 * -1f, f2 * v, float.Parse(Environment.GetEnvironmentVariable("WATER") ?? "0.6", CultureInfo.InvariantCulture), dt); }
             if (sc == "sparks" && (t % 0.5f) > 0.12f) P.Sparks(p - f * 1.1f + Vector3.up * 0.03f, vel, Vector3.zero, 0.22f, R.Next(0, 16), p.y);
             if (sc == "crash" && t == 0) { P.Shards(p + f * 2.2f + l * 0.8f + Vector3.up * 0.3f, vel, l * -1f, 17, Lin(new Color(0.96f, 0.65f, 0.14f)), Lin(new Color(0.09f, 0.09f, 0.11f)), p.y); } if (sc == "crash" && t < 0.5f) P.Sparks(p + l * 0.95f + f * 1.6f + Vector3.up * 0.35f, vel, l * -1f, 0.1f, 14, p.y);
-            P.Step(dt); if (seq > 0 && wrote < seq && t >= T1 + wrote / 30f) { camera(v0 * wrote / 30f); write(a[1].Replace("%d", wrote.ToString())); wrote++; } var d0 = clock.Elapsed.TotalMilliseconds; P.Draw(cp, rt, up, ah, cv, Vector3.up, Color.white, Color.white); draw += clock.Elapsed.TotalMilliseconds - d0; most = Math.Max(most, P.n); v1 = v;
+            P.Step(dt); if (seq > 0 && wrote < seq && t >= T1 + wrote / 30f) { camera(still ? 0 : v0 * wrote / 30f); write(a[1].Replace("%d", wrote.ToString())); wrote++; } var d0 = clock.Elapsed.TotalMilliseconds; P.Draw(cp, rt, up, ah, cv, Vector3.up, Color.white, Color.white); draw += clock.Elapsed.TotalMilliseconds - d0; most = Math.Max(most, P.n); v1 = v;
         }
         if (seq == 0) write(a[1]);
         Console.WriteLine(sc + ": " + P.n + " now, " + most + " at most, ends at " + (v1 * 3.6f).ToString("0") + " km/h, " + (draw / (T / dt)).ToString("0.00") + " ms to draw each time");

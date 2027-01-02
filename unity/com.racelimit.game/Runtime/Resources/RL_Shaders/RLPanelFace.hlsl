@@ -16,7 +16,7 @@ float rlDrops(float2 uv, float time)
 }
 // 3 x 5 letters, each a number whose bits are its dots, from the top left
 float rlLetter(float2 p, int a) { if (p.x < 0.0 || p.y < 0.0 || p.x >= 3.0 || p.y >= 5.0) return 0.0; float v = a == 0 ? 31183.0 : a == 1 ? 29263.0 : a == 2 ? 11117.0 : 23275.0; /* S, C, V, R */ return frac(floor(v / exp2((4.0 - floor(p.y)) * 3.0 + floor(p.x))) * 0.5) > 0.25 ? 1.0 : 0.0; }
-float rlWord(float2 uv, int n, int a, int b, int c) { float w = float(n) * 4.0 - 1.0; float2 p = (uv - 0.5) * w * 1.34 + float2(w, 5.0) * 0.5; float k = floor(p.x / 4.0); return rlLetter(float2(p.x - k * 4.0, p.y), k < 0.5 ? a : k < 1.5 ? b : c) * (p.x < 0.0 ? 0.0 : 1.0); }
+float rlWord(float2 uv, int n, int a, int b, int c) { float w = float(n) * 4.0 - 1.0; float2 p = (uv - 0.5) * w * 1.34 + float2(w, 5.0) * 0.5; float k = floor(p.x / 4.0); return rlLetter(float2(p.x - k * 4.0, p.y), k < 0.5 ? a : k < 1.5 ? b : c) * (p.x < 0.0 || p.x >= w ? 0.0 : 1.0); }
 // what the LED at uv (0..1, its middle) is lit in
 float3 rlPanelLed(float2 uv, int show, float time)
 {

@@ -16,7 +16,7 @@ namespace RaceLimit {
     class FakeTrack { public float length; public TrackInfo.Data data; }
     class DirectorView {
         public RaceLogic logic; public FakeHud hud = new FakeHud(); public FakeSession session = new FakeSession(); public FakeTrack track = new FakeTrack(); public int playerPos = 1, playerSlot, fieldSize; public float finishedAt = -1; public string outWhy = "a big hit";
-        """ + cols + "\n" + method("static string Gap(") + "\n" + method("public static string FlagText(") + "\n" + method("void Tower(").replace("void Tower", "public void Tower") + "\n" + method("void Results(").replace("void Results(ImguiPainter p", "public void Results(IMenuPainter p").replace("p.EndNav();", "") + "\n" + method("static string Nth(") + "\n" + method("static string Sentence(") + """
+        """ + cols + "\n" + method("static string Gap(") + "\n" + method("public static string FlagText(") + "\n" + method("void RedPanel(").replace("ImguiPainter p", "IHudPainter p") + "\n" + method("void Tower(").replace("void Tower", "public void Tower") + "\n" + method("void Results(").replace("void Results(ImguiPainter p", "public void Results(IMenuPainter p").replace("p.EndNav();", "") + "\n" + method("static string Nth(") + "\n" + method("static string Sentence(") + """
         public void Top(IHudPainter p, float W, float H) { var g = logic; """ + og + """ }
     }
 }

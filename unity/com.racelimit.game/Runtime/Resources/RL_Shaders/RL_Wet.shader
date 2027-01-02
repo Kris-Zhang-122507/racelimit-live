@@ -30,7 +30,7 @@ Shader "RaceLimit/Wet road"
                 // (which way up the picture is depends on the graphics card: where this very point lies in it tells)
                 float4 c0 = RL_CLIP(i.at); float y = 0.5 + 0.5 * c0.y / c0.w, here = i.pos.y / _ScreenParams.y; float3 ahead = -UNITY_MATRIX_V[2].xyz;
                 rlSee = float4(dot(ahead, rlSeeFrom.xyz) > 0.9 ? rlSeeFrom.w : 0, abs(y - here) <= abs(1 - y - here) ? 1 : -1, 1 / _ScreenParams.xy);
-                float3 e = _WorldSpaceCameraPos - i.at; float d = length(e); float4 c = rlFilm(i.at, water, w.b, w.a, e / d, d, rlClock);
+                float3 e = _WorldSpaceCameraPos - i.at; float d = length(e); float3 up = normalize(cross(ddy(i.at), ddx(i.at))); if (up.y < 0) up = -up; float4 c = rlFilm(i.at, up, water, w.b, w.a, e / d, d, rlClock);
                 #if defined(FOG_LINEAR) || defined(FOG_EXP) || defined(FOG_EXP2)
                 c *= saturate(i.fogCoord.x);
                 #endif
