@@ -97,7 +97,7 @@ namespace RaceLimit
         // how much of the sky is covered there
         public float Cover(float x, float z, float at)
         {
-            float most = 0; foreach (var c in cells) { float dx = (x - c.x - wind.x * at) / c.r, dz = (z - c.z - wind.y * at) / c.r, d = Mathf.Sqrt(dx * dx + dz * dz); most = Mathf.Max(most, Grown(c, at) * S(1.9f, 0.85f, d)); }
+            float most = 0; foreach (var c in cells) { float dx = (x - c.x - wind.x * at) / c.r, dz = (z - c.z - wind.y * at) / c.r, d = Mathf.Sqrt(dx * dx + dz * dz); most = Mathf.Max(most, Grown(c, at) * S(1.45f, 0.85f, d)); }
             return Mathf.Lerp(clear, 1f, most);
         }
 

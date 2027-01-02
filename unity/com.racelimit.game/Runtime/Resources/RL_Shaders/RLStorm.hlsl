@@ -26,7 +26,7 @@ float2 rlCell(float2 p)
     for (int i = 0; i < RL_CELLS; i++)
     {
         float4 a = rlCellA[i], b = rlCellB[i]; if (a.w < 0.01) continue; float2 q = (p - a.xy) / a.z; float d = length(q); if (d > 2.0) continue;
-        float o = d + 0.75 * (rlN(float3(q * 1.7 + b.y, 1.5)) - 0.5) + 0.4 * (rlN(float3(q * 4.6 + b.y, 5.5)) - 0.5); most = max(most, a.w * smoothstep(1.75, 0.8, o)); // (ragged, not round)
+        float o = d + 0.75 * (rlN(float3(q * 1.7 + b.y, 1.5)) - 0.5) + 0.4 * (rlN(float3(q * 4.6 + b.y, 5.5)) - 0.5); most = max(most, a.w * smoothstep(1.42, 0.85, o)); // (ragged, not round)
         float e = d + 0.3 * (rlN(float3(q * 2.3 + b.y, 3.5)) - 0.5);
         dry *= 1.0 - saturate(b.x * smoothstep(0.25, 0.9, a.w) * rlEdge(e) * (0.5 + rlN(float3(q * a.z * 1.3 + b.y, 7.5))));
     }
